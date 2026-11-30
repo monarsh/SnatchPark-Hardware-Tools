@@ -1,0 +1,7 @@
+build/
+dist/
+*.bak
+Thumbs.db
+Thumbs.db:encryptable
+Config_Files/
+__pycache__/
