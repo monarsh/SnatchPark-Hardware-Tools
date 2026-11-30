@@ -18,7 +18,10 @@ SnatchPark_Mainboard_Config_Generator/
 │   ├── SnatchPark_Mainboard_Config_Generator.spec PyInstaller spec (onefile, windowed)
 │   ├── icon.ico, icon.png
 │   └── list.csv                                   small sample, loaded at start in dev mode
-├── Script/                                    v5.0 bash script (+ .bat wrapper), 21 columns
+├── Script/                                    bash scripts (+ .bat wrappers for Windows Git Bash)
+│   ├── ..._SDCard_Config_Generator.sh             v5.0: list.csv -> Config_Files/config-<ID>.txt
+│   ├── ..._Internal_Config_Generator.sh           Config_Files/config-*.txt -> InternalConfig-<ID>.hex
+│   │                                              Options: -y (no prompts), -a ADDR, -o DIR, FILE|DIR...
 │   └── list.csv                                   real pole list (35 poles)
 └── handover.md
 ```
@@ -33,6 +36,7 @@ Get the binaries from the run page → Artifacts, or `gh run download <run-id>`.
   Payload: `[CRC16-MODBUS LE][length LE][ASCII config]`. Output: `Config_Files/InternalConfig-<ID>.hex`.
 
 Test: `Script/list.csv` → 35 `.txt` (same as v5.0 script, CR ignored) → 35 `.hex`.
+Internal bash script output = GUI output (35 poles, plus edge cases: 64 KB boundary, no ID, CR, non-ASCII).
 
 ## Clean-up done
 - Two GUIs merged into one. Two CI jobs per OS merged into one.
