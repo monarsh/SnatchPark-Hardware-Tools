@@ -8,20 +8,15 @@ on:
 
 jobs:
   build:
-    name: ${{ matrix.tool.name }} (${{ matrix.os }})
+    name: Config Generator (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-22.04, windows-latest]
-        tool:
-          - name: SDCard
-            dir: SnatchPark_Mainboard_Config_Generator/SnatchPark_Mainboard_Gated_LPR_Pole_SDCard_Config_Generator/GUI
-            spec: SnatchPark-Mainboard-Gated-LPR-Pole-SDCard-Config-Generator.spec
-          - name: Internal
-            dir: SnatchPark_Mainboard_Config_Generator/SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator/GUI
-            spec: SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator.spec
-
+    defaults:
+      run:
+        working-directory: SnatchPark_Mainboard_Config_Generator/GUI
     steps:
       - uses: actions/checkout@v4
 
@@ -33,12 +28,11 @@ jobs:
         run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
 
       - name: Build
-        working-directory: ${{ matrix.tool.dir }}
-        run: pyinstaller --noconfirm --clean ${{ matrix.tool.spec }}
+        run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.tool.name }}-${{ runner.os }}
-          path: ${{ matrix.tool.dir }}/dist/*
+          name: SnatchPark_Mainboard_Config_Generator-${{ runner.os }}
+          path: SnatchPark_Mainboard_Config_Generator/GUI/dist/*
           if-no-files-found: error

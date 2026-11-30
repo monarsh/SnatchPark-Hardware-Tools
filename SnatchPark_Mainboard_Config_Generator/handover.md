@@ -57,3 +57,13 @@ Added at project root:
 - `GUI/dist/list.csv` is different from `GUI/list.csv` (poles 2006, 2007).
 - `old/list.csv` uses `lprconmmk.snatchpark.com`. The newer files use `lprcontroller.snatchpark.com`.
 - Folder size is 327 MB, mostly PyInstaller `build/` and `dist/` output.
+
+## Update 2026-11-30: one GUI
+The two GUIs are now one app in `SnatchPark_Mainboard_Config_Generator/GUI/`.
+- `SnatchPark_Mainboard_Config_Generator.py`: main window, menu, status bar. Run this file.
+- `sdcard_tab.py`: tab "SD Card Config" (was the SD Card GUI).
+- `internal_tab.py`: tabs "Internal Config (Single)" and "Internal Config (Bulk)" (was the Internal GUI).
+- SD Card "Generate" adds the new `config-*.txt` files to the Bulk list.
+- One spec: `SnatchPark_Mainboard_Config_Generator.spec`. One CI job per OS.
+- Test: 35 poles from `new/list.csv` -> 35 `.txt` (same as v5.0 script) -> 35 `.hex`.
+- The old `*/GUI/` folders keep only untracked `build/`, `dist/` and `.bak` files. Delete them after the user accepts.

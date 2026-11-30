@@ -2,10 +2,10 @@
 
 
 a = Analysis(
-    ['SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator.py'],
+    ['SnatchPark_Mainboard_Config_Generator.py'],
     pathex=[],
     binaries=[],
-    datas=[('icon.png', '.')],
+    datas=[('icon.ico', '.'), ('icon.png', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},
@@ -22,7 +22,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator',
+    name='SnatchPark_Mainboard_Config_Generator',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -35,5 +35,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['icon.ico'],
+    icon='icon.ico',
 )

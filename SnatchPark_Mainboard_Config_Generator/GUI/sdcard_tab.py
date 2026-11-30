@@ -1,18 +1,16 @@
-#!/usr/bin/env python3
-import sys
+"""SD Card tab: edit a table of poles and write config-<PoleID>.txt files."""
 import csv
-import os
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QWidget, QVBoxLayout, QHBoxLayout,
     QPushButton, QTableWidget, QTableWidgetItem, QFileDialog,
-    QMessageBox, QStatusBar, QLabel, QHeaderView, QAbstractItemView,
+    QMessageBox, QLabel, QHeaderView, QAbstractItemView,
     QSplitter, QGroupBox, QFormLayout, QLineEdit,
-    QTextEdit, QStyleFactory, QComboBox, QStyledItemDelegate
+    QTextEdit, QComboBox, QStyledItemDelegate
 )
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence, QIcon, QRegularExpressionValidator, QIntValidator
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QRegularExpressionValidator, QIntValidator
 
 CSV_HEADERS = [
     "Pole ID", "UDP Port Type", "Language", "System",
@@ -152,57 +150,23 @@ class PoleIDDelegate(QStyledItemDelegate):
         model.setData(index, editor.text())
 
 
-class ConfigGeneratorGUI(QMainWindow):
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("SnatchPark SD Card Config Generator")
-        self.resize(1400, 800)
+class SDCardTab(QWidget):
+    # Emits the paths of the config files that "Generate" wrote.
+    configs_generated = Signal(list)
 
-        self.resource_dir = Path(getattr(sys, '_MEIPASS', Path(__file__).parent))
+    def __init__(self, status_bar, status_label, resource_dir):
+        super().__init__()
+        self.status = status_bar
+        self.status_label = status_label
+        self.resource_dir = Path(resource_dir)
         self.current_file = None
         self.output_dir = str(Path.cwd() / "Config_Files")
-        icon_path = self.resource_dir / "icon.ico"
-        if not icon_path.exists():
-            icon_path = self.resource_dir / "icon.png"
-        self.setWindowIcon(QIcon(str(icon_path)))
 
-        self._setup_menu()
         self._setup_ui()
-        self._setup_statusbar()
-        self._apply_styles()
         self._load_default_data()
 
-    def _setup_menu(self):
-        menubar = self.menuBar()
-        file_menu = menubar.addMenu("File")
-
-        load_action = QAction("Load CSV...", self)
-        load_action.setShortcut(QKeySequence.Open)
-        load_action.triggered.connect(self._load_csv)
-        file_menu.addAction(load_action)
-
-        save_action = QAction("Save CSV...", self)
-        save_action.setShortcut(QKeySequence.Save)
-        save_action.triggered.connect(self._save_csv)
-        file_menu.addAction(save_action)
-
-        file_menu.addSeparator()
-
-        exit_action = QAction("Exit", self)
-        exit_action.setShortcut(QKeySequence.Quit)
-        exit_action.triggered.connect(self.close)
-        file_menu.addAction(exit_action)
-
-        gen_menu = menubar.addMenu("Generate")
-        gen_action = QAction("Generate Config Files", self)
-        gen_action.setShortcut(QKeySequence("Ctrl+G"))
-        gen_action.triggered.connect(self._generate_configs)
-        gen_menu.addAction(gen_action)
-
     def _setup_ui(self):
-        central = QWidget()
-        self.setCentralWidget(central)
-        main_layout = QVBoxLayout(central)
+        main_layout = QVBoxLayout(self)
 
         splitter = QSplitter(Qt.Horizontal)
 
@@ -289,7 +253,7 @@ class ConfigGeneratorGUI(QMainWindow):
 
         gen_btn = QPushButton("Generate Config Files")
         gen_btn.setMinimumHeight(40)
-        gen_btn.clicked.connect(self._generate_configs)
+        gen_btn.clicked.connect(self.generate_configs)
         right_layout.addWidget(gen_btn)
 
         splitter.addWidget(right_panel)
@@ -300,23 +264,6 @@ class ConfigGeneratorGUI(QMainWindow):
         self.table.itemSelectionChanged.connect(self._update_preview)
         self.table.cellChanged.connect(self._update_preview)
 
-    def _setup_statusbar(self):
-        self.status = QStatusBar()
-        self.setStatusBar(self.status)
-        self.status_label = QLabel("Ready")
-        self.status.addPermanentWidget(self.status_label)
-        self.status.showMessage("Ready")
-
-    def _apply_styles(self):
-        self.setStyleSheet("""
-            QMainWindow { background: #f0f0f0; }
-            QGroupBox { font-weight: bold; border: 1px solid #ccc; border-radius: 4px; margin-top: 8px; padding-top: 16px; }
-            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
-            QPushButton { padding: 6px 16px; }
-            QTableWidget { gridline-color: #d0d0d0; }
-            QHeaderView::section { background: #e0e0e0; padding: 4px; border: 1px solid #ccc; }
-        """)
-
     def _load_default_data(self):
         csv_path = Path.cwd() / "list.csv"
         if not csv_path.exists():
@@ -326,7 +273,7 @@ class ConfigGeneratorGUI(QMainWindow):
         else:
             self.table.setRowCount(0)
 
-    def _load_csv(self):
+    def load_csv(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Open CSV", "", "CSV Files (*.csv);;All Files (*)"
         )
@@ -390,7 +337,7 @@ class ConfigGeneratorGUI(QMainWindow):
             self.table.blockSignals(False)
             self._update_preview()
 
-    def _save_csv(self):
+    def save_csv(self):
         path, _ = QFileDialog.getSaveFileName(
             self, "Save CSV", "", "CSV Files (*.csv);;All Files (*)"
         )
@@ -474,7 +421,7 @@ class ConfigGeneratorGUI(QMainWindow):
         data = self._get_row_data(rows[0].row())
         self.preview_text.setText("\n".join(build_config_lines(data)))
 
-    def _generate_configs(self):
+    def generate_configs(self):
         if self.table.rowCount() == 0:
             QMessageBox.information(self, "No Data", "Add at least one pole first.")
             return
@@ -508,6 +455,7 @@ class ConfigGeneratorGUI(QMainWindow):
             return
 
         generated = 0
+        written = []
         for row_idx in range(self.table.rowCount()):
             data = self._get_row_data(row_idx)
             pole_id = data.get("Pole ID", "").strip()
@@ -522,6 +470,7 @@ class ConfigGeneratorGUI(QMainWindow):
                 with open(config_path, "w", newline="") as f:
                     f.write("\r\n".join(lines) + "\r\n")
                 generated += 1
+                written.append(config_path)
             except Exception as e:
                 self.status.showMessage(f"Error writing {config_path}: {e}")
 
@@ -532,15 +481,6 @@ class ConfigGeneratorGUI(QMainWindow):
             self, "Complete",
             f"Generated {generated} config file(s) in:\n{out_dir}"
         )
+        if written:
+            self.configs_generated.emit(written)
 
-
-def main():
-    app = QApplication(sys.argv)
-    app.setStyle(QStyleFactory.create("Fusion"))
-    window = ConfigGeneratorGUI()
-    window.show()
-    sys.exit(app.exec())
-
-
-if __name__ == "__main__":
-    main()

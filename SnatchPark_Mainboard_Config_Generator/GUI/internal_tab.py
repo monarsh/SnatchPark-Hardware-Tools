@@ -1,18 +1,17 @@
+"""Internal tabs: wrap config-*.txt files in Intel HEX for the mainboard flash."""
 import struct
-import os
 import re
 import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QLineEdit, QPushButton, QPlainTextEdit, QLabel, QGroupBox,
-    QFormLayout, QStatusBar, QTextEdit, QFileDialog, QMessageBox,
-    QGridLayout, QTabWidget, QTableWidget, QTableWidgetItem,
+    QWidget, QVBoxLayout, QHBoxLayout,
+    QLineEdit, QPushButton, QPlainTextEdit, QLabel,
+    QTextEdit, QFileDialog, QMessageBox,
+    QTableWidget, QTableWidgetItem,
     QAbstractItemView, QHeaderView, QProgressBar
 )
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QFont, QIcon
+from PySide6.QtGui import QFont
 
 
 CONFIG_DIR_NAME = "Config_Files"
@@ -213,24 +212,11 @@ class BulkWidget(QWidget):
         self.log.appendPlainText(f"Finished: {ok} succeeded, {fail} failed.")
 
 
-class MainWindow(QMainWindow):
-    def __init__(self):
+class SingleWidget(QWidget):
+    def __init__(self, status_bar):
         super().__init__()
-        self.setWindowTitle("SnatchPark Mainboard Internal Config Generator")
-        self.setMinimumSize(800, 600)
-
-        base = Path(sys._MEIPASS) if getattr(sys, 'frozen', False) else Path(__file__).parent
-        icon_path = base / "icon.png"
-        if icon_path.exists():
-            self.setWindowIcon(QIcon(str(icon_path)))
-
-        tabs = QTabWidget()
-        self.setCentralWidget(tabs)
-
-        central = QWidget()
-        tabs.addTab(central, "Single")
-        tabs.addTab(BulkWidget(), "Bulk")
-        layout = QVBoxLayout(central)
+        self.status_bar = status_bar
+        layout = QVBoxLayout(self)
         layout.setSpacing(10)
 
         # --- Config File row ---
@@ -275,10 +261,6 @@ class MainWindow(QMainWindow):
         self.status_display.setMaximumHeight(130)
         layout.addWidget(QLabel("Status:"))
         layout.addWidget(self.status_display)
-
-        self.status_bar = QStatusBar()
-        self.setStatusBar(self.status_bar)
-        self.status_bar.showMessage("Ready")
 
         self.current_config_text = ""
 
@@ -353,14 +335,3 @@ class MainWindow(QMainWindow):
         )
         self.status_bar.showMessage(f"Generated: {output_path.name}")
 
-
-def main():
-    app = QApplication([])
-    app.setStyle("Fusion")
-    win = MainWindow()
-    win.show()
-    app.exec()
-
-
-if __name__ == "__main__":
-    main()
