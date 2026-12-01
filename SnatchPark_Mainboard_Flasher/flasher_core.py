@@ -116,26 +116,31 @@ def _version_key(v):
     return tuple(int(x) for x in v.split("."))
 
 
-def firmware_file(folder, region_name, board, ext):
-    """File for a region and board, for example V7.1.2_Application_STM32F407ZGT_4InchLCD.hex.
+def firmware_files(folder, region_name, board, ext):
+    """All files for a region and board, for example V7.1.2_Application_STM32F407ZGT_4InchLCD.hex.
 
-    The name must have "<Region>_<file name part>" and the extension. The version
-    can be anywhere in the name. With more than one version, the highest is used.
+    The name must have "<Region>_<file name part>" and the extension. The list is
+    sorted by the version in the name, highest first. Files with no version are last.
     """
     folder = Path(folder)
     key = f"{region_name}_{BOARDS[board][0]}".lower()
     files = sorted(f for f in folder.iterdir()
                    if f.is_file() and f.suffix.lower() == f".{ext}" and key in f.stem.lower()) \
         if folder.is_dir() else []
-    versioned = []
+    versioned, other = [], []
     for f in files:
         try:
             versioned.append((_version_key(version_from_name(f)), f))
         except FileError:
-            pass
-    if versioned:
-        return max(versioned)[1]
-    return files[0] if files else folder / f"V0.0.0_{region_name}_{BOARDS[board][0]}.{ext}"
+            other.append(f)
+    versioned.sort(key=lambda x: x[0], reverse=True)
+    return [f for _, f in versioned] + other
+
+
+def firmware_file(folder, region_name, board, ext):
+    """The file with the highest version (see firmware_files), or a path that does not exist."""
+    files = firmware_files(folder, region_name, board, ext)
+    return files[0] if files else Path(folder) / f"V0.0.0_{region_name}_{BOARDS[board][0]}.{ext}"
 
 def file_device_id(path):
     """Device ID that a file is built for, from its name (STM32F407 / STM32F427). None if unknown."""

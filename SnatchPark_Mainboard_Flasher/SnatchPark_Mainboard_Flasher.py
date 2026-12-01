@@ -35,6 +35,43 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
 
 
+class FileCombo(QComboBox):
+    """Drop-down list of firmware files. text() is the full path of the selected file."""
+
+    def __init__(self, placeholder):
+        super().__init__()
+        self.setPlaceholderText(placeholder)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(30)
+
+    def set_files(self, files):
+        self.blockSignals(True)
+        self.clear()
+        for f in files:
+            self.addItem(Path(f).name, str(f))
+            self.setItemData(self.count() - 1, str(f), Qt.ToolTipRole)
+        self.setCurrentIndex(0 if files else -1)
+        self.blockSignals(False)
+        self.setToolTip(self.text())
+
+    def text(self):
+        return self.currentData() or ""
+
+    def setText(self, path):
+        # Select the path. A file that is not in the list (Browse...) is added at the top.
+        path = str(path)
+        if not path:
+            self.setCurrentIndex(-1)
+            return
+        i = self.findData(path)
+        if i < 0:
+            self.insertItem(0, Path(path).name, path)
+            self.setItemData(0, path, Qt.ToolTipRole)
+            i = 0
+        self.setCurrentIndex(i)
+        self.setToolTip(path)
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -140,8 +177,7 @@ class MainWindow(QMainWindow):
             addr.setFixedWidth(110)
             size = QLabel("")
             sectors = QLabel("")
-            path = QLineEdit()
-            path.setPlaceholderText("Select .hex or .bin file...")
+            path = FileCombo("Click Detect Board, or Browse...")
             browse = QPushButton("Browse...")
             check = QLabel("")
             check.setWordWrap(True)
@@ -157,7 +193,7 @@ class MainWindow(QMainWindow):
                    "sectors": sectors, "path": path, "check": check}
             self.rows.append(row)
             browse.clicked.connect(lambda _=False, row=row: self.browse(row))
-            path.editingFinished.connect(lambda row=row: self.check_row(row))
+            path.currentIndexChanged.connect(lambda _, row=row: self.check_row(row))
             addr.editingFinished.connect(self.update_regions)
         # Internal Config row: sector 1, fixed address. Written with read-modify-write.
         r = 2
@@ -323,14 +359,11 @@ class MainWindow(QMainWindow):
         board, ext = self.board.currentText(), self.fmt.currentText().lower()
         found = 0
         for row in self.rows:
-            f = core.firmware_file(self.fw_dir, row["name"], board, ext)
-            if f.is_file():
-                row["path"].setText(str(f))
-                row["enable"].setChecked(True)
-                found += 1
-            else:
-                row["path"].setText("")
-                row["enable"].setChecked(False)
+            # All versions in the drop-down list, the highest version selected.
+            files = core.firmware_files(self.fw_dir, row["name"], board, ext)
+            row["path"].set_files(files)
+            row["enable"].setChecked(bool(files))
+            found += bool(files)
             self.check_row(row)
         self.status.showMessage(f"{found} of {len(self.rows)} files found for {board} ({ext.upper()})")
 

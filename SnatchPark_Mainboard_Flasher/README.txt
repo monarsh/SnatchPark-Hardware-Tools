@@ -49,7 +49,9 @@ Linux:   ./SnatchPark_Mainboard_Flasher
      V<version>_Bootloader_<file name part>.<hex|bin>
      V<version>_Update_<file name part>.<hex|bin>
      V<version>_Application_<file name part>.<hex|bin>
-   With more than one version in the folder, the highest version is used.
+   Each region has a drop-down list with all versions in the folder, highest
+   version first. The highest version is selected. Select another version in
+   the list if you need it.
    If "Detect Board" fails, set Mode to "Under Reset" and try again.
 3. Select Format (HEX or BIN). The files change to the new format.
    You can also select other files with "Browse...".
