@@ -14,6 +14,8 @@ SnatchPark_Mainboard_Flasher/
 ├── SnatchPark_Mainboard_Flasher.spec  PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png                 same as the Config Generator
 ├── HexBinFiles/                       firmware V<ver>_<Region>_<Board>.hex/.bin (from the user, 12 files)
+├── firmware_download.py               download all firmware from the OTA server (flasher API)
+├── tools/download_firmware.py         same download from the command line (SNATCHPARK_FLASHER_KEY)
 ├── tools/make_cli_bundle.sh           makes the STM32_Programmer_CLI bundle zip
 ├── tools/CLI_VERSION                  CLI version for both OS (2.24.0)
 ├── README.txt                         user guide, goes in the package
@@ -100,6 +102,21 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   Without it, the CLI loads the PySide6 Qt Core from the PyInstaller folder ("symbol lookup error").
   On Windows, `main()` resets `SetDllDirectoryW` for the same reason.
 - CLI search order: `STM32_PROGRAMMER_CLI` env, `<app dir>/STM32CubeProgrammer/bin`, PATH, default install.
+
+## Firmware download (OTA server)
+- API: `SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md`. Base `https://fware.snatchpark.com/firmware`
+  (env `SNATCHPARK_FIRMWARE_URL` changes it). `GET /api/flasher/firmwares`, `GET .../<id>/file`,
+  header `Authorization: Bearer spf_...`.
+- "Download Firmware" button (background `QThread`, `DownloadWorker`). Key asked one time and saved
+  in QSettings `server/key` (plain text). Config > Server Settings dialog: server URL (QSettings `server/url`, Default button, http(s) only) and API key (shown as spf_…XXXX, empty = keep, must start with spf_), Clear Key. 401 clears the key.
+- `download_all`: server `file_name` kept; same name = overwrite (`.part` then `os.replace`); other
+  files stay; same SHA-256 = no download; checks SHA-256 (header and list) and CRC16.
+- `HexBinFiles/firmware_index.json`: server data per file name (kind, version, display_type, system,
+  sha256, ...). `firmware_files`, `file_version` and `file_device_id` use it when the file name has
+  no region/board/version. display_type "4 Inch LCD" = F407, "10 Inch LCD" = F427.
+- Tested against the real server code on this PC (OTA back-end test harness + werkzeug):
+  list, download, overwrite, keep other files, second run = all same, 401 for a bad key, GUI button.
+- Not tested with the production server (no key on this PC).
 
 ## CLI bundle
 - ST license SLA0048 allows binary redistribution with the license text, on ST devices only.

@@ -12,14 +12,16 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSettings, Qt, QThread, Signal
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
+    QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QGroupBox,
+    QInputDialog,
     QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
     QProgressBar, QPushButton, QStatusBar, QStyleFactory, QVBoxLayout, QWidget
 )
 
+import firmware_download as fwdl
 import flasher_core as core
 
 # Version: CI writes _version.py from the git tag (v1.0.0 -> "1.0.0"). A local run shows "dev".
@@ -33,6 +35,30 @@ APP_TITLE = "SnatchPark Mainboard Flasher"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Output lines that close one step of the progress bar.
 STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
+
+
+class DownloadWorker(QObject):
+    """Downloads all firmware files from the server in a background thread."""
+    line = Signal(str)
+    step = Signal(int, int)
+    done = Signal(str, int)          # error text ("" = OK), HTTP status (0 = none)
+
+    def __init__(self, key, folder, base):
+        super().__init__()
+        self.key, self.folder, self.base = key, folder, base
+        self.stop = False
+
+    def run(self):
+        try:
+            got, same, failed = fwdl.download_all(
+                self.key, self.folder, self.base, log=self.line.emit,
+                progress=lambda n, t: self.step.emit(n, t), should_stop=lambda: self.stop)
+            self.line.emit(f"Download done: {got} new or changed, {same} same, {failed} failed.")
+            self.done.emit("" if not failed else f"{failed} file(s) failed", 0)
+        except fwdl.DownloadError as e:
+            self.done.emit(str(e), e.status or 0)
+        except Exception as e:  # noqa: BLE001  (show any problem in the log)
+            self.done.emit(f"{type(e).__name__}: {e}", 0)
 
 
 class FileCombo(QComboBox):
@@ -155,6 +181,11 @@ class MainWindow(QMainWindow):
         fl.addWidget(self.board)
         fl.addWidget(QLabel("Format:"))
         fl.addWidget(self.fmt)
+        self.download_btn = QPushButton("Download Firmware")
+        self.download_btn.setToolTip(f"Download all firmware files from the server (Config > Server Settings) "
+                                     f"into {core.FIRMWARE_DIR}")
+        self.download_btn.clicked.connect(self.download_firmware)
+        fl.addWidget(self.download_btn)
         fw_note = QLabel(f"Files from {core.FIRMWARE_DIR}. Click \"Detect Board\" to select them.")
         fw_note.setStyleSheet("color: #666;")
         fl.addSpacing(16)
@@ -291,6 +322,12 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         menu.addAction(exit_action)
 
+        # Config menu: the server API key for "Download Firmware".
+        config_menu = self.menuBar().addMenu("Config")
+        key_action = QAction("Server Settings...", self)
+        key_action.triggered.connect(self.api_key_dialog)
+        config_menu.addAction(key_action)
+
         if self.cli:
             self.status.showMessage(f"STM32_Programmer_CLI: {self.cli}")
         else:
@@ -347,6 +384,126 @@ class MainWindow(QMainWindow):
         self.update_regions()
         self.check_config()
 
+    # ---- Firmware download from the server ----
+    def ask_api_key(self, force=False):
+        key = self.settings.value("server/key", "")
+        if key and not force:
+            return key
+        key, ok = QInputDialog.getText(
+            self, "Server API Key",
+            "Flasher API key (spf_...).\nMainboard OTA Update: Settings → Mainboard flasher → New flasher key.",
+            QLineEdit.Password, "")
+        key = key.strip()
+        if not ok or not key:
+            return ""
+        if not key.startswith("spf_"):
+            QMessageBox.warning(self, "Server API Key", "A flasher API key starts with spf_.")
+            return ""
+        self.settings.setValue("server/key", key)
+        return key
+
+    def server_url(self):
+        return (self.settings.value("server/url", "") or fwdl.BASE_URL).rstrip("/")
+
+    def api_key_dialog(self):
+        """Config > Server Settings: server URL and API key for "Download Firmware"."""
+        saved = self.settings.value("server/key", "")
+        dlg = QDialog(self)
+        dlg.setWindowTitle("Server Settings")
+        dlg.setMinimumWidth(460)
+        form = QVBoxLayout(dlg)
+
+        form.addWidget(QLabel("Server URL:"))
+        url_row = QHBoxLayout()
+        url = QLineEdit(self.server_url())
+        default_btn = QPushButton("Default")
+        default_btn.setToolTip(fwdl.BASE_URL)
+        default_btn.clicked.connect(lambda: url.setText(fwdl.BASE_URL))
+        url_row.addWidget(url, 1)
+        url_row.addWidget(default_btn)
+        form.addLayout(url_row)
+
+        form.addSpacing(8)
+        form.addWidget(QLabel("Saved API key: " + (f"spf_…{saved[-4:]}" if saved else "none")))
+        form.addWidget(QLabel("New flasher API key (spf_...). Empty = keep the saved key.\n"
+                              "Mainboard OTA Update: Settings → Mainboard flasher → New flasher key."))
+        edit = QLineEdit()
+        edit.setEchoMode(QLineEdit.Password)
+        edit.setPlaceholderText("spf_...")
+        form.addWidget(edit)
+        show = QCheckBox("Show key")
+        show.toggled.connect(lambda on: edit.setEchoMode(QLineEdit.Normal if on else QLineEdit.Password))
+        form.addWidget(show)
+        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        clear_btn = buttons.addButton("Clear Key", QDialogButtonBox.DestructiveRole)
+        form.addWidget(buttons)
+
+        def save():
+            u = url.text().strip().rstrip("/")
+            if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", u):
+                QMessageBox.warning(dlg, "Server Settings", "Server URL must start with https:// or http://")
+                return
+            key = edit.text().strip()
+            if key and not key.startswith("spf_"):
+                QMessageBox.warning(dlg, "Server Settings", "A flasher API key starts with spf_.")
+                return
+            if u == fwdl.BASE_URL.rstrip("/"):
+                self.settings.remove("server/url")
+            else:
+                self.settings.setValue("server/url", u)
+            msg = f"Server: {u}"
+            if key:
+                self.settings.setValue("server/key", key)
+                msg += f", API key saved (spf_…{key[-4:]})"
+            self.status.showMessage(msg)
+            dlg.accept()
+
+        def clear():
+            self.settings.remove("server/key")
+            self.status.showMessage("Server API key cleared")
+            dlg.accept()
+
+        buttons.accepted.connect(save)
+        buttons.rejected.connect(dlg.reject)
+        clear_btn.clicked.connect(clear)
+        dlg.exec()
+
+    def download_firmware(self):
+        key = self.ask_api_key()
+        if not key:
+            return
+        self.log.appendPlainText("")
+        self.log.appendPlainText(f"Download firmware from {self.server_url()} to {self.fw_dir}")
+        self.progress.setMaximum(1)
+        self.progress.setValue(0)
+        self.busy(True)
+        self.dl_thread = QThread(self)
+        self.dl_worker = DownloadWorker(key, self.fw_dir, self.server_url())
+        self.dl_worker.moveToThread(self.dl_thread)
+        self.dl_thread.started.connect(self.dl_worker.run)
+        self.dl_worker.line.connect(self.log.appendPlainText)
+        # Connect to methods of the window (not lambdas): Qt then runs them in the GUI thread.
+        self.dl_worker.step.connect(self.download_step)
+        self.dl_worker.done.connect(self.download_done)
+        self.dl_worker.done.connect(self.dl_thread.quit)
+        self.dl_thread.start()
+
+    def download_step(self, n, total):
+        self.progress.setMaximum(max(total, 1))
+        self.progress.setValue(n)
+
+    def download_done(self, error, status):
+        self.busy(False)
+        if status == 401:
+            self.settings.remove("server/key")      # wrong or deleted key: ask again next time
+        if error:
+            self.log.appendPlainText(f"FAIL  Download: {error}")
+            self.status.showMessage("Download failed")
+        else:
+            self.status.showMessage("Download complete")
+        # Show the new files in the lists (after Detect Board).
+        self.reload_firmware()
+
     # ---- Firmware folder ----
     def reload_firmware(self):
         # Board or Format changed: select the files again, only after Detect Board.
@@ -381,7 +538,7 @@ class MainWindow(QMainWindow):
             return
         path = row["path"].text().strip()
         try:
-            self.version.setText(core.version_from_name(path) if path else "")
+            self.version.setText(core.file_version(path) if path else "")
             self.version_note.setText("")
         except core.FileError as e:
             self.version.setText("")
@@ -473,7 +630,7 @@ class MainWindow(QMainWindow):
 
     # ---- CLI runs ----
     def busy(self, on):
-        for w in (self.detect_btn, self.erase_btn, self.flash_btn, self.mode, self.freq):
+        for w in (self.detect_btn, self.erase_btn, self.flash_btn, self.mode, self.freq, self.download_btn):
             w.setEnabled(not on)
 
     def run_cli(self, args, on_done):
@@ -623,7 +780,7 @@ class MainWindow(QMainWindow):
         app_job = next(((r, p) for r, p in jobs if r.name == "Application"), None)
         if app_job:
             try:
-                version = core.version_from_name(app_job[1])
+                version = core.file_version(app_job[1])
                 self.metadata = core.app_metadata(core.app_image(*app_job), version)
             except (core.FileError, OSError) as e:
                 QMessageBox.warning(self, "Application metadata", str(e))
@@ -708,6 +865,10 @@ class MainWindow(QMainWindow):
             self.status.showMessage("Flash failed")
 
     def closeEvent(self, event):
+        if getattr(self, "dl_thread", None) and self.dl_thread.isRunning():
+            self.dl_worker.stop = True
+            self.dl_thread.quit()
+            self.dl_thread.wait(5000)
         if self.proc and self.proc.state() != QProcess.NotRunning:
             if QMessageBox.question(self, "Exit", "Flashing is running. Stop and exit?") != QMessageBox.Yes:
                 event.ignore()

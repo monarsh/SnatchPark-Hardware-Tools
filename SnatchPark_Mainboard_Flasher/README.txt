@@ -63,6 +63,21 @@ Linux:   ./SnatchPark_Mainboard_Flasher
    the Application. A file name with no version cannot be flashed.
 5. Click "Flash Selected Regions".
 
+Download Firmware: downloads all firmware files from the SnatchPark server
+(https://fware.snatchpark.com/firmware) into the HexBinFiles folder. The first
+time, it asks for the flasher API key (spf_...). An admin makes the key in
+Mainboard OTA Update: Settings > Mainboard flasher > New flasher key. Change the server URL
+or the key with Config > Server Settings. The Default button sets the URL above
+again. Clear Key deletes the saved key.
+  - Files keep the server file name. A file with the same name is overwritten.
+  - Other files in HexBinFiles stay.
+  - A file that is already the same (SHA-256) is not downloaded again.
+  - Each file is checked with its SHA-256 and CRC16 before it is saved.
+  - The server data of each file (type, version, display) goes into
+    HexBinFiles/firmware_index.json. So a server file with any name shows in
+    the correct list, with its version.
+  - After Detect Board, the lists show the new files.
+
 Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,
 Application). Sector 1 is read to the Backups folder first. The board does not
 start until you flash it again.
