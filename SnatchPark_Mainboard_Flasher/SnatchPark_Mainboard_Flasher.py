@@ -8,6 +8,7 @@ internal config at 0x08004000 stays.
 """
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt
@@ -122,7 +123,8 @@ class MainWindow(QMainWindow):
             grid.addWidget(lbl, 0, c)
         self.rows = []
         self.region_error = None
-        for r, name in enumerate(core.REGION_NAMES, start=1):
+        # Rows: 1 Bootloader, 2 Internal Config, 3 Update, 4 Application (flash address order).
+        for r, name in zip((1, 3, 4), core.REGION_NAMES):
             enable = QCheckBox()
             addr = QLineEdit(self.settings.value(f"addr/{name}", f"0x{core.DEFAULT_STARTS[name]:08X}"))
             addr.setFixedWidth(110)
@@ -149,6 +151,48 @@ class MainWindow(QMainWindow):
             addr.editingFinished.connect(self.update_regions)
             path.setText(self.settings.value(f"file/{name}", ""))
             enable.setChecked(self.settings.value(f"enable/{name}", "false") == "true")
+        # Internal Config row: sector 1, fixed address. Written with read-modify-write.
+        r = 2
+        self.cfg_enable = QCheckBox()
+        self.cfg_path = QLineEdit(self.settings.value("cfg/file", ""))
+        self.cfg_path.setPlaceholderText("Select config-<ID>.txt or InternalConfig-<ID>.hex...")
+        cfg_browse = QPushButton("Browse...")
+        self.cfg_check = QLabel("")
+        self.cfg_check.setWordWrap(True)
+        grid.addWidget(self.cfg_enable, r, 0, Qt.AlignCenter)
+        grid.addWidget(QLabel("Internal Config"), r, 1)
+        self.cfg_addr = QLineEdit(self.settings.value("cfg/addr", f"0x{core.CONFIG_ADDR:08X}"))
+        self.cfg_addr.setFixedWidth(110)
+        self.cfg_size = QLabel("")
+        grid.addWidget(self.cfg_addr, r, 2)
+        grid.addWidget(self.cfg_size, r, 3)
+        grid.addWidget(QLabel("1"), r, 4)
+        grid.addWidget(self.cfg_path, r, 5)
+        grid.addWidget(cfg_browse, r, 6)
+        grid.addWidget(self.cfg_check, r, 7)
+        self.cfg_enable.setChecked(self.settings.value("cfg/enable", "false") == "true")
+        cfg_browse.clicked.connect(self.browse_config)
+        self.cfg_path.editingFinished.connect(self.check_config)
+        self.cfg_addr.editingFinished.connect(self.check_config)
+
+        # Application metadata in sector 1 (0x08005000): CRC16, size, version.
+        meta = QHBoxLayout()
+        self.meta_enable = QCheckBox(f"Write application metadata at 0x{core.META_ADDR:08X} (CRC16, size, version)")
+        self.meta_enable.setChecked(self.settings.value("meta/enable", "true") == "true")
+        # Version comes from the Application file name (read only).
+        self.version = QLineEdit("")
+        self.version.setReadOnly(True)
+        self.version.setPlaceholderText("from file name")
+        self.version.setFixedWidth(120)
+        self.version_note = QLabel("")
+        meta.addWidget(self.meta_enable)
+        meta.addSpacing(16)
+        meta.addWidget(QLabel("Application version:"))
+        meta.addWidget(self.version)
+        meta.addWidget(self.version_note)
+        meta.addStretch()
+        grid.addLayout(meta, len(core.REGION_NAMES) + 2, 0, 1, 8)
+
         grid.setColumnStretch(5, 3)
         grid.setColumnStretch(7, 2)
         bottom = QHBoxLayout()
@@ -158,9 +202,10 @@ class MainWindow(QMainWindow):
         default_btn.clicked.connect(self.default_addresses)
         bottom.addWidget(self.region_note, 1)
         bottom.addWidget(default_btn)
-        grid.addLayout(bottom, len(core.REGION_NAMES) + 1, 0, 1, 8)
+        grid.addLayout(bottom, len(core.REGION_NAMES) + 3, 0, 1, 8)
         layout.addWidget(reg)
         self.update_regions()
+        self.check_config()
         self.board.currentTextChanged.connect(lambda _: self.load_firmware())
         self.fmt.currentTextChanged.connect(lambda _: self.load_firmware())
         self.fw_dir.editingFinished.connect(self.load_firmware)
@@ -246,14 +291,16 @@ class MainWindow(QMainWindow):
         else:
             c = core.CONFIG_REGION
             self.region_note.setText(
-                f"Each region ends where the next one starts. "
-                f"{c.name} at 0x{c.start:08X} (sector 1) is never erased.")
+                f"Each region ends where the next one starts. Sector 1 (0x{c.start:08X}) is read, "
+                f"changed and written back, so the config and the metadata stay.")
             self.region_note.setStyleSheet("color: #666;")
 
     def default_addresses(self):
         for row in self.rows:
             row["addr"].setText(f"0x{core.DEFAULT_STARTS[row['name']]:08X}")
+        self.cfg_addr.setText(f"0x{core.CONFIG_ADDR:08X}")
         self.update_regions()
+        self.check_config()
 
     # ---- Firmware folder ----
     def browse_fw_dir(self):
@@ -263,7 +310,7 @@ class MainWindow(QMainWindow):
             self.load_firmware()
 
     def load_firmware(self):
-        # Fill each region with 0_<Region>_<Board>.<hex|bin> from the folder.
+        # Fill each region with V<version>_<Region>_<Board>.<hex|bin> from the folder.
         board, ext = self.board.currentText(), self.fmt.currentText().lower()
         found = 0
         for row in self.rows:
@@ -288,7 +335,21 @@ class MainWindow(QMainWindow):
             row["enable"].setChecked(True)
             self.check_row(row)
 
+    def update_version(self, row):
+        if row["name"] != "Application":
+            return
+        path = row["path"].text().strip()
+        try:
+            self.version.setText(core.version_from_name(path) if path else "")
+            self.version_note.setText("")
+        except core.FileError as e:
+            self.version.setText("")
+            self.version_note.setText("❌ " + str(e))
+            self.version_note.setStyleSheet("color: #c62828;")
+
     def check_row(self, row):
+        if hasattr(self, "version"):
+            self.update_version(row)
         path = row["path"].text().strip()
         if not path:
             row["check"].setText("")
@@ -306,6 +367,49 @@ class MainWindow(QMainWindow):
             row["check"].setStyleSheet("color: #c62828;")
             return False
 
+    def browse_config(self):
+        start = self.cfg_path.text() or str(Path.cwd())
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Select Internal Config file", start,
+            "Internal Config (config-*.txt InternalConfig-*.hex *.txt *.hex);;All Files (*)")
+        if path:
+            self.cfg_path.setText(path)
+            self.cfg_enable.setChecked(True)
+            self.check_config()
+
+    def config_address(self):
+        """Config text address from the field. Shows the area size. Raises AddressError."""
+        try:
+            addr = core.parse_address(self.cfg_addr.text())
+            start, end = core.config_area(addr)
+        except core.AddressError:
+            self.cfg_size.setText("-")
+            raise
+        self.cfg_addr.setText(f"0x{addr:08X}")
+        self.cfg_size.setText(f"{(end - start) // 1024} KB" if end - start >= 1024 else f"{end - start} B")
+        return addr
+
+    def check_config(self):
+        try:
+            addr = self.config_address()
+        except core.AddressError as e:
+            self.cfg_check.setText("❌ " + str(e))
+            self.cfg_check.setStyleSheet("color: #c62828;")
+            return None
+        path = self.cfg_path.text().strip()
+        if not path:
+            self.cfg_check.setText("")
+            return None
+        try:
+            blob = core.config_blob(path, addr)
+            self.cfg_check.setText("✅ " + core.config_info(blob))
+            self.cfg_check.setStyleSheet("color: #1a7f37;")
+            return blob
+        except (core.FileError, core.AddressError, OSError, ValueError) as e:
+            self.cfg_check.setText("❌ " + str(e))
+            self.cfg_check.setStyleSheet("color: #c62828;")
+            return None
+
     def save_settings(self):
         for row in self.rows:
             name = row["name"]
@@ -315,6 +419,10 @@ class MainWindow(QMainWindow):
         self.settings.setValue("fw/dir", self.fw_dir.text().strip())
         self.settings.setValue("fw/board", self.board.currentText())
         self.settings.setValue("fw/format", self.fmt.currentText())
+        self.settings.setValue("cfg/file", self.cfg_path.text().strip())
+        self.settings.setValue("cfg/addr", self.cfg_addr.text().strip())
+        self.settings.setValue("cfg/enable", "true" if self.cfg_enable.isChecked() else "false")
+        self.settings.setValue("meta/enable", "true" if self.meta_enable.isChecked() else "false")
 
     # ---- CLI runs ----
     def busy(self, on):
@@ -406,20 +514,53 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Check File", f"{row['name']}: {row['check'].text()[2:]}")
                 return
             jobs.append((row["region"], row["path"].text().strip()))
-        if not jobs:
+
+        # Sector 1 parts: internal config and application metadata.
+        self.config = None
+        self.config_addr = None
+        self.metadata = None
+        if self.cfg_enable.isChecked():
+            self.config = self.check_config()
+            self.config_addr = self.config_address() if self.config is not None else None
+            if self.config is None:
+                QMessageBox.warning(self, "Check File", f"Internal Config: {self.cfg_check.text()[2:] or 'no file'}")
+                return
+        app_job = next(((r, p) for r, p in jobs if r.name == "Application"), None)
+        if app_job and self.meta_enable.isChecked():
+            try:
+                version = core.version_from_name(app_job[1])
+                self.metadata = core.app_metadata(core.app_image(*app_job), version)
+            except (core.FileError, OSError) as e:
+                QMessageBox.warning(self, "Application metadata", str(e))
+                return
+        self.need_s1 = self.config is not None or self.metadata is not None
+
+        if not jobs and not self.need_s1:
             QMessageBox.information(self, "Flash", "Select at least one region and its file.")
             return
         self.save_settings()
-        names = "\n".join(f"{r.name}  0x{r.start:08X}  sectors {r.sectors[0]}-{r.sectors[-1]}" for r, _ in jobs)
-        if QMessageBox.question(self, "Flash", f"Flash these regions?\n\n{names}") != QMessageBox.Yes:
+        lines = [f"{r.name}  0x{r.start:08X}  sectors {r.sectors[0]}-{r.sectors[-1]}" for r, _ in jobs]
+        if self.need_s1:
+            parts = [n for n, v in (("config", self.config), ("app metadata", self.metadata)) if v is not None]
+            lines.insert(0, f"Sector 1  0x{core.SECTOR1.start:08X}  read, change {' + '.join(parts)}, write back")
+        if QMessageBox.question(self, "Flash", "Flash these regions?\n\n" + "\n".join(lines)) != QMessageBox.Yes:
             return
         self.jobs = jobs
-        steps = len(jobs) * (3 if self.verify.isChecked() else 2)
-        self.progress.setMaximum(steps)
+        per = 3 if self.verify.isChecked() else 2
+        self.progress.setMaximum((len(jobs) + (1 if self.need_s1 else 0)) * per)
         self.progress.setValue(0)
         self.log.appendPlainText("")
-        # Step 1: connect and check the MCU. Step 2: erase and write.
-        self.run_cli(core.connect_args(self.mode.currentText(), int(self.freq.currentText())), self.flash_checked)
+        # Step 1: connect, check the MCU, and read sector 1 if needed (read only).
+        mode, freq = self.mode.currentText(), int(self.freq.currentText())
+        if self.need_s1:
+            backups = core.app_dir() / "Backups"
+            backups.mkdir(exist_ok=True)
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
+            self.s1_read = backups / f"sector1-{stamp}-read.bin"
+            self.s1_write = backups / f"sector1-{stamp}-write.bin"
+            self.run_cli(core.read_sector1_args(mode, freq, self.s1_read), self.flash_checked)
+        else:
+            self.run_cli(core.connect_args(mode, freq), self.flash_checked)
 
     def flash_checked(self, ok, text):
         dev_id = self.show_device(text)
@@ -436,8 +577,26 @@ class MainWindow(QMainWindow):
                     f"the board is 0x{dev_id:03X}. Nothing was written.")
                 self.status.showMessage("Flash failed")
                 return
+        sector1_file = None
+        if self.need_s1:
+            try:
+                old = self.s1_read.read_bytes()
+                new = core.build_sector1(old, self.config, self.metadata,
+                                         self.config_addr or core.CONFIG_ADDR)
+                self.s1_write.write_bytes(new)
+            except (core.FileError, OSError) as e:
+                self.log.appendPlainText(f"FAIL  Sector 1: {e}. Nothing was written.")
+                self.status.showMessage("Flash failed")
+                return
+            self.log.appendPlainText(f"Sector 1 backup: {self.s1_read}")
+            self.log.appendPlainText(f"App metadata before: {core.read_metadata(old)}")
+            self.log.appendPlainText(f"App metadata after : {core.read_metadata(new)}")
+            if self.config is not None:
+                self.log.appendPlainText(
+                    f"Internal config    : {core.config_info(self.config)} at 0x{self.config_addr:08X}")
+            sector1_file = self.s1_write
         args = core.flash_args(self.jobs, self.mode.currentText(), int(self.freq.currentText()),
-                               self.verify.isChecked(), self.reset.isChecked())
+                               self.verify.isChecked(), self.reset.isChecked(), sector1_file)
         self.run_cli(args, self.flash_done)
 
     def flash_done(self, ok, _text):
@@ -447,6 +606,9 @@ class MainWindow(QMainWindow):
             self.status.showMessage("Flash complete")
         else:
             self.log.appendPlainText("FAIL  Flash failed. See the log.")
+            if getattr(self, "need_s1", False):
+                self.log.appendPlainText(
+                    f"      If sector 1 is empty now, flash the backup: {self.s1_read} at 0x{core.SECTOR1.start:08X}")
             self.status.showMessage("Flash failed")
 
     def closeEvent(self, event):

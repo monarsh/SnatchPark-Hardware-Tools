@@ -6,3 +6,4 @@ Thumbs.db:encryptable
 Config_Files/
 __pycache__/
 package/
+Backups/
