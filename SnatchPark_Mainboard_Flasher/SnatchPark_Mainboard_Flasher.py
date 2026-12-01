@@ -7,6 +7,7 @@ STM32_Programmer_CLI. Each region erases only its own sectors, so the
 internal config at 0x08004000 stays.
 """
 import re
+import shutil
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -41,6 +42,9 @@ class MainWindow(QMainWindow):
         self.setWindowIcon(QIcon(str(icon_path)))
 
         self.proc = None
+        # True when the last flash or erase failed after it started to write.
+        # Then the Backups folder can be needed, so the exit asks before it deletes it.
+        self.write_failed = False
         self.queue = []
         self.output = ""
         self.cli = core.find_cli()
@@ -83,6 +87,10 @@ class MainWindow(QMainWindow):
         cl.addWidget(QLabel("Frequency (kHz):"))
         cl.addWidget(self.freq)
         cl.addWidget(self.detect_btn)
+        self.erase_btn = QPushButton("Erase Chip")
+        self.erase_btn.setStyleSheet("color: #c62828;")
+        self.erase_btn.clicked.connect(self.erase_chip)
+        cl.addWidget(self.erase_btn)
         cl.addWidget(self.device_label, 1)
         layout.addWidget(conn)
 
@@ -156,7 +164,7 @@ class MainWindow(QMainWindow):
         self.cfg_enable = QCheckBox()
         self.cfg_path = QLineEdit(self.settings.value("cfg/file", ""))
         self.cfg_path.setPlaceholderText("Select config-<ID>.txt or InternalConfig-<ID>.hex...")
-        cfg_browse = QPushButton("Browse...")
+        cfg_browse = self.cfg_browse = QPushButton("Browse...")
         self.cfg_check = QLabel("")
         self.cfg_check.setWordWrap(True)
         grid.addWidget(self.cfg_enable, r, 0, Qt.AlignCenter)
@@ -207,6 +215,8 @@ class MainWindow(QMainWindow):
         self.update_regions()
         self.check_config()
         self.board.currentTextChanged.connect(lambda _: self.load_firmware())
+        self.board.currentTextChanged.connect(lambda _: self.update_board_ui())
+        self.update_board_ui()
         self.fmt.currentTextChanged.connect(lambda _: self.load_firmware())
         self.fw_dir.editingFinished.connect(self.load_firmware)
 
@@ -367,6 +377,15 @@ class MainWindow(QMainWindow):
             row["check"].setStyleSheet("color: #c62828;")
             return False
 
+    def update_board_ui(self):
+        # The 10 Inch LCD Version uses the SD card config: no Internal Config.
+        uses = core.board_uses_config(self.board.currentText())
+        for w in (self.cfg_enable, self.cfg_addr, self.cfg_path, self.cfg_browse):
+            w.setEnabled(uses)
+        if not uses:
+            self.cfg_enable.setChecked(False)
+        self.check_config()
+
     def browse_config(self):
         start = self.cfg_path.text() or str(Path.cwd())
         path, _ = QFileDialog.getOpenFileName(
@@ -390,6 +409,10 @@ class MainWindow(QMainWindow):
         return addr
 
     def check_config(self):
+        if not core.board_uses_config(self.board.currentText()):
+            self.cfg_check.setText(f"Not used: {self.board.currentText()} uses the SD Card config")
+            self.cfg_check.setStyleSheet("color: #666;")
+            return None
         try:
             addr = self.config_address()
         except core.AddressError as e:
@@ -426,7 +449,7 @@ class MainWindow(QMainWindow):
 
     # ---- CLI runs ----
     def busy(self, on):
-        for w in (self.detect_btn, self.flash_btn, self.mode, self.freq):
+        for w in (self.detect_btn, self.erase_btn, self.flash_btn, self.mode, self.freq):
             w.setEnabled(not on)
 
     def run_cli(self, args, on_done):
@@ -484,6 +507,47 @@ class MainWindow(QMainWindow):
         self.device_label.setText(label)
         return dev_id
 
+    def erase_chip(self):
+        if QMessageBox.question(
+                self, "Erase Chip",
+                "Erase the full chip?\n\nAll regions are erased: Bootloader, Internal Config,\n"
+                "application metadata, Update and Application.\n"
+                "The board does not start until you flash it again.\n\n"
+                "Sector 1 (config and metadata) is read to the Backups folder first.\n"
+                "The Backups folder is deleted when you exit the flasher.") != QMessageBox.Yes:
+            return
+        backups = core.app_dir() / "Backups"
+        backups.mkdir(exist_ok=True)
+        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
+        self.erase_backup = backups / f"sector1-{stamp}-before-erase.bin"
+        self.progress.setMaximum(2)
+        self.progress.setValue(0)
+        self.log.appendPlainText("")
+        # Step 1: connect, check the MCU, back up sector 1 (read only). Step 2: erase all.
+        self.run_cli(core.read_sector1_args(self.mode.currentText(), int(self.freq.currentText()),
+                                            self.erase_backup), self.erase_checked)
+
+    def erase_checked(self, ok, text):
+        dev_id = self.show_device(text)
+        if not ok or dev_id not in core.DEVICE_IDS:
+            msg = "No board found." if dev_id is None else f"Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU."
+            self.log.appendPlainText("FAIL  " + msg + " Nothing was erased.")
+            self.status.showMessage("Erase failed")
+            return
+        self.progress.setValue(1)
+        self.log.appendPlainText(f"Sector 1 backup: {self.erase_backup}")
+        self.run_cli(core.erase_chip_args(self.mode.currentText(), int(self.freq.currentText())), self.erase_done)
+
+    def erase_done(self, ok, _text):
+        self.write_failed = not ok
+        if ok:
+            self.progress.setValue(self.progress.maximum())
+            self.log.appendPlainText("OK    Chip erased.")
+            self.status.showMessage("Chip erased")
+        else:
+            self.log.appendPlainText("FAIL  Erase failed. See the log.")
+            self.status.showMessage("Erase failed")
+
     def detect(self):
         self.log.appendPlainText("")
         self.run_cli(core.connect_args(self.mode.currentText(), int(self.freq.currentText())), self.detect_done)
@@ -519,7 +583,7 @@ class MainWindow(QMainWindow):
         self.config = None
         self.config_addr = None
         self.metadata = None
-        if self.cfg_enable.isChecked():
+        if self.cfg_enable.isChecked() and core.board_uses_config(self.board.currentText()):
             self.config = self.check_config()
             self.config_addr = self.config_address() if self.config is not None else None
             if self.config is None:
@@ -600,6 +664,7 @@ class MainWindow(QMainWindow):
         self.run_cli(args, self.flash_done)
 
     def flash_done(self, ok, _text):
+        self.write_failed = not ok
         if ok:
             self.progress.setValue(self.progress.maximum())
             self.log.appendPlainText("OK    Flash complete.")
@@ -618,7 +683,21 @@ class MainWindow(QMainWindow):
                 return
             self.proc.kill()
         self.save_settings()
+        self.remove_backups()
         event.accept()
+
+    def remove_backups(self):
+        # Delete the Backups folder (sector 1 read/write images) at exit.
+        # If the last flash or erase failed, ask first: the backup can restore sector 1.
+        backups = core.app_dir() / "Backups"
+        if not backups.is_dir():
+            return
+        if self.write_failed and any(backups.iterdir()):
+            if QMessageBox.question(
+                    self, "Backups",
+                    f"The last flash or erase failed.\n\nKeep the sector 1 backup?\n{backups}") == QMessageBox.Yes:
+                return
+        shutil.rmtree(backups, ignore_errors=True)
 
 
 def main():

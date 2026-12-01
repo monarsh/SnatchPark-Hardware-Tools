@@ -88,11 +88,12 @@ class FileError(Exception):
     pass
 
 
-# Boards: name in the GUI -> (file name part, device ID).
+# Boards: name in the GUI -> (file name part, device ID, uses Internal Config).
+# The 10 Inch LCD Version reads its config from the SD card, so it has no Internal Config.
 # File names: V<version>_<Region>_<file name part>.hex or .bin (see HexBinFiles).
 BOARDS = {
-    "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413),
-    "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419),
+    "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413, True),
+    "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419, False),
 }
 FIRMWARE_DIR = "HexBinFiles"
 
@@ -147,7 +148,7 @@ def file_device_id(path):
 
 
 def board_for_device(dev_id):
-    for board, (_, i) in BOARDS.items():
+    for board, (_, i, _) in BOARDS.items():
         if i == dev_id:
             return board
     return None
@@ -444,6 +445,15 @@ def cli_environment(env):
 def connect_args(mode="Normal", freq_khz=4000):
     mode_arg = {"Normal": "NORMAL", "Under Reset": "UR", "Hot Plug": "HOTPLUG"}[mode]
     return ["-c", "port=SWD", f"freq={freq_khz}", f"mode={mode_arg}"]
+
+
+def board_uses_config(board):
+    return BOARDS[board][2]
+
+
+def erase_chip_args(mode="Normal", freq_khz=4000):
+    """Full chip erase (all sectors, also the internal config and the metadata)."""
+    return connect_args(mode, freq_khz) + ["-e", "all"]
 
 
 def read_sector1_args(mode, freq_khz, out_file):

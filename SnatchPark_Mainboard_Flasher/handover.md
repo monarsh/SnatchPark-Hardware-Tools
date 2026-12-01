@@ -55,6 +55,8 @@ SnatchPark_Mainboard_Flasher/
   is cleared to 0xFF then written (a config at another old address stays),
   metadata written, all other bytes stay. Step 2 writes the regions first, then `-e 1 -w <write.bin> 0x08004000 -v`.
 - Files: `<app dir>/Backups/sector1-<time>-read.bin` and `-write.bin`. On a failure the log shows the backup.
+- Exit deletes `Backups/` (`remove_backups`). If the last flash/erase failed while writing
+  (`write_failed`), it asks "Keep the sector 1 backup?" first.
 - Config file: `config-<ID>.txt` (CRLF to LF, final LF) or `InternalConfig-<ID>.hex` (CRC and size checked).
 - Metadata only when Application is ticked and "Write application metadata" is ticked.
 - Version comes from the Application file name (`version_from_name`: last `1.2`, `1.2.3` or `1.2.3.4`,
@@ -71,10 +73,15 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `-e <region sectors> -w <file> [addr for .bin] -v` for each region, then `-rst`.
 - File check: `.hex` data must be inside the region. `.bin` must fit, written at the region start.
 - Firmware group: Folder + Board + Format (HEX/BIN) fill the 3 file paths.
-  Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413), "10 Inch LCD Version" = `STM32F427IGT_10InchLCD` (0x419).
+  Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413, Internal Config),
+  "10 Inch LCD Version" = `STM32F427IGT_10InchLCD` (0x419, SD card config, no Internal Config).
   File name: `V<version>_<Region>_<file name part>.<hex|bin>`, for example
   `V7.1.2_Application_STM32F407ZGT_4InchLCD.hex`. The search needs `<Region>_<file name part>` in the
   name. With more than one version, the highest is used (1.10.0 > 1.9.9).
+- Erase Chip (red button): confirm, step 1 reads sector 1 to `Backups/sector1-<time>-before-erase.bin`
+  and checks the device ID, step 2 runs `-e all`.
+- 10 Inch LCD Version: no Internal Config (`BOARDS[...][2] = False`, SD card config). The row is disabled
+  and not used in Flash. The application metadata is still written.
 - Detect Board sets Board from the device ID. Flash refuses a file whose name is for the other MCU.
 - BIN check: the reset vector (word 1) must be inside the region.
 - File paths, ticks, addresses, folder, board and format are saved with QSettings.
