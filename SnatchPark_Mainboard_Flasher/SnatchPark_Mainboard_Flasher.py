@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         tf.setPointSize(16)
         tf.setBold(True)
         title.setFont(tf)
-        subtitle = QLabel("STM32F407 / STM32F427  ·  ST-LINK (SWD)")
+        subtitle = QLabel("STM32F407 / STM32F427  ·  ST-LINK (SWD)\n4 Inch LCD Version  ·  10 Inch LCD Version")
         tbox = QVBoxLayout()
         tbox.addWidget(title)
         tbox.addWidget(subtitle)
