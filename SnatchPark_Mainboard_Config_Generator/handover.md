@@ -44,6 +44,11 @@ SnatchPark_Mainboard_Config_Generator/
   `gh release delete v1.0.0 --yes --cleanup-tag && git tag -f v1.0.0 && git push origin v1.0.0`.
 - `.gitattributes`: `.sh` LF, `.bat` CRLF, `.csv` not changed. Without it, the Windows build had CRLF `.sh`.
 
+## Version
+- Window title (and the Flasher header) shows `v<version>`.
+- CI step "Set version" writes `_version.py` before PyInstaller: tag `v1.0.0` -> `VERSION = "1.0.0"`,
+  other builds -> `dev-<sha7>`. `_version.py` is in `.gitignore`. A local run shows "dev".
+
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
   CSV load maps columns by header name. Header can start with `#`. v4.0 `Master *` → `Begate *`.

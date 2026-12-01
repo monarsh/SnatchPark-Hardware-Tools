@@ -66,6 +66,11 @@ SnatchPark_Mainboard_Flasher/
 
 MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
+## Version
+- Window title (and the Flasher header) shows `v<version>`.
+- CI step "Set version" writes `_version.py` before PyInstaller: tag `v1.0.0` -> `VERSION = "1.0.0"`,
+  other builds -> `dev-<sha7>`. `_version.py` is in `.gitignore`. A local run shows "dev".
+
 ## Function
 - Window: logo + title, subtitle "STM32F407 / STM32F427 · ST-LINK (SWD)" and
   "4 Inch LCD Version · 10 Inch LCD Version". Groups: Connection, Firmware, Regions.
@@ -73,7 +78,10 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Flash: step 1 connects and checks the device ID. Step 2 runs one CLI call:
   `-e <region sectors> -w <file> [addr for .bin] -v` for each region, then `-rst`.
 - File check: `.hex` data must be inside the region. `.bin` must fit, written at the region start.
-- Firmware group: Folder + Board + Format (HEX/BIN) fill the 3 file paths.
+- Firmware group: Board + Format (HEX/BIN). No folder field: files always come from
+  `<app dir>/HexBinFiles` (or `<cwd>/HexBinFiles`). No files at start. Detect Board sets Board
+  from the device ID and selects the files (`detected` flag). After that, a Board or Format
+  change selects the files again. File paths and ticks are not saved.
   Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413, Internal Config),
   "10 Inch LCD Version" = `STM32F427IGT_10InchLCD` (0x419, SD card config, no Internal Config).
   File name: `V<version>_<Region>_<file name part>.<hex|bin>`, for example
@@ -85,7 +93,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   and not used in Flash. The application metadata is still written.
 - Detect Board sets Board from the device ID. Flash refuses a file whose name is for the other MCU.
 - BIN check: the reset vector (word 1) must be inside the region.
-- File paths, ticks, addresses, folder, board and format are saved with QSettings.
+- Saved with QSettings: region addresses, Internal Config address and file, Format.
 - CLI process environment: `cli_environment()` restores `LD_LIBRARY_PATH_ORIG` and removes Qt paths.
   Without it, the CLI loads the PySide6 Qt Core from the PyInstaller folder ("symbol lookup error").
   On Windows, `main()` resets `SetDllDirectoryW` for the same reason.

@@ -22,6 +22,13 @@ from PySide6.QtWidgets import (
 
 import flasher_core as core
 
+# Version: CI writes _version.py from the git tag (v1.0.0 -> "1.0.0"). A local run shows "dev".
+try:
+    from _version import VERSION
+except ImportError:
+    VERSION = "dev"
+VERSION_LABEL = f"v{VERSION}" if VERSION[:1].isdigit() else VERSION
+
 APP_TITLE = "SnatchPark Mainboard Flasher"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Output lines that close one step of the progress bar.
@@ -31,7 +38,7 @@ STEP_LINES = ("Erasing internal memory sector", "File download complete", "Downl
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(APP_TITLE)
+        self.setWindowTitle(f"{APP_TITLE} {VERSION_LABEL}")
         self.resize(1100, 760)
         self.settings = QSettings("SnatchPark", "MainboardFlasher")
 
@@ -58,7 +65,7 @@ class MainWindow(QMainWindow):
         pix = QPixmap(str(resource_dir / "icon.png"))
         if not pix.isNull():
             logo.setPixmap(pix.scaled(56, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation))
-        title = QLabel(APP_TITLE)
+        title = QLabel(f"{APP_TITLE}  {VERSION_LABEL}")
         tf = title.font()
         tf.setPointSize(16)
         tf.setBold(True)
@@ -94,32 +101,27 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.device_label, 1)
         layout.addWidget(conn)
 
-        # Firmware: folder + board + format fill the three file paths.
+        # Firmware: files come from the HexBinFiles folder next to the program.
+        # No files at start. "Detect Board" sets Board and fills the files.
         fw = QGroupBox("Firmware")
         fl = QHBoxLayout(fw)
-        default_dir = core.app_dir() / core.FIRMWARE_DIR
-        if not default_dir.is_dir():
-            default_dir = Path.cwd() / core.FIRMWARE_DIR
-        self.fw_dir = QLineEdit(self.settings.value("fw/dir", str(default_dir)))
-        fw_browse = QPushButton("Browse...")
-        fw_browse.clicked.connect(self.browse_fw_dir)
+        self.fw_dir = core.app_dir() / core.FIRMWARE_DIR
+        if not self.fw_dir.is_dir():
+            self.fw_dir = Path.cwd() / core.FIRMWARE_DIR
+        self.detected = False
         self.board = QComboBox()
         self.board.addItems(list(core.BOARDS))
-        saved_board = self.settings.value("fw/board", "")
-        self.board.setCurrentText(saved_board if saved_board in core.BOARDS else list(core.BOARDS)[0])
         self.fmt = QComboBox()
         self.fmt.addItems(["HEX", "BIN"])
         self.fmt.setCurrentText(self.settings.value("fw/format", "HEX"))
-        load_btn = QPushButton("Load Files")
-        load_btn.clicked.connect(self.load_firmware)
-        fl.addWidget(QLabel("Folder:"))
-        fl.addWidget(self.fw_dir, 1)
-        fl.addWidget(fw_browse)
         fl.addWidget(QLabel("Board:"))
         fl.addWidget(self.board)
         fl.addWidget(QLabel("Format:"))
         fl.addWidget(self.fmt)
-        fl.addWidget(load_btn)
+        fw_note = QLabel(f"Files from {core.FIRMWARE_DIR}. Click \"Detect Board\" to select them.")
+        fw_note.setStyleSheet("color: #666;")
+        fl.addSpacing(16)
+        fl.addWidget(fw_note, 1)
         layout.addWidget(fw)
 
         # Regions.
@@ -157,8 +159,6 @@ class MainWindow(QMainWindow):
             browse.clicked.connect(lambda _=False, row=row: self.browse(row))
             path.editingFinished.connect(lambda row=row: self.check_row(row))
             addr.editingFinished.connect(self.update_regions)
-            path.setText(self.settings.value(f"file/{name}", ""))
-            enable.setChecked(self.settings.value(f"enable/{name}", "false") == "true")
         # Internal Config row: sector 1, fixed address. Written with read-modify-write.
         r = 2
         self.cfg_enable = QCheckBox()
@@ -215,11 +215,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(reg)
         self.update_regions()
         self.check_config()
-        self.board.currentTextChanged.connect(lambda _: self.load_firmware())
+        self.board.currentTextChanged.connect(lambda _: self.reload_firmware())
         self.board.currentTextChanged.connect(lambda _: self.update_board_ui())
         self.update_board_ui()
-        self.fmt.currentTextChanged.connect(lambda _: self.load_firmware())
-        self.fw_dir.editingFinished.connect(self.load_firmware)
+        self.fmt.currentTextChanged.connect(lambda _: self.reload_firmware())
 
         # Options and Flash button.
         opt = QHBoxLayout()
@@ -263,10 +262,6 @@ class MainWindow(QMainWindow):
             self.status.showMessage("STM32_Programmer_CLI not found")
             self.log.appendPlainText(
                 "STM32_Programmer_CLI not found. Put the STM32CubeProgrammer folder next to the program.")
-
-        # First run: fill the files from the firmware folder.
-        if not any(row["path"].text() for row in self.rows):
-            self.load_firmware()
 
         self.setStyleSheet("""
             QMainWindow { background: #f0f0f0; }
@@ -318,10 +313,9 @@ class MainWindow(QMainWindow):
         self.check_config()
 
     # ---- Firmware folder ----
-    def browse_fw_dir(self):
-        d = QFileDialog.getExistingDirectory(self, "Select Firmware Folder", self.fw_dir.text())
-        if d:
-            self.fw_dir.setText(d)
+    def reload_firmware(self):
+        # Board or Format changed: select the files again, only after Detect Board.
+        if self.detected:
             self.load_firmware()
 
     def load_firmware(self):
@@ -329,7 +323,7 @@ class MainWindow(QMainWindow):
         board, ext = self.board.currentText(), self.fmt.currentText().lower()
         found = 0
         for row in self.rows:
-            f = core.firmware_file(self.fw_dir.text().strip(), row["name"], board, ext)
+            f = core.firmware_file(self.fw_dir, row["name"], board, ext)
             if f.is_file():
                 row["path"].setText(str(f))
                 row["enable"].setChecked(True)
@@ -442,10 +436,6 @@ class MainWindow(QMainWindow):
         for row in self.rows:
             name = row["name"]
             self.settings.setValue(f"addr/{name}", row["addr"].text().strip())
-            self.settings.setValue(f"file/{name}", row["path"].text().strip())
-            self.settings.setValue(f"enable/{name}", "true" if row["enable"].isChecked() else "false")
-        self.settings.setValue("fw/dir", self.fw_dir.text().strip())
-        self.settings.setValue("fw/board", self.board.currentText())
         self.settings.setValue("fw/format", self.fmt.currentText())
         self.settings.setValue("cfg/file", self.cfg_path.text().strip())
         self.settings.setValue("cfg/addr", self.cfg_addr.text().strip())
@@ -561,9 +551,16 @@ class MainWindow(QMainWindow):
         if ok and dev_id in core.DEVICE_IDS:
             self.status.showMessage("Board detected")
             board = core.board_for_device(dev_id)
-            if board and board != self.board.currentText():
+            if board:
+                self.board.blockSignals(True)
                 self.board.setCurrentText(board)
+                self.board.blockSignals(False)
+                self.update_board_ui()
                 self.log.appendPlainText(f"Board set to {board} from the device ID.")
+            # Select the files from HexBinFiles for this board.
+            self.detected = True
+            self.load_firmware()
+            self.log.appendPlainText(self.status.currentMessage())
         elif dev_id is not None:
             self.log.appendPlainText(f"FAIL  Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU.")
         else:
