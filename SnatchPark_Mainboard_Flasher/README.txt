@@ -32,8 +32,9 @@ The config area ends at the metadata, or at the sector end if the config is
 after the metadata. An InternalConfig-<ID>.hex must start at the address - 4.
 
 You can change the start address of each region. Each region ends where the
-next one starts. A start address must be a sector start. "Default Addresses"
-sets the values above (and 0x08004004 for the Internal Config) again. Each region erases only its own sectors.
+next one starts. A start address must be a sector start. "Default Setting"
+sets the values above (and 0x08004004 for the Internal Config) again. It ticks
+Bootloader, Update and Application, and unticks Internal Config. Each region erases only its own sectors.
 
 
 Use
@@ -54,9 +55,8 @@ Linux:   ./SnatchPark_Mainboard_Flasher
    Internal Config: select config-<ID>.txt or InternalConfig-<ID>.hex
    (from the Config Generator).
    Application: the version comes from the file name (V7.1.2_... -> 7.1.2).
-   The flasher writes the CRC16, size and version at 0x08005000.
-   A file name with no version cannot be flashed with the metadata. Untick "Write application
-   metadata" to keep the metadata that is on the board.
+   The flasher always writes the CRC16, size and version at 0x08005000 with
+   the Application. A file name with no version cannot be flashed.
 5. Click "Flash Selected Regions".
 
 Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,

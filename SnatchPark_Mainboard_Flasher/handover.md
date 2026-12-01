@@ -30,7 +30,8 @@ SnatchPark_Mainboard_Flasher/
 
 - Defaults are from the user. Each region ends where the next starts (Application ends at 0x08100000).
 - Rules: start = sector start, Bootloader < 0x08004000, Update >= 0x08008000, Application > Update.
-- Addresses are saved with QSettings. "Default Addresses" sets the defaults again.
+- Addresses are saved with QSettings. "Default Setting" sets the default addresses, ticks
+  Bootloader/Update/Application and unticks Internal Config.
 - All 12 files in `HexBinFiles` match the defaults (HEX ranges and BIN reset vectors checked).
   Versions: Bootloader and Update V2.0.0, Application V7.1.2.
 - The old ANPR scatter files use Application 0x08080000. The new files use 0x08060000.
@@ -48,7 +49,7 @@ SnatchPark_Mainboard_Flasher/
 - GUI row order: Bootloader, Internal Config, Update, Application (flash address order).
 - Internal Config address (default 0x08004004): multiple of 4, in sector 1, not on the metadata
   0x08005000-0x08005014. Area = address - 4 to 0x08005000, or to the sector end if after the
-  metadata (`config_area`). Saved with QSettings. "Default Addresses" sets 0x08004004 again.
+  metadata (`config_area`). Saved with QSettings. "Default Setting" sets 0x08004004 again.
 - Facts from the user (2026-12-01). Size width u32 is from the 4-byte gap (0x08005002-0x08005005).
 - Flash with config or metadata: step 1 = connect + `-r 0x08004000 0x4000 <read.bin>` (read only).
   The PC builds the new 16 KB image (`build_sector1`): the config area at the selected address
@@ -58,7 +59,7 @@ SnatchPark_Mainboard_Flasher/
 - Exit deletes `Backups/` (`remove_backups`). If the last flash/erase failed while writing
   (`write_failed`), it asks "Keep the sector 1 backup?" first.
 - Config file: `config-<ID>.txt` (CRLF to LF, final LF) or `InternalConfig-<ID>.hex` (CRC and size checked).
-- Metadata only when Application is ticked and "Write application metadata" is ticked.
+- Metadata is always written when Application is ticked (no option). No Application = metadata stays.
 - Version comes from the Application file name (`version_from_name`: last `1.2`, `1.2.3` or `1.2.3.4`,
   with or without `v`/`V`). The version field is read only. No version in the name = flash refused.
 - HEX application: image = data from the region start to the last address, gaps 0xFF (same CRC as the .bin).

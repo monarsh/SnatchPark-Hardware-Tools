@@ -184,20 +184,21 @@ class MainWindow(QMainWindow):
         self.cfg_addr.editingFinished.connect(self.check_config)
 
         # Application metadata in sector 1 (0x08005000): CRC16, size, version.
+        # Always written when Application is flashed.
         meta = QHBoxLayout()
-        self.meta_enable = QCheckBox(f"Write application metadata at 0x{core.META_ADDR:08X} (CRC16, size, version)")
-        self.meta_enable.setChecked(self.settings.value("meta/enable", "true") == "true")
         # Version comes from the Application file name (read only).
         self.version = QLineEdit("")
         self.version.setReadOnly(True)
         self.version.setPlaceholderText("from file name")
         self.version.setFixedWidth(120)
         self.version_note = QLabel("")
-        meta.addWidget(self.meta_enable)
-        meta.addSpacing(16)
         meta.addWidget(QLabel("Application version:"))
         meta.addWidget(self.version)
         meta.addWidget(self.version_note)
+        meta.addSpacing(16)
+        meta_info = QLabel(f"With Application, the CRC16, size and version are written at 0x{core.META_ADDR:08X}.")
+        meta_info.setStyleSheet("color: #666;")
+        meta.addWidget(meta_info)
         meta.addStretch()
         grid.addLayout(meta, len(core.REGION_NAMES) + 2, 0, 1, 8)
 
@@ -206,7 +207,7 @@ class MainWindow(QMainWindow):
         bottom = QHBoxLayout()
         self.region_note = QLabel("")
         self.region_note.setWordWrap(True)
-        default_btn = QPushButton("Default Addresses")
+        default_btn = QPushButton("Default Setting")
         default_btn.clicked.connect(self.default_addresses)
         bottom.addWidget(self.region_note, 1)
         bottom.addWidget(default_btn)
@@ -306,9 +307,13 @@ class MainWindow(QMainWindow):
             self.region_note.setStyleSheet("color: #666;")
 
     def default_addresses(self):
+        # Default Setting: default addresses, Bootloader/Update/Application ticked,
+        # Internal Config unticked.
         for row in self.rows:
             row["addr"].setText(f"0x{core.DEFAULT_STARTS[row['name']]:08X}")
+            row["enable"].setChecked(True)
         self.cfg_addr.setText(f"0x{core.CONFIG_ADDR:08X}")
+        self.cfg_enable.setChecked(False)
         self.update_regions()
         self.check_config()
 
@@ -445,7 +450,6 @@ class MainWindow(QMainWindow):
         self.settings.setValue("cfg/file", self.cfg_path.text().strip())
         self.settings.setValue("cfg/addr", self.cfg_addr.text().strip())
         self.settings.setValue("cfg/enable", "true" if self.cfg_enable.isChecked() else "false")
-        self.settings.setValue("meta/enable", "true" if self.meta_enable.isChecked() else "false")
 
     # ---- CLI runs ----
     def busy(self, on):
@@ -590,7 +594,7 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Check File", f"Internal Config: {self.cfg_check.text()[2:] or 'no file'}")
                 return
         app_job = next(((r, p) for r, p in jobs if r.name == "Application"), None)
-        if app_job and self.meta_enable.isChecked():
+        if app_job:
             try:
                 version = core.version_from_name(app_job[1])
                 self.metadata = core.app_metadata(core.app_image(*app_job), version)
