@@ -45,14 +45,31 @@ fi
 "$B/bin/STM32_Programmer_CLI" --version >/dev/null 2>&1 || { echo "Bundle test failed"; exit 1; }
 VER=$("$B/bin/STM32_Programmer_CLI" --version 2>&1 | sed -n 's/.*version: *\([0-9.]*\).*/\1/p' | head -n 1)
 echo "$VER" > "$B/CLI_VERSION.txt"
+WANT=$(tr -d '[:space:]' < "$(dirname "$0")/CLI_VERSION" 2>/dev/null || true)
+if [ -n "$WANT" ] && [ "$VER" != "$WANT" ]; then
+	echo "STM32CubeProgrammer is $VER. CI needs $WANT (tools/CLI_VERSION). Install $WANT first."
+	rm -rf "$TMP"
+	exit 1
+fi
 
 mkdir -p "$OUT"
 ZIP="$(cd "$OUT" && pwd)/STM32CubeProgrammer-CLI-$OS.zip"
 rm -f "$ZIP"
+# Zip tool: zip, 7z in PATH, 7-Zip in Program Files, then PowerShell (Windows).
+SEVENZIP=$(command -v 7z || true)
+for p in "/c/Program Files/7-Zip/7z.exe" "/c/Program Files (x86)/7-Zip/7z.exe"; do
+	[ -z "$SEVENZIP" ] && [ -f "$p" ] && SEVENZIP=$p
+done
 if command -v zip >/dev/null; then
 	(cd "$TMP" && zip -qr "$ZIP" STM32CubeProgrammer)
+elif [ -n "$SEVENZIP" ]; then
+	(cd "$TMP" && "$SEVENZIP" a -tzip "$ZIP" STM32CubeProgrammer >/dev/null)
+elif command -v powershell >/dev/null; then
+	powershell -NoProfile -Command "Compress-Archive -Path '$(cygpath -w "$B")' -DestinationPath '$(cygpath -w "$ZIP")' -Force"
 else
-	(cd "$TMP" && 7z a -tzip "$ZIP" STM32CubeProgrammer >/dev/null)
+	echo "No zip tool found. Install 7-Zip."
+	rm -rf "$TMP"
+	exit 1
 fi
 rm -rf "$TMP"
 echo "OK  $ZIP (STM32CubeProgrammer $VER, $(du -h "$ZIP" | cut -f1))"
