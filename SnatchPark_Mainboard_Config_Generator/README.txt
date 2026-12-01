@@ -13,8 +13,9 @@ Windows: double-click SnatchPark_Mainboard_Config_Generator.exe
 Linux:   ./SnatchPark_Mainboard_Config_Generator
 
   Tab "SD Card Config"           list.csv -> Config_Files/config-<PoleID>.txt
-  Tab "Internal Config (Single)" one config-*.txt -> Intel HEX
-  Tab "Internal Config (Bulk)"   many config-*.txt -> Intel HEX
+  Tab "Internal Config"          config-*.txt files -> Intel HEX (one file or many)
+                                 Uses the SD Card Output Directory: loads config-*.txt
+                                 at start and writes the .hex files there.
 
 
 Scripts

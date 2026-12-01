@@ -1,20 +1,15 @@
-"""Internal tabs: wrap config-*.txt files in Intel HEX for the mainboard flash."""
+"""Internal Config tab: wrap config-*.txt files in Intel HEX for the mainboard flash."""
 import struct
 import re
-import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout,
     QLineEdit, QPushButton, QPlainTextEdit, QLabel,
-    QTextEdit, QFileDialog, QMessageBox,
+    QFileDialog, QMessageBox,
     QTableWidget, QTableWidgetItem,
     QAbstractItemView, QHeaderView, QProgressBar
 )
-from PySide6.QtGui import QFont
-
-
-CONFIG_DIR_NAME = "Config_Files"
 
 
 def crc16_modbus(data: bytes) -> int:
@@ -63,9 +58,12 @@ def build_intel_hex(payload: bytes, base_address: int) -> str:
     return '\n'.join(lines) + '\n'
 
 
-class BulkWidget(QWidget):
-    def __init__(self):
+class InternalWidget(QWidget):
+    def __init__(self, output_dir):
+        # output_dir: function that returns the Config_Files folder.
+        # The SD Card tab gives its Output Directory, so both tabs use one folder.
         super().__init__()
+        self.output_dir = output_dir
         self.entries = []
 
         layout = QVBoxLayout(self)
@@ -115,6 +113,16 @@ class BulkWidget(QWidget):
         self.clear_btn.clicked.connect(self.clear_all)
         self.generate_btn.clicked.connect(self.generate_all)
 
+        self.preload()
+
+    def preload(self):
+        # At start, load config-*.txt from the output folder if it exists.
+        folder = Path(self.output_dir())
+        files = sorted(folder.glob("config-*.txt")) if folder.is_dir() else []
+        if files:
+            self.add_paths(files)
+            self.log.appendPlainText(f"Loaded {len(files)} config file(s) from {folder}")
+
     def add_files(self):
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Select Config Files", "", "Text Files (*.txt);;All Files (*)"
@@ -129,8 +137,10 @@ class BulkWidget(QWidget):
     def add_paths(self, paths):
         known = {e["path"] for e in self.entries}
         for p in paths:
+            p = Path(p).resolve()
             if p in known:
                 continue
+            known.add(p)
             try:
                 text = p.read_text()
             except Exception as e:
@@ -179,9 +189,8 @@ class BulkWidget(QWidget):
             QMessageBox.critical(self, "Error", "Invalid base address. Use hex format like 0x08004000.")
             return
 
-        base_dir = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).parent
-        output_dir = base_dir / CONFIG_DIR_NAME
-        output_dir.mkdir(exist_ok=True)
+        output_dir = Path(self.output_dir())
+        output_dir.mkdir(parents=True, exist_ok=True)
 
         self.log.clear()
         self.progress.setMaximum(len(self.entries))
@@ -210,128 +219,3 @@ class BulkWidget(QWidget):
             self.refresh_table()
 
         self.log.appendPlainText(f"Finished: {ok} succeeded, {fail} failed.")
-
-
-class SingleWidget(QWidget):
-    def __init__(self, status_bar):
-        super().__init__()
-        self.status_bar = status_bar
-        layout = QVBoxLayout(self)
-        layout.setSpacing(10)
-
-        # --- Config File row ---
-        file_row = QHBoxLayout()
-        self.file_path_edit = QLineEdit()
-        self.file_path_edit.setPlaceholderText("Select config-xxxxxxx.txt file...")
-        self.file_path_edit.setReadOnly(True)
-        self.browse_btn = QPushButton("Browse")
-        self.browse_btn.clicked.connect(self.browse_file)
-        file_row.addWidget(QLabel("Config File:"))
-        file_row.addWidget(self.file_path_edit)
-        file_row.addWidget(self.browse_btn)
-        layout.addLayout(file_row)
-
-        # --- Config Preview ---
-        self.preview = QPlainTextEdit()
-        self.preview.setReadOnly(True)
-        self.preview.setFont(QFont("Courier New", 10))
-
-        layout.addWidget(QLabel("Config Preview:"))
-        layout.addWidget(self.preview)
-
-        # --- Base Address ---
-        addr_row = QHBoxLayout()
-        self.addr_edit = QLineEdit("0x08004000")
-        self.addr_edit.setFixedWidth(160)
-        addr_row.addWidget(QLabel("Base Address:"))
-        addr_row.addWidget(self.addr_edit)
-        addr_row.addStretch()
-        layout.addLayout(addr_row)
-
-        # --- Generate button ---
-        self.generate_btn = QPushButton("Generate")
-        self.generate_btn.setFixedHeight(40)
-        self.generate_btn.clicked.connect(self.generate)
-        layout.addWidget(self.generate_btn)
-
-        # --- Status display ---
-        self.status_display = QTextEdit()
-        self.status_display.setReadOnly(True)
-        self.status_display.setFont(QFont("Courier New", 10))
-        self.status_display.setMaximumHeight(130)
-        layout.addWidget(QLabel("Status:"))
-        layout.addWidget(self.status_display)
-
-        self.current_config_text = ""
-
-    def browse_file(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Select Config File", "", "Text Files (*.txt);;All Files (*)"
-        )
-        if not path:
-            return
-        self.file_path_edit.setText(path)
-        try:
-            with open(path, 'r') as f:
-                text = f.read()
-            self.current_config_text = text
-            self.preview.setPlainText(text)
-            self.status_bar.showMessage(f"Loaded: {path}")
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to read file:\n{e}")
-
-    def generate(self):
-        if not self.current_config_text:
-            QMessageBox.warning(self, "Warning", "No config file loaded.")
-            return
-
-        raw = self.current_config_text
-        if not raw.endswith('\n'):
-            raw += '\n'
-        try:
-            payload = raw.encode('ascii')
-        except UnicodeEncodeError as e:
-            QMessageBox.critical(self, "Error", f"Config file contains non-ASCII characters:\n{e}")
-            return
-
-        addr_text = self.addr_edit.text().strip()
-        try:
-            base_addr = int(addr_text, 16)
-        except ValueError:
-            QMessageBox.critical(self, "Error", "Invalid base address. Use hex format like 0x08004000.")
-            return
-        if base_addr < 0 or base_addr + len(payload) + 4 > 0x100000000:
-            QMessageBox.critical(self, "Error", "Base address is out of range for a 32-bit address space.")
-            return
-
-        gate_id = "0000"
-        m = re.search(r'^ID=(.+)$', raw, re.MULTILINE)
-        if m:
-            gate_id = m.group(1).strip()
-        safe_id = re.sub(r'[^A-Za-z0-9_.-]', '_', gate_id) or "0000"
-
-        base_dir = Path(sys.executable).parent if getattr(sys, 'frozen', False) else Path(__file__).parent
-        output_dir = base_dir / CONFIG_DIR_NAME
-        output_dir.mkdir(exist_ok=True)
-        output_path = output_dir / f"InternalConfig-{safe_id}.hex"
-
-        hex_content = build_intel_hex(payload, base_addr)
-
-        try:
-            with open(output_path, 'w') as f:
-                f.write(hex_content)
-        except Exception as e:
-            QMessageBox.critical(self, "Error", f"Failed to write output:\n{e}")
-            return
-
-        payload_len = len(payload)
-        crc_val = crc16_modbus(payload)
-
-        self.status_display.setPlainText(
-            f"✅ Complete\n"
-            f"  ├── Payload : 0x{payload_len:04X} ({payload_len} bytes)\n"
-            f"  ├── CRC16   : 0x{crc_val:04X}\n"
-            f"  └── Output  : {output_path}"
-        )
-        self.status_bar.showMessage(f"Generated: {output_path.name}")
-

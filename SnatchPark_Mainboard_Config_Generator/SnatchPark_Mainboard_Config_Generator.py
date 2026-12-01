@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """SnatchPark Mainboard Config Generator.
 
-One window with three tabs:
-  - SD Card:          pole table -> config-<PoleID>.txt files (CRLF).
-  - Internal (Single): one config-*.txt -> Intel HEX at 0x08004000.
-  - Internal (Bulk):   many config-*.txt -> Intel HEX files.
+One window with two tabs:
+  - SD Card Config:  pole table -> config-<PoleID>.txt files (CRLF).
+  - Internal Config: config-*.txt files -> Intel HEX at 0x08004000.
 """
 import sys
 from pathlib import Path
@@ -15,7 +14,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QAction, QKeySequence, QIcon
 
 from sdcard_tab import SDCardTab
-from internal_tab import SingleWidget, BulkWidget
+from internal_tab import InternalWidget
 
 APP_TITLE = "SnatchPark Mainboard Config Generator"
 
@@ -39,17 +38,15 @@ class MainWindow(QMainWindow):
         self.status.showMessage("Ready")
 
         self.sdcard = SDCardTab(self.status, self.status_label, resource_dir)
-        self.single = SingleWidget(self.status)
-        self.bulk = BulkWidget()
+        self.internal = InternalWidget(lambda: self.sdcard.output_dir)
 
         self.tabs = QTabWidget()
         self.tabs.addTab(self.sdcard, "SD Card Config")
-        self.tabs.addTab(self.single, "Internal Config (Single)")
-        self.tabs.addTab(self.bulk, "Internal Config (Bulk)")
+        self.tabs.addTab(self.internal, "Internal Config")
         self.setCentralWidget(self.tabs)
 
-        # Files from the SD Card tab go to the Bulk list, ready for HEX output.
-        self.sdcard.configs_generated.connect(self.bulk.add_paths)
+        # Files from the SD Card tab go to the Internal Config list, ready for HEX output.
+        self.sdcard.configs_generated.connect(self.internal.add_paths)
 
         self._setup_menu()
         self._apply_styles()

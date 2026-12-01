@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QTextEdit, QComboBox, QStyledItemDelegate
 )
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QRegularExpressionValidator, QIntValidator
+from PySide6.QtGui import QRegularExpressionValidator, QIntValidator, QFont, QFontMetrics
 
 CSV_HEADERS = [
     "Pole ID", "UDP Port Type", "Language", "System",
@@ -182,6 +182,7 @@ class SDCardTab(QWidget):
         self.table.setHorizontalHeaderLabels(CSV_HEADERS)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self._fit_columns()
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.table.setAlternatingRowColors(True)
@@ -273,6 +274,18 @@ class SDCardTab(QWidget):
         else:
             self.table.setRowCount(0)
 
+    def _fit_columns(self):
+        # Make each column wide enough for the full header text and the cell text.
+        # The header font is bold with padding (style sheet), so measure it here.
+        self.table.resizeColumnsToContents()
+        font = QFont(self.table.horizontalHeader().font())
+        font.setBold(True)
+        fm = QFontMetrics(font)
+        for c, header in enumerate(CSV_HEADERS):
+            need = fm.horizontalAdvance(header) + 28
+            if self.table.columnWidth(c) < need:
+                self.table.setColumnWidth(c, need)
+
     def load_csv(self):
         path, _ = QFileDialog.getOpenFileName(
             self, "Open CSV", "", "CSV Files (*.csv);;All Files (*)"
@@ -335,6 +348,7 @@ class SDCardTab(QWidget):
             QMessageBox.warning(self, "Load Error", str(e))
         finally:
             self.table.blockSignals(False)
+            self._fit_columns()
             self._update_preview()
 
     def save_csv(self):

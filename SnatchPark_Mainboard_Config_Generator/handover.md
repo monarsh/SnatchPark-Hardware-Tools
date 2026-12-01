@@ -16,7 +16,7 @@ One flat folder. No `GUI/` or `Script/` folder. The GUI and the scripts share on
 SnatchPark_Mainboard_Config_Generator/
 ├── SnatchPark_Mainboard_Config_Generator.py   GUI main window, menu, status bar. Run this file.
 ├── sdcard_tab.py                              GUI tab "SD Card Config"
-├── internal_tab.py                            GUI tabs "Internal Config (Single)" and "(Bulk)"
+├── internal_tab.py                            GUI tab "Internal Config" (one or many files)
 ├── SnatchPark_Mainboard_Config_Generator.spec PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png
 ├── ..._SDCard_Config_Generator.sh / .bat      v6.0: list.csv -> Config_Files/config-<ID>.txt
@@ -40,9 +40,11 @@ SnatchPark_Mainboard_Config_Generator/
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
   CSV load maps columns by header name. Header can start with `#`. v4.0 `Master *` → `Begate *`.
-  "Generate" also adds the new `.txt` files to the Bulk tab.
-- Internal tabs: `config-*.txt` → Intel HEX at `0x08004000`. 32-byte records, ELA record when needed.
-  Payload: `[CRC16-MODBUS LE][length LE][ASCII config, LF]`. Output: `Config_Files/InternalConfig-<ID>.hex`.
+  "Generate" also adds the new `.txt` files to the Internal Config tab.
+- Both tabs use one folder: the SD Card tab "Output Directory" (default `<current folder>/Config_Files`).
+  Internal Config preloads `config-*.txt` from it at start and writes `.hex` files to it.
+- Internal Config tab: `config-*.txt` → Intel HEX at `0x08004000`. 32-byte records, ELA record when needed.
+  Payload: `[CRC16-MODBUS LE][length LE][ASCII config, LF]`. Output: `<Output Directory>/InternalConfig-<ID>.hex`.
 
 ## Bash scripts
 Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL bash) and passes all arguments.
@@ -63,13 +65,15 @@ Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL ba
 - GUI starts from the flat folder and loads 35 rows (offscreen test).
 
 ## History
+- SD Card table columns fit the full bold header text.
+- Internal Config used the program folder. Now it uses the SD Card Output Directory.
+- "Internal Config (Single)" tab removed. "(Bulk)" tab renamed to "Internal Config".
 - v5.0 bug: it needed `unix2dos`. With no `unix2dos`, it wrote LF files and gave no error.
 - v5.0 bug: it ran `dos2unix *.csv` and changed the user's CSV files.
 - v4.0 script and old layout are in git history (commit `0994ee5`).
 
 ## Open problems (not fixed)
-- Bulk tab: duplicate IDs overwrite the same `.hex` file. It only shows a warning.
+- Internal Config tab: duplicate IDs overwrite the same `.hex` file. It only shows a warning.
 - No check of payload size against the flash sector at `0x08004000`.
-- GUI Internal output folder is always next to the program. The user cannot choose it.
 - HEX payload has LF, not CRLF. Confirm what the firmware expects.
-- Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Bulk "Generate All".
+- Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Internal Config "Generate All".
