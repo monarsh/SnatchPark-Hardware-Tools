@@ -21,16 +21,21 @@ SnatchPark_Mainboard_Config_Generator/
 ├── icon.ico, icon.png
 ├── ..._SDCard_Config_Generator.sh / .bat      v6.0: list.csv -> Config_Files/config-<ID>.txt
 ├── ..._Internal_Config_Generator.sh / .bat    v1.0: Config_Files/config-*.txt -> InternalConfig-<ID>.hex
+├── README.txt                                 user guide, goes in the release package
 ├── list.csv                                   real pole list (header + 35 poles, CRLF, no note lines)
 └── handover.md
 ```
-`Config_Files/`, `build/`, `dist/`, `__pycache__/` are output folders. `.gitignore` ignores them.
+`Config_Files/`, `build/`, `dist/`, `package/`, `__pycache__/` are output folders. `.gitignore` ignores them.
 
 ## Build (CI)
 - `.github/workflows/build.yml`: one job per OS (`ubuntu-22.04`, `windows-latest`).
 - Working directory: `SnatchPark_Mainboard_Config_Generator`. PySide6 6.11.2, PyInstaller 6.22.2.
 - Artifact: `SnatchPark_Mainboard_Config_Generator-<OS>`. Get it with `gh run download <run-id>`.
 - The `.spec` does not include `list.csv`. The program loads `list.csv` from its run folder.
+- Each build makes one package: binary + `.sh` + `.bat` + `list.csv` + `README.txt`.
+  Windows: `.zip`. Linux: `.tar.gz` (keeps the run permission).
+- Release: push a tag `v*` (for example `git tag v1.0.1 && git push origin v1.0.1`).
+  The `release` job then makes a GitHub Release with both packages.
 
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
@@ -40,7 +45,7 @@ SnatchPark_Mainboard_Config_Generator/
   Payload: `[CRC16-MODBUS LE][length LE][ASCII config, LF]`. Output: `Config_Files/InternalConfig-<ID>.hex`.
 
 ## Bash scripts
-Run on Linux, or on Windows with Git Bash (the `.bat` passes all arguments).
+Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL bash) and passes all arguments.
 - SD Card v6.0: `./..._SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]`
   - CSV default: `list.csv` in the current folder, then in the script folder.
   - Columns by header name (any order, `#` allowed, `Master *` aliases). No header = GUI order.
@@ -67,5 +72,4 @@ Run on Linux, or on Windows with Git Bash (the `.bat` passes all arguments).
 - No check of payload size against the flash sector at `0x08004000`.
 - GUI Internal output folder is always next to the program. The user cannot choose it.
 - HEX payload has LF, not CRLF. Confirm what the firmware expects.
-- Flat layout change is not pushed yet. Push, then check that CI passes.
 - Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Bulk "Generate All".

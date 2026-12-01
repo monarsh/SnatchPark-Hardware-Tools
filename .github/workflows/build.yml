@@ -3,6 +3,7 @@ name: Build Linux and Windows
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -16,6 +17,7 @@ jobs:
         os: [ubuntu-22.04, windows-latest]
     defaults:
       run:
+        shell: bash
         working-directory: SnatchPark_Mainboard_Config_Generator
     steps:
       - uses: actions/checkout@v4
@@ -30,9 +32,53 @@ jobs:
       - name: Build
         run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
 
+      # One package: GUI binary + bash scripts + .bat + list.csv + README.
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
+          PKG=SnatchPark_Mainboard_Config_Generator-$VER-$RUNNER_OS
+          mkdir -p "package/$PKG"
+          cp dist/* list.csv README.txt *.sh *.bat "package/$PKG/"
+          chmod +x "package/$PKG/"*.sh
+          cd package
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            7z a -tzip "$PKG.zip" "$PKG" >/dev/null
+          else
+            chmod +x "$PKG/SnatchPark_Mainboard_Config_Generator"
+            tar -czf "$PKG.tar.gz" "$PKG"
+          fi
+          ls -l
+
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
           name: SnatchPark_Mainboard_Config_Generator-${{ runner.os }}
-          path: SnatchPark_Mainboard_Config_Generator/dist/*
+          path: |
+            SnatchPark_Mainboard_Config_Generator/package/*.zip
+            SnatchPark_Mainboard_Config_Generator/package/*.tar.gz
           if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Config Generator $GITHUB_REF_NAME" \
+            --notes "Each package has the GUI and the bash scripts. Use either one. See README.txt.
+
+          - Windows: unzip, then run the .exe (GUI) or the .bat files (needs Git Bash).
+          - Linux: untar, then run ./SnatchPark_Mainboard_Config_Generator (GUI) or the .sh files."
