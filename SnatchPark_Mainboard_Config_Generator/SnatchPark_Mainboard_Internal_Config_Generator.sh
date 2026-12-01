@@ -5,7 +5,7 @@
 #
 # Payload at BASE: [CRC16-MODBUS LE][length LE][ASCII config, LF line ends]
 #
-# Usage: ./SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator.sh [-y] [-a ADDR] [-o DIR] [FILE|DIR ...]
+# Usage: ./SnatchPark_Mainboard_Internal_Config_Generator.sh [-y] [-a ADDR] [-o DIR] [FILE|DIR ...]
 #   -y       Do not ask "Continue?" and do not wait for enter at the end.
 #   -a ADDR  Base address in hex. Default: 0x08004000
 #   -o DIR   Output folder. Default: Config_Files
@@ -41,7 +41,7 @@ pause_exit() {
 
 printf "\n\n\n"
 printf "\n        #######################################################################\n"
-printf "           SNATCH PARK MAINBOARD GATED LPR POLE INTERNAL CONFIG HEX GENERATOR\n"
+printf "           SNATCH PARK MAINBOARD INTERNAL CONFIG HEX GENERATOR\n"
 printf "           VERSION 1.0\n"
 printf "           Base address: %s\n\n" "$BASE_ADDR"
 printf "           Developed By: Muhammad Hafiz Bin Mastro"

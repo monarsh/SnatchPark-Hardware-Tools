@@ -11,4 +11,4 @@ IF NOT DEFINED BASH (
 	EXIT /B 1
 )
 
-"%BASH%" SnatchPark_Mainboard_Gated_LPR_Pole_SDCard_Config_Generator.sh %*
+"%BASH%" SnatchPark_Mainboard_Internal_Config_Generator.sh %*

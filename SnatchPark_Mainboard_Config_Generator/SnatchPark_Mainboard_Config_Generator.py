@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""SnatchPark Mainboard Config Generator (Gated / LPR pole).
+"""SnatchPark Mainboard Config Generator.
 
 One window with three tabs:
   - SD Card:          pole table -> config-<PoleID>.txt files (CRLF).

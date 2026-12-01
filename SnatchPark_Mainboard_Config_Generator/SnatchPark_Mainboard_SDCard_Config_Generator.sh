@@ -3,7 +3,7 @@
 # Makes config-<PoleID>.txt files (CRLF) from a pole list CSV.
 # Output is the same as the GUI "SD Card Config" tab.
 #
-# Usage: ./SnatchPark_Mainboard_Gated_LPR_Pole_SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]
+# Usage: ./SnatchPark_Mainboard_SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]
 #   -y      Do not ask "Continue?" and do not wait for enter at the end.
 #   -x      Also make InternalConfig-<ID>.hex for each new config (runs the Internal script).
 #   -o DIR  Output folder. Default: Config_Files
@@ -124,7 +124,7 @@ check_value() {
 
 printf "\n\n\n"
 printf "\n        #######################################################################\n"
-printf "           SNATCH PARK MAINBOARD GATED LPR POLE SDCARD CONFIG FILE GENERATOR\n"
+printf "           SNATCH PARK MAINBOARD SDCARD CONFIG FILE GENERATOR\n"
 printf "           VERSION 6.0\n"
 printf "           MAINBOARD V3.x, V4.x, V5.x and V6.x\n\n"
 printf "           Developed By: Muhammad Hafiz Bin Mastro"
@@ -246,7 +246,7 @@ done <"$LIST"
 printf "\n\n   Tasks done. %d config files were generated, %d failed, %d warnings. Output: %s\n\n" $no $fail $warn "$OUT_DIR"
 
 if [ $HEX -eq 1 ] && [ $no -gt 0 ]; then
-	bash "$SCRIPT_DIR/SnatchPark_Mainboard_Gated_LPR_Pole_Internal_Config_Generator.sh" -y -o "$OUT_DIR" "${WRITTEN[@]}" || fail=$((fail + 1))
+	bash "$SCRIPT_DIR/SnatchPark_Mainboard_Internal_Config_Generator.sh" -y -o "$OUT_DIR" "${WRITTEN[@]}" || fail=$((fail + 1))
 fi
 
 [ $no -gt 0 ] && [ $fail -eq 0 ] && pause_exit 0 || pause_exit 1
