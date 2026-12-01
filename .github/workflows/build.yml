@@ -67,6 +67,9 @@ jobs:
   flasher:
     name: Flasher (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # The CLI bundles are in a draft release. Only a token with push access can read a draft.
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -94,7 +97,7 @@ jobs:
       - name: Build
         run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
 
-      # The STM32_Programmer_CLI bundle comes from the release "stm32cubeprog-cli".
+      # The STM32_Programmer_CLI bundle comes from the draft release "stm32cubeprog-cli".
       # Make it with tools/make_cli_bundle.sh.
       - name: Get STM32_Programmer_CLI bundle
         env:
@@ -114,7 +117,8 @@ jobs:
             fi
             echo "STM32_Programmer_CLI $HAVE"
           else
-            echo "::warning::No STM32_Programmer_CLI bundle for $RUNNER_OS. The package uses an installed STM32CubeProgrammer."
+            echo "::error::No STM32_Programmer_CLI bundle for $RUNNER_OS in the draft release stm32cubeprog-cli."
+            exit 1
           fi
 
       # One package: flasher program + HexBinFiles + STM32CubeProgrammer CLI + README.
