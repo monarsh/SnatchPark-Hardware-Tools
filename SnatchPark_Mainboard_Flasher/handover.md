@@ -44,6 +44,9 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Detect Board sets Board from the device ID. Flash refuses a file whose name is for the other MCU.
 - BIN check: the reset vector (word 1) must be inside the region.
 - File paths, ticks, addresses, folder, board and format are saved with QSettings.
+- CLI process environment: `cli_environment()` restores `LD_LIBRARY_PATH_ORIG` and removes Qt paths.
+  Without it, the CLI loads the PySide6 Qt Core from the PyInstaller folder ("symbol lookup error").
+  On Windows, `main()` resets `SetDllDirectoryW` for the same reason.
 - CLI search order: `STM32_PROGRAMMER_CLI` env, `<app dir>/STM32CubeProgrammer/bin`, PATH, default install.
 
 ## CLI bundle

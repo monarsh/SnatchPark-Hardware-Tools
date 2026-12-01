@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QProcess, QSettings, Qt
+from PySide6.QtCore import QProcess, QProcessEnvironment, QSettings, Qt
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
@@ -328,6 +328,12 @@ class MainWindow(QMainWindow):
         self.output = ""
         self.on_done = on_done
         self.proc = QProcess(self)
+        env = core.cli_environment({k: v for k, v in (
+            e.split("=", 1) for e in QProcessEnvironment.systemEnvironment().toStringList() if "=" in e)})
+        penv = QProcessEnvironment()
+        for k, v in env.items():
+            penv.insert(k, v)
+        self.proc.setProcessEnvironment(penv)
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.read_output)
         self.proc.finished.connect(self.cli_finished)
@@ -454,6 +460,11 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    if sys.platform == "win32" and getattr(sys, "frozen", False):
+        # PyInstaller sets the DLL folder to its own folder. Child processes get it.
+        # Reset it, so STM32_Programmer_CLI loads only its own DLLs.
+        import ctypes
+        ctypes.windll.kernel32.SetDllDirectoryW(None)
     app = QApplication(sys.argv)
     app.setStyle(QStyleFactory.create("Fusion"))
     window = MainWindow()

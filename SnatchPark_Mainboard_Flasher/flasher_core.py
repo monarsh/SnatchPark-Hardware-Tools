@@ -232,6 +232,24 @@ def find_cli():
     return None
 
 
+def cli_environment(env):
+    """Clean environment for STM32_Programmer_CLI (env: dict, changed in place).
+
+    The PyInstaller program sets LD_LIBRARY_PATH to its own folder with Qt 6 from
+    PySide6. The CLI then loads that Qt Core with its own Qt libraries, and they do
+    not match ("symbol lookup error"). Give the CLI the original values.
+    """
+    for key in ("LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH"):
+        orig = env.pop(key + "_ORIG", None)
+        if orig is not None:
+            env[key] = orig
+        elif getattr(sys, "frozen", False):
+            env.pop(key, None)
+    for key in ("QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH", "QML2_IMPORT_PATH", "QML_IMPORT_PATH"):
+        env.pop(key, None)
+    return env
+
+
 def connect_args(mode="Normal", freq_khz=4000):
     mode_arg = {"Normal": "NORMAL", "Under Reset": "UR", "Hot Plug": "HOTPLUG"}[mode]
     return ["-c", "port=SWD", f"freq={freq_khz}", f"mode={mode_arg}"]
