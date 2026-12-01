@@ -67,7 +67,7 @@ SnatchPark_Mainboard_Flasher/
 MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## Version
-- Window title (and the Flasher header) shows `v<version>`.
+- Window title and the header (logo + title + version) show `v<version>` in both tools.
 - CI step "Set version" writes `_version.py` before PyInstaller: tag `v1.0.0` -> `VERSION = "1.0.0"`,
   other builds -> `dev-<sha7>`. `_version.py` is in `.gitignore`. A local run shows "dev".
 

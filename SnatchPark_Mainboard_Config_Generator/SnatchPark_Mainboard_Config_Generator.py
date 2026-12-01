@@ -9,9 +9,11 @@ import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QTabWidget, QStatusBar, QLabel, QStyleFactory
+    QApplication, QMainWindow, QTabWidget, QStatusBar, QLabel, QStyleFactory,
+    QWidget, QVBoxLayout, QHBoxLayout
 )
-from PySide6.QtGui import QAction, QKeySequence, QIcon
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QKeySequence, QIcon, QPixmap
 
 from sdcard_tab import SDCardTab
 from internal_tab import InternalWidget
@@ -50,7 +52,30 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.sdcard, "SD Card Config")
         self.tabs.addTab(self.internal, "Internal Config")
-        self.setCentralWidget(self.tabs)
+
+        # Header: logo, title with version, subtitle (same as the Flasher).
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        header = QHBoxLayout()
+        logo = QLabel()
+        pix = QPixmap(str(resource_dir / "icon.png"))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(56, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        title = QLabel(f"{APP_TITLE}  {VERSION_LABEL}")
+        tf = title.font()
+        tf.setPointSize(16)
+        tf.setBold(True)
+        title.setFont(tf)
+        subtitle = QLabel("SD Card Config (config-<ID>.txt)  ·  Internal Config (Intel HEX at 0x08004000)")
+        tbox = QVBoxLayout()
+        tbox.addWidget(title)
+        tbox.addWidget(subtitle)
+        header.addWidget(logo)
+        header.addLayout(tbox)
+        header.addStretch()
+        layout.addLayout(header)
+        layout.addWidget(self.tabs, 1)
+        self.setCentralWidget(central)
 
         # Load the files again when a tab is shown.
         self.tabs.currentChanged.connect(self._tab_shown)
