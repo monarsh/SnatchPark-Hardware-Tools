@@ -45,7 +45,7 @@ SnatchPark_Mainboard_Config_Generator/
 - `.gitattributes`: `.sh` LF, `.bat` CRLF, `.csv` not changed. Without it, the Windows build had CRLF `.sh`.
 
 ## Version
-- Window title (and the Flasher header) shows `v<version>`.
+- Window title and the header (logo + title + version) show `v<version>` in both tools.
 - CI step "Set version" writes `_version.py` before PyInstaller: tag `v1.0.0` -> `VERSION = "1.0.0"`,
   other builds -> `dev-<sha7>`. `_version.py` is in `.gitignore`. A local run shows "dev".
 
