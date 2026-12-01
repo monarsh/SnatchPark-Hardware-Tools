@@ -58,10 +58,76 @@ jobs:
             SnatchPark_Mainboard_Config_Generator/package/*.tar.gz
           if-no-files-found: error
 
+  flasher:
+    name: Flasher (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-latest]
+    defaults:
+      run:
+        shell: bash
+        working-directory: SnatchPark_Mainboard_Flasher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+
+      - name: Build
+        run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
+
+      # The STM32_Programmer_CLI bundle comes from the release "stm32cubeprog-cli".
+      # Make it with tools/make_cli_bundle.sh.
+      - name: Get STM32_Programmer_CLI bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p cli
+          if gh release download stm32cubeprog-cli --repo "$GITHUB_REPOSITORY" \
+               -p "STM32CubeProgrammer-CLI-$RUNNER_OS.zip" -D cli; then
+            python -m zipfile -e "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+            chmod +x cli/STM32CubeProgrammer/bin/STM32_Programmer_CLI* || true
+          else
+            echo "::warning::No STM32_Programmer_CLI bundle for $RUNNER_OS. The package uses an installed STM32CubeProgrammer."
+          fi
+
+      # One package: flasher program + HexBinFiles + STM32CubeProgrammer CLI + README.
+      - name: Package
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
+          PKG=SnatchPark_Mainboard_Flasher-$VER-$RUNNER_OS
+          mkdir -p "package/$PKG"
+          cp dist/* README.txt "package/$PKG/"
+          cp -r HexBinFiles "package/$PKG/"
+          [ -d cli/STM32CubeProgrammer ] && cp -r cli/STM32CubeProgrammer "package/$PKG/"
+          cd package
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            7z a -tzip "$PKG.zip" "$PKG" >/dev/null
+          else
+            chmod +x "$PKG/SnatchPark_Mainboard_Flasher"
+            tar -czf "$PKG.tar.gz" "$PKG"
+          fi
+          ls -l
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: SnatchPark_Mainboard_Flasher-${{ runner.os }}
+          path: |
+            SnatchPark_Mainboard_Flasher/package/*.zip
+            SnatchPark_Mainboard_Flasher/package/*.tar.gz
+          if-no-files-found: error
+
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: [build, flasher]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
@@ -77,8 +143,9 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Config Generator $GITHUB_REF_NAME" \
-            --notes "Each package has the GUI and the bash scripts. Use either one. See README.txt.
+            --title "SnatchPark Tools $GITHUB_REF_NAME" \
+            --notes "Config Generator: each package has the GUI and the bash scripts. Use either one. See README.txt.
+          Flasher: each package has the flasher and STM32_Programmer_CLI. No STM32CubeProgrammer install.
 
           - Windows: unzip, then run the .exe (GUI) or the .bat files (needs Git Bash).
           - Linux: untar, then run ./SnatchPark_Mainboard_Config_Generator (GUI) or the .sh files."
