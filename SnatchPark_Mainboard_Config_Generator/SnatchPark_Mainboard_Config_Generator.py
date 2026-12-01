@@ -45,6 +45,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.internal, "Internal Config")
         self.setCentralWidget(self.tabs)
 
+        # Load the files again when a tab is shown.
+        self.tabs.currentChanged.connect(self._tab_shown)
+
         # Files from the SD Card tab go to the Internal Config list, ready for HEX output.
         self.sdcard.configs_generated.connect(self.internal.add_paths)
 
@@ -72,11 +75,13 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         file_menu.addAction(exit_action)
 
-        gen_menu = menubar.addMenu("Generate")
-        gen_action = QAction("Generate SD Card Config Files", self)
-        gen_action.setShortcut(QKeySequence("Ctrl+G"))
-        gen_action.triggered.connect(self._sdcard_action(self.sdcard.generate_configs))
-        gen_menu.addAction(gen_action)
+
+    def _tab_shown(self, index):
+        widget = self.tabs.widget(index)
+        if widget is self.sdcard:
+            self.sdcard.reload_if_changed()
+        elif widget is self.internal:
+            self.internal.preload()
 
     def _sdcard_action(self, func):
         # Menu actions work on the SD Card tab. Show that tab first.

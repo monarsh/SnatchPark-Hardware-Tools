@@ -160,6 +160,7 @@ class SDCardTab(QWidget):
         self.status_label = status_label
         self.resource_dir = Path(resource_dir)
         self.current_file = None
+        self.loaded_stamp = None
         self.output_dir = str(Path.cwd() / "Config_Files")
 
         self._setup_ui()
@@ -209,9 +210,9 @@ class SDCardTab(QWidget):
                 t.setItemDelegateForColumn(col(h), port_delegate)
 
         btn_row = QHBoxLayout()
-        add_btn = QPushButton("+ Add Row")
+        add_btn = QPushButton("Add Row")
         add_btn.clicked.connect(self._add_row)
-        delete_btn = QPushButton("- Delete Selected")
+        delete_btn = QPushButton("Remove Selected")
         delete_btn.clicked.connect(self._delete_rows)
         clear_btn = QPushButton("Clear All")
         clear_btn.clicked.connect(self._clear_all)
@@ -265,14 +266,34 @@ class SDCardTab(QWidget):
         self.table.itemSelectionChanged.connect(self._update_preview)
         self.table.cellChanged.connect(self._update_preview)
 
-    def _load_default_data(self):
+    def _default_csv(self):
         csv_path = Path.cwd() / "list.csv"
         if not csv_path.exists():
             csv_path = self.resource_dir / "list.csv"
+        return csv_path
+
+    @staticmethod
+    def _file_stamp(path):
+        try:
+            st = Path(path).stat()
+            return (str(Path(path).resolve()), st.st_mtime_ns, st.st_size)
+        except OSError:
+            return None
+
+    def _load_default_data(self):
+        csv_path = self._default_csv()
         if csv_path.exists():
             self._load_csv_file(str(csv_path))
         else:
             self.table.setRowCount(0)
+
+    def reload_if_changed(self):
+        # Called when the SD Card tab is shown. Load list.csv again only if the
+        # file changed on disk, so table edits that are not saved stay.
+        csv_path = self._default_csv()
+        stamp = self._file_stamp(csv_path)
+        if stamp and stamp != self.loaded_stamp:
+            self._load_csv_file(str(csv_path))
 
     def _fit_columns(self):
         # Make each column wide enough for the full header text and the cell text.
@@ -339,6 +360,7 @@ class SDCardTab(QWidget):
                 row_idx += 1
 
             self.current_file = path
+            self.loaded_stamp = self._file_stamp(path)
             msg = f"Loaded: {path} — {row_idx} rows"
             if unknown:
                 msg += f" (ignored columns: {', '.join(unknown)})"
@@ -440,26 +462,20 @@ class SDCardTab(QWidget):
             QMessageBox.information(self, "No Data", "Add at least one pole first.")
             return
 
+        # Save the table to list.csv (overwrite, no question).
         csv_path = Path.cwd() / "list.csv"
-        reply = QMessageBox.question(
-            self, "Save Table",
-            f"Save the table to:\n{csv_path}\n\nThis overwrites the file.",
-            QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel,
-            QMessageBox.No
-        )
-        if reply == QMessageBox.Cancel:
+        try:
+            with open(csv_path, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(CSV_HEADERS)
+                for row_idx in range(self.table.rowCount()):
+                    data = self._get_row_data(row_idx)
+                    writer.writerow([data[h] for h in CSV_HEADERS])
+            self.current_file = str(csv_path)
+            self.loaded_stamp = self._file_stamp(csv_path)
+        except Exception as e:
+            QMessageBox.warning(self, "Save Error", str(e))
             return
-        if reply == QMessageBox.Yes:
-            try:
-                with open(csv_path, "w", newline="") as f:
-                    writer = csv.writer(f)
-                    writer.writerow(CSV_HEADERS)
-                    for row_idx in range(self.table.rowCount()):
-                        data = self._get_row_data(row_idx)
-                        writer.writerow([data[h] for h in CSV_HEADERS])
-            except Exception as e:
-                QMessageBox.warning(self, "Save Error", str(e))
-                return
 
         out_dir = Path(self.output_dir)
         try:

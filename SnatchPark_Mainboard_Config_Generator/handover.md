@@ -14,7 +14,7 @@ Language can be Malay, English or mixed.
 One flat folder. No `GUI/` or `Script/` folder. The GUI and the scripts share one `list.csv`.
 ```
 SnatchPark_Mainboard_Config_Generator/
-├── SnatchPark_Mainboard_Config_Generator.py   GUI main window, menu, status bar. Run this file.
+├── SnatchPark_Mainboard_Config_Generator.py   GUI main window, File menu, status bar. Run this file.
 ├── sdcard_tab.py                              GUI tab "SD Card Config"
 ├── internal_tab.py                            GUI tab "Internal Config" (one or many files)
 ├── SnatchPark_Mainboard_Config_Generator.spec PyInstaller spec (onefile, windowed)
@@ -22,7 +22,7 @@ SnatchPark_Mainboard_Config_Generator/
 ├── ..._SDCard_Config_Generator.sh / .bat      v6.0: list.csv -> Config_Files/config-<ID>.txt
 ├── ..._Internal_Config_Generator.sh / .bat    v1.0: Config_Files/config-*.txt -> InternalConfig-<ID>.hex
 ├── README.txt                                 user guide, goes in the release package
-├── list.csv                                   real pole list (header + 35 poles, CRLF, no note lines)
+├── list.csv                                   pole list (header + 4 poles, CRLF, no note lines)
 └── handover.md
 ```
 `Config_Files/`, `build/`, `dist/`, `package/`, `__pycache__/` are output folders. `.gitignore` ignores them.
@@ -40,9 +40,12 @@ SnatchPark_Mainboard_Config_Generator/
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
   CSV load maps columns by header name. Header can start with `#`. v4.0 `Master *` → `Begate *`.
-  "Generate" also adds the new `.txt` files to the Internal Config tab.
+  Loads `list.csv` at start. On a tab click, it loads `list.csv` again only if the file changed on disk.
+  "Generate Config Files" saves the table to `list.csv` (overwrite, no question), then writes the `.txt` files.
+  The new `.txt` files also go to the Internal Config tab.
 - Both tabs use one folder: the SD Card tab "Output Directory" (default `<current folder>/Config_Files`).
-  Internal Config preloads `config-*.txt` from it at start and writes `.hex` files to it.
+  Internal Config loads `config-*.txt` from it at start and on each tab click (adds new files,
+  reads changed files again, removes deleted files). It writes `.hex` files to the same folder.
 - Internal Config tab: `config-*.txt` → Intel HEX at `0x08004000`. 32-byte records, ELA record when needed.
   Payload: `[CRC16-MODBUS LE][length LE][ASCII config, LF]`. Output: `<Output Directory>/InternalConfig-<ID>.hex`.
 
@@ -59,12 +62,14 @@ Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL ba
   - Default input and output: `Config_Files`. Refuses non-ASCII. Warns on duplicate IDs.
 
 ## Tests done
-- SD script output = GUI output = v5.0 output (CRLF) for `list.csv` (35 poles).
+- SD script output = GUI output = v5.0 output (CRLF) for the old 35-pole `list.csv` (git `20000b1`).
 - SD script edge cases = GUI: column order, missing columns, aliases, no header, duplicates, bad values.
 - Internal script output = GUI output (35 poles, 64 KB boundary, no ID, lone CR, unsafe ID, non-ASCII).
 - GUI starts from the flat folder and loads 35 rows (offscreen test).
 
 ## History
+- Generate menu removed. Each tab has its own "Generate Config Files" button.
+- Buttons: "Add Row", "Remove Selected", "Clear All" (both tabs).
 - SD Card table columns fit the full bold header text.
 - Internal Config used the program folder. Now it uses the SD Card Output Directory.
 - "Internal Config (Single)" tab removed. "(Bulk)" tab renamed to "Internal Config".
@@ -76,4 +81,4 @@ Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL ba
 - Internal Config tab: duplicate IDs overwrite the same `.hex` file. It only shows a warning.
 - No check of payload size against the flash sector at `0x08004000`.
 - HEX payload has LF, not CRLF. Confirm what the firmware expects.
-- Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Internal Config "Generate All".
+- Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Internal Config "Generate Config Files".

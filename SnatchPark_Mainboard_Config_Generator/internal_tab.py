@@ -72,7 +72,7 @@ class InternalWidget(QWidget):
         self.add_files_btn = QPushButton("Add Files...")
         self.add_folder_btn = QPushButton("Add Folder...")
         self.remove_btn = QPushButton("Remove Selected")
-        self.clear_btn = QPushButton("Clear")
+        self.clear_btn = QPushButton("Clear All")
         for btn in (self.add_files_btn, self.add_folder_btn, self.remove_btn, self.clear_btn):
             btn_row.addWidget(btn)
         btn_row.addStretch()
@@ -93,7 +93,7 @@ class InternalWidget(QWidget):
         addr_row.addStretch()
         layout.addLayout(addr_row)
 
-        self.generate_btn = QPushButton("Generate All")
+        self.generate_btn = QPushButton("Generate Config Files")
         self.generate_btn.setFixedHeight(40)
         layout.addWidget(self.generate_btn)
 
@@ -116,12 +116,16 @@ class InternalWidget(QWidget):
         self.preload()
 
     def preload(self):
-        # At start, load config-*.txt from the output folder if it exists.
+        # At start and when the tab is shown: load config-*.txt from the output folder.
+        # New files are added, known files are read again, deleted files are removed.
+        before = len(self.entries)
+        self.entries = [e for e in self.entries if e["path"].exists()]
+        removed = before - len(self.entries)
         folder = Path(self.output_dir())
         files = sorted(folder.glob("config-*.txt")) if folder.is_dir() else []
-        if files:
-            self.add_paths(files)
-            self.log.appendPlainText(f"Loaded {len(files)} config file(s) from {folder}")
+        added = self.add_paths(files)
+        if added or removed:
+            self.log.appendPlainText(f"{folder}: {added} file(s) added, {removed} removed.")
 
     def add_files(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -135,12 +139,12 @@ class InternalWidget(QWidget):
             self.add_paths(sorted(Path(folder).glob("*.txt")))
 
     def add_paths(self, paths):
-        known = {e["path"] for e in self.entries}
+        # Add files to the list. A file that is already in the list is read again,
+        # so the list always has the current file content. Returns the number added.
+        known = {e["path"]: e for e in self.entries}
+        added = 0
         for p in paths:
             p = Path(p).resolve()
-            if p in known:
-                continue
-            known.add(p)
             try:
                 text = p.read_text()
             except Exception as e:
@@ -148,8 +152,17 @@ class InternalWidget(QWidget):
                 continue
             m = re.search(r'^ID=(.+)$', text, re.MULTILINE)
             gate_id = m.group(1).strip() if m else "0000"
-            self.entries.append({"path": p, "text": text, "gate_id": gate_id, "status": "Ready", "output": ""})
+            if p in known:
+                e = known[p]
+                if e["text"] != text:
+                    e.update(text=text, gate_id=gate_id, status="Ready", output="")
+                continue
+            e = {"path": p, "text": text, "gate_id": gate_id, "status": "Ready", "output": ""}
+            self.entries.append(e)
+            known[p] = e
+            added += 1
         self.refresh_table()
+        return added
 
     def remove_selected(self):
         rows = sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True)
