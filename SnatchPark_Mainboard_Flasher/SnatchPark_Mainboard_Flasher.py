@@ -198,7 +198,7 @@ class MainWindow(QMainWindow):
         # Internal Config row: sector 1, fixed address. Written with read-modify-write.
         r = 2
         self.cfg_enable = QCheckBox()
-        self.cfg_path = QLineEdit(self.settings.value("cfg/file", ""))
+        self.cfg_path = QLineEdit("")
         self.cfg_path.setPlaceholderText("Select config-<ID>.txt or InternalConfig-<ID>.hex...")
         cfg_browse = self.cfg_browse = QPushButton("Browse...")
         self.cfg_check = QLabel("")
@@ -214,7 +214,6 @@ class MainWindow(QMainWindow):
         grid.addWidget(self.cfg_path, r, 5)
         grid.addWidget(cfg_browse, r, 6)
         grid.addWidget(self.cfg_check, r, 7)
-        self.cfg_enable.setChecked(self.settings.value("cfg/enable", "false") == "true")
         cfg_browse.clicked.connect(self.browse_config)
         self.cfg_path.editingFinished.connect(self.check_config)
         self.cfg_addr.editingFinished.connect(self.check_config)
@@ -470,9 +469,7 @@ class MainWindow(QMainWindow):
             name = row["name"]
             self.settings.setValue(f"addr/{name}", row["addr"].text().strip())
         self.settings.setValue("fw/format", self.fmt.currentText())
-        self.settings.setValue("cfg/file", self.cfg_path.text().strip())
         self.settings.setValue("cfg/addr", self.cfg_addr.text().strip())
-        self.settings.setValue("cfg/enable", "true" if self.cfg_enable.isChecked() else "false")
 
     # ---- CLI runs ----
     def busy(self, on):

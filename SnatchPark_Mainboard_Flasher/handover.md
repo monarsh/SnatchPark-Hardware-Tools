@@ -95,7 +95,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   and not used in Flash. The application metadata is still written.
 - Detect Board sets Board from the device ID. Flash refuses a file whose name is for the other MCU.
 - BIN check: the reset vector (word 1) must be inside the region.
-- Saved with QSettings: region addresses, Internal Config address and file, Format.
+- Saved with QSettings: region addresses, Internal Config address, Format. No file or tick is saved.
 - CLI process environment: `cli_environment()` restores `LD_LIBRARY_PATH_ORIG` and removes Qt paths.
   Without it, the CLI loads the PySide6 Qt Core from the PyInstaller folder ("symbol lookup error").
   On Windows, `main()` resets `SetDllDirectoryW` for the same reason.
@@ -108,11 +108,13 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - `tools/CLI_VERSION` (2.24.0) sets the CLI version. CI fails if a bundle has another version.
   The bundle script also refuses another version. To update: install the new version on both
   OS, change `tools/CLI_VERSION`, make and upload both bundles.
-- CI downloads `STM32CubeProgrammer-CLI-<OS>.zip` from the GitHub release `stm32cubeprog-cli`.
+- CI downloads `STM32CubeProgrammer-CLI-<OS>.zip` from the draft release `stm32cubeprog-cli`.
 - Windows bundle: run `tools/make_cli_bundle.sh` in Git Bash on a PC with STM32CubeProgrammer.
   The script finds 7-Zip in Program Files or uses PowerShell.
   Then: `gh release upload stm32cubeprog-cli STM32CubeProgrammer-CLI-Windows.zip --clobber`.
-- Release `stm32cubeprog-cli` is a pre-release, so v1.0.0 stays "Latest".
+- Release `stm32cubeprog-cli` is a draft (not shown on the Releases page). The `flasher` job has
+  `permissions: contents: write`, because only a token with push access can read a draft.
+  A missing bundle fails the job (no package without the CLI).
 
 ## Build (CI)
 - Job `flasher` in `.github/workflows/build.yml` (Linux + Windows). It checks the bundle version.
