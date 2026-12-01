@@ -8,3 +8,4 @@ __pycache__/
 package/
 Backups/
 _version.py
+*.part

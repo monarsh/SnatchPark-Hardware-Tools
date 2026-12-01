@@ -1,0 +1,177 @@
+"""Download all firmware files from the SnatchPark OTA server into HexBinFiles.
+
+API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
+  GET <base>/api/flasher/firmwares            list of all files, newest first
+  GET <base>/api/flasher/firmwares/<id>/file  one file (X-Firmware-SHA256 header)
+Every request sends "Authorization: Bearer spf_...".
+
+Files keep the server file name. A file with the same name is overwritten.
+Other files in the folder stay. The server data of each file (kind, version,
+display type, ...) goes into HexBinFiles/firmware_index.json, so the flasher
+can list a file with any name under the correct region and board.
+"""
+import hashlib
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+BASE_URL = os.environ.get("SNATCHPARK_FIRMWARE_URL", "https://fware.snatchpark.com/firmware")
+INDEX_NAME = "firmware_index.json"
+USER_AGENT = "SnatchPark-Mainboard-Flasher"
+INDEX_KEYS = ("id", "kind", "version", "format", "file_size", "crc16", "sha256",
+              "system", "display_type", "ota", "uploaded_at")
+
+HTTP_MESSAGES = {
+    400: "bad filter",
+    401: "API key is wrong or deleted",
+    404: "no firmware with this id, or its file is missing on the server",
+    429: "too many wrong keys from this address. Wait 15 minutes",
+    500: "the file on the server does not match its checksum",
+}
+
+
+class DownloadError(Exception):
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
+
+
+def crc16_modbus(data):
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+def _get(url, key, timeout=120):
+    req = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {key}",
+        "User-Agent": USER_AGENT,
+        "Accept": "application/json, application/octet-stream",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            return res.read(), res.headers
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read().decode(errors="replace")).get("error", "")
+        except Exception:
+            detail = ""
+        msg = HTTP_MESSAGES.get(e.code, "server error")
+        raise DownloadError(f"HTTP {e.code}: {msg}" + (f" ({detail})" if detail else ""), e.code) from None
+    except urllib.error.URLError as e:
+        raise DownloadError(f"cannot connect to {urllib.parse.urlsplit(url).netloc}: {e.reason}") from None
+    except TimeoutError:
+        raise DownloadError("the server did not answer in time") from None
+
+
+def list_firmwares(key, base=BASE_URL, **filters):
+    q = urllib.parse.urlencode({k: v for k, v in filters.items() if v})
+    body, _ = _get(f"{base.rstrip('/')}/api/flasher/firmwares" + (f"?{q}" if q else ""), key)
+    try:
+        items = json.loads(body)
+    except ValueError:
+        raise DownloadError("the server answer is not JSON") from None
+    if not isinstance(items, list):
+        raise DownloadError("the server answer is not a list")
+    return items
+
+
+def safe_name(name):
+    """File name only (no folder), with no characters that Windows refuses."""
+    name = Path(str(name)).name
+    name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", name).strip(" .")
+    return name
+
+
+def load_index(folder):
+    try:
+        data = json.loads((Path(folder) / INDEX_NAME).read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save_index(folder, index):
+    p = Path(folder) / INDEX_NAME
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(index, indent=2, sort_keys=True))
+    os.replace(tmp, p)
+
+
+def _sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_stop=None):
+    """Download every firmware file into folder. Returns (downloaded, same, failed).
+
+    A file that is already in the folder with the same SHA-256 is not downloaded again.
+    A file with the same name and other data is overwritten. Other files stay.
+    """
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    items = list_firmwares(key, base)
+    log(f"Server has {len(items)} firmware file(s).")
+    index = load_index(folder)
+    downloaded = same = failed = 0
+    for n, fw in enumerate(items, 1):
+        if should_stop and should_stop():
+            log("Stopped.")
+            break
+        if progress:
+            progress(n - 1, len(items))
+        name = safe_name(fw.get("file_name", ""))
+        fid = fw.get("id")
+        want = str(fw.get("sha256", "")).lower()
+        if not name or fid is None:
+            log(f"SKIP  file without a name or id: {fw!r}")
+            failed += 1
+            continue
+        target = folder / name
+        entry = {k: fw.get(k) for k in INDEX_KEYS}
+        try:
+            if want and target.is_file() and _sha256_file(target) == want:
+                index[name] = entry
+                same += 1
+                log(f"SAME  {name} (v{fw.get('version')})")
+                continue
+            body, headers = _get(f"{base.rstrip('/')}/api/flasher/firmwares/{int(fid)}/file", key)
+            got = hashlib.sha256(body).hexdigest()
+            head = (headers.get("X-Firmware-SHA256") or "").lower()
+            if head and got != head:
+                raise DownloadError("SHA-256 does not match X-Firmware-SHA256")
+            if want and got != want:
+                raise DownloadError("SHA-256 does not match the file list")
+            crc = headers.get("X-Firmware-CRC16") or fw.get("crc16")
+            if crc and int(str(crc), 16) != crc16_modbus(body):
+                raise DownloadError("CRC16 does not match")
+            tmp = target.with_name(target.name + ".part")
+            tmp.write_bytes(body)
+            os.replace(tmp, target)       # overwrite a file with the same name
+            index[name] = entry
+            downloaded += 1
+            log(f"OK    {name} (v{fw.get('version')}, {fw.get('kind')}, "
+                f"{fw.get('display_type') or '-'}, {len(body)} bytes)")
+        except DownloadError as e:
+            failed += 1
+            log(f"FAIL  {name}: {e}")
+            if e.status in (401, 429):
+                raise
+        except OSError as e:
+            failed += 1
+            log(f"FAIL  {name}: {e}")
+    _save_index(folder, index)
+    if progress:
+        progress(len(items), len(items))
+    return downloaded, same, failed

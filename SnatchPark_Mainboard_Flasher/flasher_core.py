@@ -7,6 +7,7 @@ Default flash map (the start addresses can be changed in the GUI):
   0x08008000 352 KB  sectors 2-6   Update       (ends at the Application start)
   0x08060000 640 KB  sectors 7-11  Application  (ends at the flash end)
 """
+import json
 import os
 import re
 import shutil
@@ -88,12 +89,12 @@ class FileError(Exception):
     pass
 
 
-# Boards: name in the GUI -> (file name part, device ID, uses Internal Config).
+# Boards: name in the GUI -> (file name part, device ID, uses Internal Config, server display type).
 # The 10 Inch LCD Version reads its config from the SD card, so it has no Internal Config.
 # File names: V<version>_<Region>_<file name part>.hex or .bin (see HexBinFiles).
 BOARDS = {
-    "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413, True),
-    "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419, False),
+    "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413, True, "4 Inch LCD"),
+    "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419, False, "10 Inch LCD"),
 }
 FIRMWARE_DIR = "HexBinFiles"
 
@@ -113,24 +114,67 @@ def version_from_name(path):
 
 
 def _version_key(v):
-    return tuple(int(x) for x in v.split("."))
+    return tuple(int(x) for x in re.findall(r"\d+", v)) or (0,)
+
+
+INDEX_NAME = "firmware_index.json"      # server data of downloaded files (firmware_download.py)
+_index_cache = {}
+
+
+def file_index(path):
+    """Server data of a file from firmware_index.json in its folder, or {}."""
+    p = Path(path)
+    idx = p.parent / INDEX_NAME
+    try:
+        mtime = idx.stat().st_mtime_ns
+    except OSError:
+        return {}
+    cached = _index_cache.get(str(idx))
+    if not cached or cached[0] != mtime:
+        try:
+            data = json.loads(idx.read_text())
+        except (OSError, ValueError):
+            data = {}
+        cached = (mtime, data if isinstance(data, dict) else {})
+        _index_cache[str(idx)] = cached
+    entry = cached[1].get(p.name)
+    return entry if isinstance(entry, dict) else {}
+
+
+def file_version(path):
+    """Version of a firmware file: from the file name, else from the server index."""
+    try:
+        return version_from_name(path)
+    except FileError:
+        v = str(file_index(path).get("version") or "").strip()
+        if v:
+            return check_version(v)
+        raise
 
 
 def firmware_files(folder, region_name, board, ext):
-    """All files for a region and board, for example V7.1.2_Application_STM32F407ZGT_4InchLCD.hex.
+    """All files for a region and board, highest version first. Files with no version are last.
 
-    The name must have "<Region>_<file name part>" and the extension. The list is
-    sorted by the version in the name, highest first. Files with no version are last.
+    A file is in the list when its name has "<Region>_<file name part>" (for example
+    V7.1.2_Application_STM32F407ZGT_4InchLCD.hex), or when the server index says
+    the same kind and display type (a file from the server with another name).
     """
     folder = Path(folder)
     key = f"{region_name}_{BOARDS[board][0]}".lower()
-    files = sorted(f for f in folder.iterdir()
-                   if f.is_file() and f.suffix.lower() == f".{ext}" and key in f.stem.lower()) \
-        if folder.is_dir() else []
+    files = []
+    if folder.is_dir():
+        for f in sorted(folder.iterdir()):
+            if not f.is_file() or f.suffix.lower() != f".{ext}":
+                continue
+            info = file_index(f)
+            if key in f.stem.lower() or (
+                    str(info.get("kind", "")).lower() == region_name.lower()
+                    and info.get("display_type") == BOARDS[board][3]):
+                files.append(f)
     versioned, other = [], []
     for f in files:
         try:
-            versioned.append((_version_key(version_from_name(f)), f))
+            versioned.append((_version_key(file_version(f)), f))
         except FileError:
             other.append(f)
     versioned.sort(key=lambda x: x[0], reverse=True)
@@ -149,11 +193,16 @@ def file_device_id(path):
         return 0x413
     if "STM32F427" in name or "STM32F429" in name:
         return 0x419
+    # File from the server: use its display type (4 Inch LCD = F407, 10 Inch LCD = F427).
+    display = file_index(path).get("display_type")
+    for _, dev, _, disp in BOARDS.values():
+        if display == disp:
+            return dev
     return None
 
 
 def board_for_device(dev_id):
-    for board, (_, i, _) in BOARDS.items():
+    for board, (_, i, _, _) in BOARDS.items():
         if i == dev_id:
             return board
     return None
