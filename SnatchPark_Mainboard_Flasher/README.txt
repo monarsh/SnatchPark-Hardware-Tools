@@ -43,13 +43,15 @@ Windows: double-click SnatchPark_Mainboard_Flasher.exe
 Linux:   ./SnatchPark_Mainboard_Flasher
 
 1. Connect the ST-LINK to the mainboard SWD port. Power the board.
-2. Click "Detect Board". The board name shows, and Board is set from the MCU.
-3. Select Board (4 Inch LCD Version or 10 Inch LCD Version) and Format (HEX or BIN).
-   The files from the HexBinFiles folder fill in:
+2. Click "Detect Board". When the flasher starts, no files are selected.
+   Detect Board sets Board from the MCU and selects the files from the
+   HexBinFiles folder next to the program:
      V<version>_Bootloader_<file name part>.<hex|bin>
      V<version>_Update_<file name part>.<hex|bin>
      V<version>_Application_<file name part>.<hex|bin>
    With more than one version in the folder, the highest version is used.
+   If "Detect Board" fails, set Mode to "Under Reset" and try again.
+3. Select Format (HEX or BIN). The files change to the new format.
    You can also select other files with "Browse...".
 4. Untick the regions that you do not want to flash.
    Internal Config: select config-<ID>.txt or InternalConfig-<ID>.hex
@@ -65,7 +67,6 @@ start until you flash it again.
 
 10 Inch LCD Version: the Internal Config row is off. This board reads its
 config from the SD card. The application metadata is still written.
-6. If "Detect Board" fails, set Mode to "Under Reset" and try again.
 
 File checks:
   .hex: all data must be inside the region.

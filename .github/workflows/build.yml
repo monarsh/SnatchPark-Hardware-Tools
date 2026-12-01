@@ -29,6 +29,12 @@ jobs:
       - name: Install dependencies
         run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
 
+      - name: Set version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; else V=dev-${GITHUB_SHA::7}; fi
+          echo "VERSION = \"$V\"" > _version.py
+          cat _version.py
+
       - name: Build
         run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
 
@@ -78,6 +84,12 @@ jobs:
 
       - name: Install dependencies
         run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+
+      - name: Set version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; else V=dev-${GITHUB_SHA::7}; fi
+          echo "VERSION = \"$V\"" > _version.py
+          cat _version.py
 
       - name: Build
         run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec

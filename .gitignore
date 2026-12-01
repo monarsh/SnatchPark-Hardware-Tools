@@ -7,3 +7,4 @@ Config_Files/
 __pycache__/
 package/
 Backups/
+_version.py

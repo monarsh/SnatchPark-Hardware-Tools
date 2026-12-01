@@ -16,13 +16,20 @@ from PySide6.QtGui import QAction, QKeySequence, QIcon
 from sdcard_tab import SDCardTab
 from internal_tab import InternalWidget
 
+# Version: CI writes _version.py from the git tag (v1.0.0 -> "1.0.0"). A local run shows "dev".
+try:
+    from _version import VERSION
+except ImportError:
+    VERSION = "dev"
+VERSION_LABEL = f"v{VERSION}" if VERSION[:1].isdigit() else VERSION
+
 APP_TITLE = "SnatchPark Mainboard Config Generator"
 
 
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle(APP_TITLE)
+        self.setWindowTitle(f"{APP_TITLE} {VERSION_LABEL}")
         self.resize(1400, 800)
 
         resource_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
