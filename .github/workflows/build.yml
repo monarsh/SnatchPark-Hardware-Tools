@@ -151,7 +151,7 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" assets/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "SnatchPark Tools $GITHUB_REF_NAME" \
+            --title "SnatchPark Hardware Tools $GITHUB_REF_NAME" \
             --notes "Config Generator: each package has the GUI and the bash scripts. Use either one. See README.txt.
           Flasher: each package has the flasher and STM32_Programmer_CLI. No STM32CubeProgrammer install.
 

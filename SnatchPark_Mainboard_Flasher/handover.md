@@ -1,7 +1,7 @@
 # Handover — SnatchPark Mainboard Flasher
 
 Date: 2026-12-01
-Repo: `git@github.com:monarsh/SnatchPark-Tools.git` (private), branch `main`.
+Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
 Reply style: see `../SnatchPark_Mainboard_Config_Generator/handover.md` (STE, max 15 lines).
 
 ## Layout
