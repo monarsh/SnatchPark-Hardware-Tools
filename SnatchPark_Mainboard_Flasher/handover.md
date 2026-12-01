@@ -48,7 +48,11 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## CLI bundle
 - ST license SLA0048 allows binary redistribution with the license text, on ST devices only.
-- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 26 MB zip (v2.23.0).
+- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 26 MB zip (v2.24.0).
+- Windows bundle: CLI + bin/*.dll + Data_Base + FlashLoader, 30 MB zip.
+- `tools/CLI_VERSION` (2.24.0) sets the CLI version. CI fails if a bundle has another version.
+  The bundle script also refuses another version. To update: install the new version on both
+  OS, change `tools/CLI_VERSION`, make and upload both bundles.
 - CI downloads `STM32CubeProgrammer-CLI-<OS>.zip` from the GitHub release `stm32cubeprog-cli`.
 - Windows bundle: run `tools/make_cli_bundle.sh` in Git Bash on a PC with STM32CubeProgrammer.
   Then: `gh release upload stm32cubeprog-cli STM32CubeProgrammer-CLI-Windows.zip --clobber`.
@@ -60,5 +64,4 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## Open problems
 - No real board flash test. Hot-plug connect gave "No STM32 target found" (board not wired or not powered).
-- Windows CLI bundle not made yet. Windows package has no CLI until it is uploaded.
 - Windows CLI DLL list is not checked. The script copies all `bin/*.dll`.
