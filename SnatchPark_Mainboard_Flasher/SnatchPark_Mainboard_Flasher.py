@@ -1,0 +1,465 @@
+#!/usr/bin/env python3
+"""SnatchPark Mainboard Flasher.
+
+Flashes the Bootloader, Update and Application regions of the mainboard
+(STM32F407 / STM32F427) with ST-LINK over SWD. It runs the bundled
+STM32_Programmer_CLI. Each region erases only its own sectors, so the
+internal config at 0x08004000 stays.
+"""
+import re
+import sys
+from pathlib import Path
+
+from PySide6.QtCore import QProcess, QSettings, Qt
+from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QPixmap
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox,
+    QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit,
+    QProgressBar, QPushButton, QStatusBar, QStyleFactory, QVBoxLayout, QWidget
+)
+
+import flasher_core as core
+
+APP_TITLE = "SnatchPark Mainboard Flasher"
+ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+# Output lines that close one step of the progress bar.
+STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
+
+
+class MainWindow(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle(APP_TITLE)
+        self.resize(1100, 760)
+        self.settings = QSettings("SnatchPark", "MainboardFlasher")
+
+        resource_dir = Path(getattr(sys, "_MEIPASS", Path(__file__).parent))
+        icon_path = resource_dir / "icon.ico"
+        if not icon_path.exists():
+            icon_path = resource_dir / "icon.png"
+        self.setWindowIcon(QIcon(str(icon_path)))
+
+        self.proc = None
+        self.queue = []
+        self.output = ""
+        self.cli = core.find_cli()
+
+        central = QWidget()
+        layout = QVBoxLayout(central)
+
+        # Header: logo and title.
+        header = QHBoxLayout()
+        logo = QLabel()
+        pix = QPixmap(str(resource_dir / "icon.png"))
+        if not pix.isNull():
+            logo.setPixmap(pix.scaled(56, 56, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        title = QLabel(APP_TITLE)
+        tf = title.font()
+        tf.setPointSize(16)
+        tf.setBold(True)
+        title.setFont(tf)
+        subtitle = QLabel("STM32F407 / STM32F427  ·  ST-LINK (SWD)")
+        tbox = QVBoxLayout()
+        tbox.addWidget(title)
+        tbox.addWidget(subtitle)
+        header.addWidget(logo)
+        header.addLayout(tbox)
+        header.addStretch()
+        layout.addLayout(header)
+
+        # Connection.
+        conn = QGroupBox("Connection")
+        cl = QHBoxLayout(conn)
+        self.mode = QComboBox()
+        self.mode.addItems(["Normal", "Under Reset", "Hot Plug"])
+        self.freq = QComboBox()
+        self.freq.addItems(["4000", "1800", "950", "480", "240"])
+        self.detect_btn = QPushButton("Detect Board")
+        self.detect_btn.clicked.connect(self.detect)
+        self.device_label = QLabel("Board: not detected")
+        cl.addWidget(QLabel("Mode:"))
+        cl.addWidget(self.mode)
+        cl.addWidget(QLabel("Frequency (kHz):"))
+        cl.addWidget(self.freq)
+        cl.addWidget(self.detect_btn)
+        cl.addWidget(self.device_label, 1)
+        layout.addWidget(conn)
+
+        # Firmware: folder + board + format fill the three file paths.
+        fw = QGroupBox("Firmware")
+        fl = QHBoxLayout(fw)
+        default_dir = core.app_dir() / core.FIRMWARE_DIR
+        if not default_dir.is_dir():
+            default_dir = Path.cwd() / core.FIRMWARE_DIR
+        self.fw_dir = QLineEdit(self.settings.value("fw/dir", str(default_dir)))
+        fw_browse = QPushButton("Browse...")
+        fw_browse.clicked.connect(self.browse_fw_dir)
+        self.board = QComboBox()
+        self.board.addItems(list(core.BOARDS))
+        saved_board = self.settings.value("fw/board", "")
+        self.board.setCurrentText(saved_board if saved_board in core.BOARDS else list(core.BOARDS)[0])
+        self.fmt = QComboBox()
+        self.fmt.addItems(["HEX", "BIN"])
+        self.fmt.setCurrentText(self.settings.value("fw/format", "HEX"))
+        load_btn = QPushButton("Load Files")
+        load_btn.clicked.connect(self.load_firmware)
+        fl.addWidget(QLabel("Folder:"))
+        fl.addWidget(self.fw_dir, 1)
+        fl.addWidget(fw_browse)
+        fl.addWidget(QLabel("Board:"))
+        fl.addWidget(self.board)
+        fl.addWidget(QLabel("Format:"))
+        fl.addWidget(self.fmt)
+        fl.addWidget(load_btn)
+        layout.addWidget(fw)
+
+        # Regions.
+        reg = QGroupBox("Regions")
+        grid = QGridLayout(reg)
+        for c, h in enumerate(["Flash", "Region", "Address", "Size", "Sectors", "File", "", "Check"]):
+            lbl = QLabel(h)
+            lbl.setStyleSheet("font-weight: bold;")
+            grid.addWidget(lbl, 0, c)
+        self.rows = []
+        self.region_error = None
+        for r, name in enumerate(core.REGION_NAMES, start=1):
+            enable = QCheckBox()
+            addr = QLineEdit(self.settings.value(f"addr/{name}", f"0x{core.DEFAULT_STARTS[name]:08X}"))
+            addr.setFixedWidth(110)
+            size = QLabel("")
+            sectors = QLabel("")
+            path = QLineEdit()
+            path.setPlaceholderText("Select .hex or .bin file...")
+            browse = QPushButton("Browse...")
+            check = QLabel("")
+            check.setWordWrap(True)
+            grid.addWidget(enable, r, 0, Qt.AlignCenter)
+            grid.addWidget(QLabel(name), r, 1)
+            grid.addWidget(addr, r, 2)
+            grid.addWidget(size, r, 3)
+            grid.addWidget(sectors, r, 4)
+            grid.addWidget(path, r, 5)
+            grid.addWidget(browse, r, 6)
+            grid.addWidget(check, r, 7)
+            row = {"name": name, "region": None, "enable": enable, "addr": addr, "size": size,
+                   "sectors": sectors, "path": path, "check": check}
+            self.rows.append(row)
+            browse.clicked.connect(lambda _=False, row=row: self.browse(row))
+            path.editingFinished.connect(lambda row=row: self.check_row(row))
+            addr.editingFinished.connect(self.update_regions)
+            path.setText(self.settings.value(f"file/{name}", ""))
+            enable.setChecked(self.settings.value(f"enable/{name}", "false") == "true")
+        grid.setColumnStretch(5, 3)
+        grid.setColumnStretch(7, 2)
+        bottom = QHBoxLayout()
+        self.region_note = QLabel("")
+        self.region_note.setWordWrap(True)
+        default_btn = QPushButton("Default Addresses")
+        default_btn.clicked.connect(self.default_addresses)
+        bottom.addWidget(self.region_note, 1)
+        bottom.addWidget(default_btn)
+        grid.addLayout(bottom, len(core.REGION_NAMES) + 1, 0, 1, 8)
+        layout.addWidget(reg)
+        self.update_regions()
+        self.board.currentTextChanged.connect(lambda _: self.load_firmware())
+        self.fmt.currentTextChanged.connect(lambda _: self.load_firmware())
+        self.fw_dir.editingFinished.connect(self.load_firmware)
+
+        # Options and Flash button.
+        opt = QHBoxLayout()
+        self.verify = QCheckBox("Verify after write")
+        self.verify.setChecked(True)
+        self.reset = QCheckBox("Reset board after flash")
+        self.reset.setChecked(True)
+        opt.addWidget(self.verify)
+        opt.addWidget(self.reset)
+        opt.addStretch()
+        layout.addLayout(opt)
+
+        self.flash_btn = QPushButton("Flash Selected Regions")
+        self.flash_btn.setFixedHeight(44)
+        self.flash_btn.clicked.connect(self.flash)
+        layout.addWidget(self.flash_btn)
+
+        self.progress = QProgressBar()
+        self.progress.setValue(0)
+        layout.addWidget(self.progress)
+
+        layout.addWidget(QLabel("Log:"))
+        self.log = QPlainTextEdit()
+        self.log.setReadOnly(True)
+        self.log.setFont(QFont("Courier New", 9))
+        layout.addWidget(self.log, 1)
+
+        self.setCentralWidget(central)
+        self.status = QStatusBar()
+        self.setStatusBar(self.status)
+
+        menu = self.menuBar().addMenu("File")
+        exit_action = QAction("Exit", self)
+        exit_action.setShortcut(QKeySequence.Quit)
+        exit_action.triggered.connect(self.close)
+        menu.addAction(exit_action)
+
+        if self.cli:
+            self.status.showMessage(f"STM32_Programmer_CLI: {self.cli}")
+        else:
+            self.status.showMessage("STM32_Programmer_CLI not found")
+            self.log.appendPlainText(
+                "STM32_Programmer_CLI not found. Put the STM32CubeProgrammer folder next to the program.")
+
+        # First run: fill the files from the firmware folder.
+        if not any(row["path"].text() for row in self.rows):
+            self.load_firmware()
+
+        self.setStyleSheet("""
+            QMainWindow { background: #f0f0f0; }
+            QGroupBox { font-weight: bold; border: 1px solid #ccc; border-radius: 4px; margin-top: 8px; padding-top: 16px; }
+            QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 4px; }
+            QPushButton { padding: 6px 16px; }
+        """)
+
+    # ---- Regions ----
+    def update_regions(self):
+        # Read the start addresses, compute each region, and check the files again.
+        try:
+            starts = {row["name"]: core.parse_address(row["addr"].text()) for row in self.rows}
+            regions = core.make_regions(starts)
+            self.region_error = None
+        except core.AddressError as e:
+            regions = [None] * len(self.rows)
+            self.region_error = str(e)
+        for row, region in zip(self.rows, regions):
+            row["region"] = region
+            if region:
+                row["addr"].setText(f"0x{region.start:08X}")
+                s = region.sectors
+                row["size"].setText(f"{region.size // 1024} KB")
+                row["sectors"].setText(str(s[0]) if len(s) == 1 else f"{s[0]}-{s[-1]}")
+            else:
+                row["size"].setText("-")
+                row["sectors"].setText("-")
+            self.check_row(row)
+        if self.region_error:
+            self.region_note.setText("❌ " + self.region_error)
+            self.region_note.setStyleSheet("color: #c62828;")
+        else:
+            c = core.CONFIG_REGION
+            self.region_note.setText(
+                f"Each region ends where the next one starts. "
+                f"{c.name} at 0x{c.start:08X} (sector 1) is never erased.")
+            self.region_note.setStyleSheet("color: #666;")
+
+    def default_addresses(self):
+        for row in self.rows:
+            row["addr"].setText(f"0x{core.DEFAULT_STARTS[row['name']]:08X}")
+        self.update_regions()
+
+    # ---- Firmware folder ----
+    def browse_fw_dir(self):
+        d = QFileDialog.getExistingDirectory(self, "Select Firmware Folder", self.fw_dir.text())
+        if d:
+            self.fw_dir.setText(d)
+            self.load_firmware()
+
+    def load_firmware(self):
+        # Fill each region with 0_<Region>_<Board>.<hex|bin> from the folder.
+        board, ext = self.board.currentText(), self.fmt.currentText().lower()
+        found = 0
+        for row in self.rows:
+            f = core.firmware_file(self.fw_dir.text().strip(), row["name"], board, ext)
+            if f.is_file():
+                row["path"].setText(str(f))
+                row["enable"].setChecked(True)
+                found += 1
+            else:
+                row["path"].setText("")
+                row["enable"].setChecked(False)
+            self.check_row(row)
+        self.status.showMessage(f"{found} of {len(self.rows)} files found for {board} ({ext.upper()})")
+
+    # ---- Files ----
+    def browse(self, row):
+        start = row["path"].text() or str(Path.cwd())
+        path, _ = QFileDialog.getOpenFileName(
+            self, f"Select {row['name']} file", start, "Firmware (*.hex *.bin);;All Files (*)")
+        if path:
+            row["path"].setText(path)
+            row["enable"].setChecked(True)
+            self.check_row(row)
+
+    def check_row(self, row):
+        path = row["path"].text().strip()
+        if not path:
+            row["check"].setText("")
+            return False
+        if row["region"] is None:
+            row["check"].setText("")
+            return False
+        try:
+            info = core.check_file(row["region"], path)
+            row["check"].setText("✅ " + info)
+            row["check"].setStyleSheet("color: #1a7f37;")
+            return True
+        except (core.FileError, OSError, ValueError) as e:
+            row["check"].setText("❌ " + str(e))
+            row["check"].setStyleSheet("color: #c62828;")
+            return False
+
+    def save_settings(self):
+        for row in self.rows:
+            name = row["name"]
+            self.settings.setValue(f"addr/{name}", row["addr"].text().strip())
+            self.settings.setValue(f"file/{name}", row["path"].text().strip())
+            self.settings.setValue(f"enable/{name}", "true" if row["enable"].isChecked() else "false")
+        self.settings.setValue("fw/dir", self.fw_dir.text().strip())
+        self.settings.setValue("fw/board", self.board.currentText())
+        self.settings.setValue("fw/format", self.fmt.currentText())
+
+    # ---- CLI runs ----
+    def busy(self, on):
+        for w in (self.detect_btn, self.flash_btn, self.mode, self.freq):
+            w.setEnabled(not on)
+
+    def run_cli(self, args, on_done):
+        if not self.cli:
+            QMessageBox.critical(self, "Error", "STM32_Programmer_CLI not found.")
+            return
+        self.output = ""
+        self.on_done = on_done
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyReadStandardOutput.connect(self.read_output)
+        self.proc.finished.connect(self.cli_finished)
+        self.proc.errorOccurred.connect(self.cli_error)
+        self.log.appendPlainText("> STM32_Programmer_CLI " + " ".join(args))
+        self.busy(True)
+        self.proc.start(str(self.cli), args)
+
+    def read_output(self):
+        text = ANSI.sub("", bytes(self.proc.readAllStandardOutput()).decode(errors="replace"))
+        self.output += text
+        for line in text.replace("\r", "\n").splitlines():
+            line = line.rstrip()
+            if not line.strip() or set(line.strip()) <= set("-="):
+                continue
+            self.log.appendPlainText(line)
+            if any(s in line for s in STEP_LINES):
+                self.progress.setValue(min(self.progress.value() + 1, self.progress.maximum()))
+
+    def cli_error(self, err):
+        if err == QProcess.FailedToStart:
+            self.busy(False)
+            self.log.appendPlainText(f"FAIL  Cannot start {self.cli}")
+
+    def cli_finished(self, code, _status):
+        self.busy(False)
+        failed = code != 0 or re.search(r"^\s*Error:", self.output, re.MULTILINE)
+        self.on_done(not failed, self.output)
+
+    def show_device(self, text):
+        dev_id = core.parse_device_id(text)
+        name = re.search(r"Device name\s*:\s*(.+)", text)
+        size = re.search(r"Flash size\s*:\s*(.+)", text)
+        if dev_id is None:
+            self.device_label.setText("Board: not detected")
+            return None
+        label = f"Board: {name.group(1).strip() if name else '?'} (ID 0x{dev_id:03X})"
+        if size:
+            label += f", flash {size.group(1).strip()}"
+        self.device_label.setText(label)
+        return dev_id
+
+    def detect(self):
+        self.log.appendPlainText("")
+        self.run_cli(core.connect_args(self.mode.currentText(), int(self.freq.currentText())), self.detect_done)
+
+    def detect_done(self, ok, text):
+        dev_id = self.show_device(text)
+        if ok and dev_id in core.DEVICE_IDS:
+            self.status.showMessage("Board detected")
+            board = core.board_for_device(dev_id)
+            if board and board != self.board.currentText():
+                self.board.setCurrentText(board)
+                self.log.appendPlainText(f"Board set to {board} from the device ID.")
+        elif dev_id is not None:
+            self.log.appendPlainText(f"FAIL  Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU.")
+        else:
+            self.log.appendPlainText("FAIL  No board. Check the ST-LINK cable, board power, or try mode Under Reset.")
+
+    def flash(self):
+        self.update_regions()
+        if self.region_error:
+            QMessageBox.warning(self, "Address", self.region_error)
+            return
+        jobs = []
+        for row in self.rows:
+            if not row["enable"].isChecked():
+                continue
+            if not self.check_row(row):
+                QMessageBox.warning(self, "Check File", f"{row['name']}: {row['check'].text()[2:]}")
+                return
+            jobs.append((row["region"], row["path"].text().strip()))
+        if not jobs:
+            QMessageBox.information(self, "Flash", "Select at least one region and its file.")
+            return
+        self.save_settings()
+        names = "\n".join(f"{r.name}  0x{r.start:08X}  sectors {r.sectors[0]}-{r.sectors[-1]}" for r, _ in jobs)
+        if QMessageBox.question(self, "Flash", f"Flash these regions?\n\n{names}") != QMessageBox.Yes:
+            return
+        self.jobs = jobs
+        steps = len(jobs) * (3 if self.verify.isChecked() else 2)
+        self.progress.setMaximum(steps)
+        self.progress.setValue(0)
+        self.log.appendPlainText("")
+        # Step 1: connect and check the MCU. Step 2: erase and write.
+        self.run_cli(core.connect_args(self.mode.currentText(), int(self.freq.currentText())), self.flash_checked)
+
+    def flash_checked(self, ok, text):
+        dev_id = self.show_device(text)
+        if not ok or dev_id not in core.DEVICE_IDS:
+            msg = "No board found." if dev_id is None else f"Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU."
+            self.log.appendPlainText("FAIL  " + msg + " Nothing was written.")
+            self.status.showMessage("Flash failed")
+            return
+        for region, path in self.jobs:
+            want = core.file_device_id(path)
+            if want is not None and want != dev_id:
+                self.log.appendPlainText(
+                    f"FAIL  {region.name}: {Path(path).name} is for device 0x{want:03X}, "
+                    f"the board is 0x{dev_id:03X}. Nothing was written.")
+                self.status.showMessage("Flash failed")
+                return
+        args = core.flash_args(self.jobs, self.mode.currentText(), int(self.freq.currentText()),
+                               self.verify.isChecked(), self.reset.isChecked())
+        self.run_cli(args, self.flash_done)
+
+    def flash_done(self, ok, _text):
+        if ok:
+            self.progress.setValue(self.progress.maximum())
+            self.log.appendPlainText("OK    Flash complete.")
+            self.status.showMessage("Flash complete")
+        else:
+            self.log.appendPlainText("FAIL  Flash failed. See the log.")
+            self.status.showMessage("Flash failed")
+
+    def closeEvent(self, event):
+        if self.proc and self.proc.state() != QProcess.NotRunning:
+            if QMessageBox.question(self, "Exit", "Flashing is running. Stop and exit?") != QMessageBox.Yes:
+                event.ignore()
+                return
+            self.proc.kill()
+        self.save_settings()
+        event.accept()
+
+
+def main():
+    app = QApplication(sys.argv)
+    app.setStyle(QStyleFactory.create("Fusion"))
+    window = MainWindow()
+    window.show()
+    sys.exit(app.exec())
+
+
+if __name__ == "__main__":
+    main()
