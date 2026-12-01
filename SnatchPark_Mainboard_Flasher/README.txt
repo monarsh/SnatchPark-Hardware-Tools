@@ -23,6 +23,8 @@ Sector 1 has the internal config and the application metadata:
 An erase removes the full sector. So the flasher reads sector 1, changes only the
 selected part, erases sector 1 and writes the full 16 KB back. The other part stays.
 The sector 1 read and write files go to the Backups folder next to the program.
+The flasher deletes the Backups folder when you exit. If the last flash or erase
+failed, it asks first, so you can keep the backup to restore sector 1.
 
 The Internal Config address is editable (default 0x08004004). It must be a
 multiple of 4, inside sector 1, and not on the metadata (0x08005000-0x08005014).
@@ -56,6 +58,13 @@ Linux:   ./SnatchPark_Mainboard_Flasher
    A file name with no version cannot be flashed with the metadata. Untick "Write application
    metadata" to keep the metadata that is on the board.
 5. Click "Flash Selected Regions".
+
+Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,
+Application). Sector 1 is read to the Backups folder first. The board does not
+start until you flash it again.
+
+10 Inch LCD Version: the Internal Config row is off. This board reads its
+config from the SD card. The application metadata is still written.
 6. If "Detect Board" fails, set Mode to "Under Reset" and try again.
 
 File checks:
