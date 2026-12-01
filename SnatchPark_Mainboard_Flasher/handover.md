@@ -86,7 +86,9 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   "10 Inch LCD Version" = `STM32F427IGT_10InchLCD` (0x419, SD card config, no Internal Config).
   File name: `V<version>_<Region>_<file name part>.<hex|bin>`, for example
   `V7.1.2_Application_STM32F407ZGT_4InchLCD.hex`. The search needs `<Region>_<file name part>` in the
-  name. With more than one version, the highest is used (1.10.0 > 1.9.9).
+  name. Bootloader/Update/Application have a drop-down list (`FileCombo`) with all versions
+  (`firmware_files`), highest first (1.10.0 > 1.9.9), highest selected. Browse... adds a file
+  at the top of the list. Internal Config keeps a text field.
 - Erase Chip (red button): confirm, step 1 reads sector 1 to `Backups/sector1-<time>-before-erase.bin`
   and checks the device ID, step 2 runs `-e all`.
 - 10 Inch LCD Version: no Internal Config (`BOARDS[...][2] = False`, SD card config). The row is disabled
