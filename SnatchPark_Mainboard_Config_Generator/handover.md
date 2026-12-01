@@ -1,7 +1,9 @@
 # Handover — SnatchPark Mainboard Config Generator
 
-Date: 2026-11-30
+Date: 2026-12-01
 Repo: `git@github.com:monarsh/SnatchPark-Tools.git` (private), branch `main`.
+SSH key: `~/.ssh/git.pem`. `gh` is in `~/.local/bin` (logged in as monarsh).
+Commit author (this repo only): Muhammad Hafiz Bin Mastro <hafiz@snatchpark.com>.
 
 ## Reply style (user rule)
 Use Simplified Technical English. Answer first, then reason, then steps. Max 15 lines.
@@ -9,43 +11,61 @@ One idea per sentence, max 20 words. Active voice. No synonyms. No intro. Do not
 Language can be Malay, English or mixed.
 
 ## Layout
+One flat folder. No `GUI/` or `Script/` folder. The GUI and the scripts share one `list.csv`.
 ```
 SnatchPark_Mainboard_Config_Generator/
-├── GUI/                                       PySide6 app (one window, three tabs)
-│   ├── SnatchPark_Mainboard_Config_Generator.py   main window, menu, status bar. Run this file.
-│   ├── sdcard_tab.py                              tab "SD Card Config"
-│   ├── internal_tab.py                            tabs "Internal Config (Single)" and "(Bulk)"
-│   ├── SnatchPark_Mainboard_Config_Generator.spec PyInstaller spec (onefile, windowed)
-│   ├── icon.ico, icon.png
-│   └── list.csv                                   small sample, loaded at start in dev mode
-├── Script/                                    bash scripts (+ .bat wrappers for Windows Git Bash)
-│   ├── ..._SDCard_Config_Generator.sh             v5.0: list.csv -> Config_Files/config-<ID>.txt
-│   ├── ..._Internal_Config_Generator.sh           Config_Files/config-*.txt -> InternalConfig-<ID>.hex
-│   │                                              Options: -y (no prompts), -a ADDR, -o DIR, FILE|DIR...
-│   └── list.csv                                   real pole list (35 poles)
+├── SnatchPark_Mainboard_Config_Generator.py   GUI main window, menu, status bar. Run this file.
+├── sdcard_tab.py                              GUI tab "SD Card Config"
+├── internal_tab.py                            GUI tabs "Internal Config (Single)" and "(Bulk)"
+├── SnatchPark_Mainboard_Config_Generator.spec PyInstaller spec (onefile, windowed)
+├── icon.ico, icon.png
+├── ..._SDCard_Config_Generator.sh / .bat      v6.0: list.csv -> Config_Files/config-<ID>.txt
+├── ..._Internal_Config_Generator.sh / .bat    v1.0: Config_Files/config-*.txt -> InternalConfig-<ID>.hex
+├── list.csv                                   real pole list (header + 35 poles, CRLF, no note lines)
 └── handover.md
 ```
-CI: `.github/workflows/build.yml` builds the app on `ubuntu-22.04` and `windows-latest`.
-Get the binaries from the run page → Artifacts, or `gh run download <run-id>`.
+`Config_Files/`, `build/`, `dist/`, `__pycache__/` are output folders. `.gitignore` ignores them.
+
+## Build (CI)
+- `.github/workflows/build.yml`: one job per OS (`ubuntu-22.04`, `windows-latest`).
+- Working directory: `SnatchPark_Mainboard_Config_Generator`. PySide6 6.11.2, PyInstaller 6.22.2.
+- Artifact: `SnatchPark_Mainboard_Config_Generator-<OS>`. Get it with `gh run download <run-id>`.
+- The `.spec` does not include `list.csv`. The program loads `list.csv` from its run folder.
 
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
   CSV load maps columns by header name. Header can start with `#`. v4.0 `Master *` → `Begate *`.
   "Generate" also adds the new `.txt` files to the Bulk tab.
-- Internal tabs: `config-*.txt` → Intel HEX at `0x08004000`.
-  Payload: `[CRC16-MODBUS LE][length LE][ASCII config]`. Output: `Config_Files/InternalConfig-<ID>.hex`.
+- Internal tabs: `config-*.txt` → Intel HEX at `0x08004000`. 32-byte records, ELA record when needed.
+  Payload: `[CRC16-MODBUS LE][length LE][ASCII config, LF]`. Output: `Config_Files/InternalConfig-<ID>.hex`.
 
-Test: `Script/list.csv` → 35 `.txt` (same as v5.0 script, CR ignored) → 35 `.hex`.
-Internal bash script output = GUI output (35 poles, plus edge cases: 64 KB boundary, no ID, CR, non-ASCII).
+## Bash scripts
+Run on Linux, or on Windows with Git Bash (the `.bat` passes all arguments).
+- SD Card v6.0: `./..._SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]`
+  - CSV default: `list.csv` in the current folder, then in the script folder.
+  - Columns by header name (any order, `#` allowed, `Master *` aliases). No header = GUI order.
+  - Missing columns get the GUI defaults. Rows with no Pole ID are skipped.
+  - Writes CRLF itself. No `dos2unix`/`unix2dos`. The input CSV is not changed.
+  - Warns on bad values (GUI drop-down lists, IP, port 0-65535), duplicate IDs, unknown columns.
+  - `-x` runs the Internal script on the new `.txt` files only.
+- Internal v1.0: `./..._Internal_Config_Generator.sh [-y] [-a ADDR] [-o DIR] [FILE|DIR ...]`
+  - Default input and output: `Config_Files`. Refuses non-ASCII. Warns on duplicate IDs.
 
-## Clean-up done
-- Two GUIs merged into one. Two CI jobs per OS merged into one.
-- Deleted: v4.0 script (`old/`), PyInstaller `build/` and `dist/`, `.bak`, `Thumbs.db`, `__pycache__`.
-  The v4.0 script is still in git history (commit `0994ee5`).
+## Tests done
+- SD script output = GUI output = v5.0 output (CRLF) for `list.csv` (35 poles).
+- SD script edge cases = GUI: column order, missing columns, aliases, no header, duplicates, bad values.
+- Internal script output = GUI output (35 poles, 64 KB boundary, no ID, lone CR, unsafe ID, non-ASCII).
+- GUI starts from the flat folder and loads 35 rows (offscreen test).
+
+## History
+- v5.0 bug: it needed `unix2dos`. With no `unix2dos`, it wrote LF files and gave no error.
+- v5.0 bug: it ran `dos2unix *.csv` and changed the user's CSV files.
+- v4.0 script and old layout are in git history (commit `0994ee5`).
 
 ## Open problems (not fixed)
-- Bulk: duplicate IDs overwrite the same `.hex` file. It only shows a warning.
+- Bulk tab: duplicate IDs overwrite the same `.hex` file. It only shows a warning.
 - No check of payload size against the flash sector at `0x08004000`.
-- Internal output folder is always next to the program. The user cannot choose it.
-- Internal tabs read text mode, so the HEX payload has LF, not CRLF. Confirm what the firmware expects.
-- Test the Windows `.exe`: load `Script/list.csv`, generate, check the GATED_LOG keys.
+- GUI Internal output folder is always next to the program. The user cannot choose it.
+- HEX payload has LF, not CRLF. Confirm what the firmware expects.
+- Flat layout change is not pushed yet. Push, then check that CI passes.
+- Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Bulk "Generate All".

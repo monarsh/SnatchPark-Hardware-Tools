@@ -1,5 +1,0 @@
-Pole ID,UDP Port Type,Language,System,Controller Location,Controller Image Location,DHCP Enabled,IP Address,Subnet Mask,Default Gateway,Primary DNS,Begate Domain,Controller Domain,Controller Image Domain,Firmware Domain,Begate TCP Port,Controller TCP Port,Controller Image TCP Port,Firmware TCP Port
-2004,A,my,gated,local,none,1,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,begate.snatchpark.com,lprcontroller.snatchpark.com,lprconimage.snatchpark.com,fware.snatchpark.com,5000,7000,3123,5220
-2005,B,my,gated,local,none,1,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,begate.snatchpark.com,lprcontroller.snatchpark.com,lprconimage.snatchpark.com,fware.snatchpark.com,5000,7000,3123,5220
-2006,C,en,anpr,cloud,none,1,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,begate.snatchpark.com,lprcontroller.snatchpark.com,lprconimage.snatchpark.com,fware.snatchpark.com,5000,7000,3123,5220
-2007,D,en,anpr,local,local,1,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,begate.snatchpark.com,lprcontroller.snatchpark.com,lprconimage.snatchpark.com,fware.snatchpark.com,5000,7000,3123,5220
