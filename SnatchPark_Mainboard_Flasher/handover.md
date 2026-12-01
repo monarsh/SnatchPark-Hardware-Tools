@@ -2,7 +2,9 @@
 
 Date: 2026-12-01
 Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
+Local folder: `~/SnatchPark/SnatchPark RnD/Codes/SnatchPark Hardware Tools/SnatchPark_Mainboard_Flasher`.
 Reply style: see `../SnatchPark_Mainboard_Config_Generator/handover.md` (STE, max 15 lines).
+Setup (SSH key, `gh`, commit author) and release steps: same file.
 
 ## Layout
 ```
@@ -11,8 +13,9 @@ SnatchPark_Mainboard_Flasher/
 ├── flasher_core.py                    flash map, HEX/BIN checks, CLI arguments
 ├── SnatchPark_Mainboard_Flasher.spec  PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png                 same as the Config Generator
-├── HexBinFiles/                       firmware 0_<Region>_<Board>.hex/.bin (from the user)
+├── HexBinFiles/                       firmware V<ver>_<Region>_<Board>.hex/.bin (from the user, 12 files)
 ├── tools/make_cli_bundle.sh           makes the STM32_Programmer_CLI bundle zip
+├── tools/CLI_VERSION                  CLI version for both OS (2.24.0)
 ├── README.txt                         user guide, goes in the package
 └── handover.md
 ```
@@ -21,7 +24,7 @@ SnatchPark_Mainboard_Flasher/
 | Region | Address | Size | Sectors |
 |---|---|---|---|
 | Bootloader | 0x08000000 | 16 KB | 0 |
-| Internal Config | 0x08004000 | 16 KB | 1 (never erased) |
+| Internal Config + app metadata | 0x08004000 | 16 KB | 1 (read-modify-write only) |
 | Update | 0x08008000 | 352 KB | 2-6 |
 | Application | 0x08060000 | 640 KB | 7-11 |
 
@@ -29,18 +32,49 @@ SnatchPark_Mainboard_Flasher/
 - Rules: start = sector start, Bootloader < 0x08004000, Update >= 0x08008000, Application > Update.
 - Addresses are saved with QSettings. "Default Addresses" sets the defaults again.
 - All 12 files in `HexBinFiles` match the defaults (HEX ranges and BIN reset vectors checked).
+  Versions: Bootloader and Update V2.0.0, Application V7.1.2.
 - The old ANPR scatter files use Application 0x08080000. The new files use 0x08060000.
+
+## Sector 1 (read-modify-write)
+| Address | Data |
+|---|---|
+| 0x08004000 | config CRC16 (u16 LE), CRC-16/Modbus of the config text (= config address - 4) |
+| 0x08004002 | config size (u16 LE) (= config address - 2) |
+| 0x08004004 | config text (LF) = INTERNAL_CONFIG_ADDRESS, editable in the GUI, area to 0x08004FFF |
+| 0x08005000 | application CRC16 (u16 LE), CRC-16/Modbus of the exact .bin size |
+| 0x08005002 | application size (u32 LE) |
+| 0x08005006 | application version, 15 bytes, text + null, rest 0x00 |
+
+- GUI row order: Bootloader, Internal Config, Update, Application (flash address order).
+- Internal Config address (default 0x08004004): multiple of 4, in sector 1, not on the metadata
+  0x08005000-0x08005014. Area = address - 4 to 0x08005000, or to the sector end if after the
+  metadata (`config_area`). Saved with QSettings. "Default Addresses" sets 0x08004004 again.
+- Facts from the user (2026-12-01). Size width u32 is from the 4-byte gap (0x08005002-0x08005005).
+- Flash with config or metadata: step 1 = connect + `-r 0x08004000 0x4000 <read.bin>` (read only).
+  The PC builds the new 16 KB image (`build_sector1`): the config area at the selected address
+  is cleared to 0xFF then written (a config at another old address stays),
+  metadata written, all other bytes stay. Step 2 writes the regions first, then `-e 1 -w <write.bin> 0x08004000 -v`.
+- Files: `<app dir>/Backups/sector1-<time>-read.bin` and `-write.bin`. On a failure the log shows the backup.
+- Config file: `config-<ID>.txt` (CRLF to LF, final LF) or `InternalConfig-<ID>.hex` (CRC and size checked).
+- Metadata only when Application is ticked and "Write application metadata" is ticked.
+- Version comes from the Application file name (`version_from_name`: last `1.2`, `1.2.3` or `1.2.3.4`,
+  with or without `v`/`V`). The version field is read only. No version in the name = flash refused.
+- HEX application: image = data from the region start to the last address, gaps 0xFF (same CRC as the .bin).
 
 MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## Function
+- Window: logo + title, subtitle "STM32F407 / STM32F427 · ST-LINK (SWD)" and
+  "4 Inch LCD Version · 10 Inch LCD Version". Groups: Connection, Firmware, Regions.
 - Detect Board: `STM32_Programmer_CLI -c port=SWD freq=<kHz> mode=<NORMAL|UR|HOTPLUG>`.
 - Flash: step 1 connects and checks the device ID. Step 2 runs one CLI call:
   `-e <region sectors> -w <file> [addr for .bin] -v` for each region, then `-rst`.
 - File check: `.hex` data must be inside the region. `.bin` must fit, written at the region start.
 - Firmware group: Folder + Board + Format (HEX/BIN) fill the 3 file paths.
   Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413), "10 Inch LCD Version" = `STM32F427IGT_10InchLCD` (0x419).
-  File name: `0_<Region>_<file name part>.<hex|bin>`.
+  File name: `V<version>_<Region>_<file name part>.<hex|bin>`, for example
+  `V7.1.2_Application_STM32F407ZGT_4InchLCD.hex`. The search needs `<Region>_<file name part>` in the
+  name. With more than one version, the highest is used (1.10.0 > 1.9.9).
 - Detect Board sets Board from the device ID. Flash refuses a file whose name is for the other MCU.
 - BIN check: the reset vector (word 1) must be inside the region.
 - File paths, ticks, addresses, folder, board and format are saved with QSettings.
@@ -51,20 +85,36 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## CLI bundle
 - ST license SLA0048 allows binary redistribution with the license text, on ST devices only.
-- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 26 MB zip (v2.24.0).
-- Windows bundle: CLI + bin/*.dll + Data_Base + FlashLoader, 30 MB zip.
+- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 27 MB zip (v2.24.0, made on this PC).
+- Windows bundle: CLI + bin/*.dll + Data_Base + FlashLoader, 42 MB zip (v2.24.0, made by the user).
 - `tools/CLI_VERSION` (2.24.0) sets the CLI version. CI fails if a bundle has another version.
   The bundle script also refuses another version. To update: install the new version on both
   OS, change `tools/CLI_VERSION`, make and upload both bundles.
 - CI downloads `STM32CubeProgrammer-CLI-<OS>.zip` from the GitHub release `stm32cubeprog-cli`.
 - Windows bundle: run `tools/make_cli_bundle.sh` in Git Bash on a PC with STM32CubeProgrammer.
+  The script finds 7-Zip in Program Files or uses PowerShell.
   Then: `gh release upload stm32cubeprog-cli STM32CubeProgrammer-CLI-Windows.zip --clobber`.
+- Release `stm32cubeprog-cli` is a pre-release, so v1.0.0 stays "Latest".
+
+## Build (CI)
+- Job `flasher` in `.github/workflows/build.yml` (Linux + Windows). It checks the bundle version.
+- Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).
+- The package is in release v1.0.0 with the Config Generator.
 
 ## Tests done
 - File checks: real ANPR bootloader/application HEX and BIN pass. Wrong region, too big, empty, bad HEX fail.
 - GUI flash flow with a fake CLI: correct arguments, sector 1 not erased, progress 6/6.
+- Sector 1 with a fake CLI: app + metadata keeps the old config; config only keeps the old
+  metadata; other bytes stay; no sector 1 step when nothing in sector 1 is selected.
+- Application CRC16: HEX and BIN give the same value (F407 0xD6BB, F427 0xCCBA).
 - Bundled CLI finds the ST-LINK/V2 (`-l st-link`).
+- PyInstaller test: CLI fails with the PyInstaller `LD_LIBRARY_PATH`, runs with `cli_environment()`.
+- CI package (Linux): CLI 2.24.0 runs from the package, `HexBinFiles` has 12 files.
 
 ## Open problems
+- Sector 1 layout not checked against the firmware source (it is not on this PC).
 - No real board flash test. Hot-plug connect gave "No STM32 target found" (board not wired or not powered).
+- User test of v1.0.0 Detect Board after the `cli_environment()` fix: not reported yet.
+- Windows Flasher `.exe` not tested on a real Windows PC.
+- Windows needs the ST-LINK USB driver (STSW-LINK009) if the PC does not have it. Linux needs the udev rules.
 - Windows CLI DLL list is not checked. The script copies all `bin/*.dll`.

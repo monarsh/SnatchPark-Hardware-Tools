@@ -13,9 +13,25 @@ Flash map (default addresses)
   Update           0x08008000  352 KB   sectors 2-6
   Application      0x08060000  640 KB   sectors 7-11
 
+Sector 1 has the internal config and the application metadata:
+  0x08004000  config CRC16 (2 bytes, LE)        = Internal Config address - 4
+  0x08004002  config size (2 bytes, LE)         = Internal Config address - 2
+  0x08004004  config text (LF line ends)        = Internal Config address (editable)
+  0x08005000  application CRC16 (2 bytes, LE)  CRC-16/Modbus of the exact .bin
+  0x08005002  application size (4 bytes, LE)
+  0x08005006  application version (15 bytes, text with a null at the end)
+An erase removes the full sector. So the flasher reads sector 1, changes only the
+selected part, erases sector 1 and writes the full 16 KB back. The other part stays.
+The sector 1 read and write files go to the Backups folder next to the program.
+
+The Internal Config address is editable (default 0x08004004). It must be a
+multiple of 4, inside sector 1, and not on the metadata (0x08005000-0x08005014).
+The config area ends at the metadata, or at the sector end if the config is
+after the metadata. An InternalConfig-<ID>.hex must start at the address - 4.
+
 You can change the start address of each region. Each region ends where the
 next one starts. A start address must be a sector start. "Default Addresses"
-sets the values above again. Each region erases only its own sectors.
+sets the values above (and 0x08004004 for the Internal Config) again. Each region erases only its own sectors.
 
 
 Use
@@ -27,11 +43,18 @@ Linux:   ./SnatchPark_Mainboard_Flasher
 2. Click "Detect Board". The board name shows, and Board is set from the MCU.
 3. Select Board (4 Inch LCD Version or 10 Inch LCD Version) and Format (HEX or BIN).
    The files from the HexBinFiles folder fill in:
-     0_Bootloader_<file name part>.<hex|bin>
-     0_Update_<file name part>.<hex|bin>
-     0_Application_<file name part>.<hex|bin>
+     V<version>_Bootloader_<file name part>.<hex|bin>
+     V<version>_Update_<file name part>.<hex|bin>
+     V<version>_Application_<file name part>.<hex|bin>
+   With more than one version in the folder, the highest version is used.
    You can also select other files with "Browse...".
 4. Untick the regions that you do not want to flash.
+   Internal Config: select config-<ID>.txt or InternalConfig-<ID>.hex
+   (from the Config Generator).
+   Application: the version comes from the file name (V7.1.2_... -> 7.1.2).
+   The flasher writes the CRC16, size and version at 0x08005000.
+   A file name with no version cannot be flashed with the metadata. Untick "Write application
+   metadata" to keep the metadata that is on the board.
 5. Click "Flash Selected Regions".
 6. If "Detect Board" fails, set Mode to "Under Reset" and try again.
 

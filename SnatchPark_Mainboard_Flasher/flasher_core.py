@@ -89,7 +89,7 @@ class FileError(Exception):
 
 
 # Boards: name in the GUI -> (file name part, device ID).
-# File names: 0_<Region>_<file name part>.hex or .bin (see HexBinFiles).
+# File names: V<version>_<Region>_<file name part>.hex or .bin (see HexBinFiles).
 BOARDS = {
     "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413),
     "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419),
@@ -97,9 +97,44 @@ BOARDS = {
 FIRMWARE_DIR = "HexBinFiles"
 
 
-def firmware_file(folder, region_name, board, ext):
-    return Path(folder) / f"0_{region_name}_{BOARDS[board][0]}.{ext}"
+VERSION_RE = re.compile(r"(?<![0-9A-Za-z.])[vV]?(\d+(?:\.\d+){1,3})(?![0-9.])")
 
+
+def version_from_name(path):
+    """Version text from a file name, for example V7.1.2_Application_....bin -> "7.1.2".
+
+    The last "1.2", "1.2.3" or "1.2.3.4" (with or without "v") in the name is used.
+    """
+    found = VERSION_RE.findall(Path(path).stem)
+    if not found:
+        raise FileError("no version in the file name (for example V7.1.2_Application_....bin)")
+    return check_version(found[-1])
+
+
+def _version_key(v):
+    return tuple(int(x) for x in v.split("."))
+
+
+def firmware_file(folder, region_name, board, ext):
+    """File for a region and board, for example V7.1.2_Application_STM32F407ZGT_4InchLCD.hex.
+
+    The name must have "<Region>_<file name part>" and the extension. The version
+    can be anywhere in the name. With more than one version, the highest is used.
+    """
+    folder = Path(folder)
+    key = f"{region_name}_{BOARDS[board][0]}".lower()
+    files = sorted(f for f in folder.iterdir()
+                   if f.is_file() and f.suffix.lower() == f".{ext}" and key in f.stem.lower()) \
+        if folder.is_dir() else []
+    versioned = []
+    for f in files:
+        try:
+            versioned.append((_version_key(version_from_name(f)), f))
+        except FileError:
+            pass
+    if versioned:
+        return max(versioned)[1]
+    return files[0] if files else folder / f"V0.0.0_{region_name}_{BOARDS[board][0]}.{ext}"
 
 def file_device_id(path):
     """Device ID that a file is built for, from its name (STM32F407 / STM32F427). None if unknown."""
@@ -118,10 +153,10 @@ def board_for_device(dev_id):
     return None
 
 
-def hex_ranges(path):
-    """Return the merged (start, end) address ranges of the data in an Intel HEX file."""
+def hex_segments(path):
+    """Return the data records of an Intel HEX file as a list of (address, bytes)."""
     upper = 0
-    ranges = []
+    segs = []
     ended = False
     with open(path, "r") as f:
         for no, line in enumerate(f, 1):
@@ -139,8 +174,7 @@ def hex_ranges(path):
             data = raw[4:4 + n]
             if rtype == 0x00:
                 if n:
-                    start = upper + addr
-                    ranges.append((start, start + n))
+                    segs.append((upper + addr, data))
             elif rtype == 0x01:
                 ended = True
                 break
@@ -154,9 +188,14 @@ def hex_ranges(path):
                 raise FileError(f"line {no}: unknown record type {rtype:02X}")
     if not ended:
         raise FileError("no end-of-file record")
-    if not ranges:
+    if not segs:
         raise FileError("no data")
-    ranges.sort()
+    return segs
+
+
+def hex_ranges(path):
+    """Return the merged (start, end) address ranges of the data in an Intel HEX file."""
+    ranges = sorted((a, a + len(d)) for a, d in hex_segments(path))
     merged = [list(ranges[0])]
     for s, e in ranges[1:]:
         if s <= merged[-1][1]:
@@ -164,6 +203,19 @@ def hex_ranges(path):
         else:
             merged.append([s, e])
     return [tuple(r) for r in merged]
+
+
+def hex_image(path, start):
+    """Bytes from 'start' to the last data address of a HEX file. Gaps are 0xFF."""
+    segs = hex_segments(path)
+    lo = min(a for a, _ in segs)
+    if lo != start:
+        raise FileError(f"data starts at 0x{lo:08X}, not at 0x{start:08X}")
+    end = max(a + len(d) for a, d in segs)
+    img = bytearray(b"\xFF" * (end - start))
+    for a, d in segs:
+        img[a - start:a - start + len(d)] = d
+    return bytes(img)
 
 
 def check_file(region, path):
@@ -204,6 +256,145 @@ def check_file(region, path):
         used = sum(e - s for s, e in ranges)
         return f"HEX {used} bytes, 0x{lo:08X}-0x{hi - 1:08X}"
     raise FileError("use a .hex or .bin file")
+
+
+# ---- Sector 1: internal config + application metadata ----
+# Sector 1 (0x08004000, 16 KB) holds two things. An erase removes both, so the
+# flasher reads the sector, changes it on the PC, erases it and writes it back.
+SECTOR1 = CONFIG_REGION                 # 0x08004000, 16 KB, sector 1
+# Internal config: the address is the config text (INTERNAL_CONFIG_ADDRESS).
+# CRC16 LE is at address - 4, size u16 LE is at address - 2.
+CONFIG_ADDR = 0x08004004                # default INTERNAL_CONFIG_ADDRESS (editable in the GUI)
+META_ADDR = 0x08005000                  # application metadata
+META_CRC_OFF, META_SIZE_OFF, META_VER_OFF = 0, 2, 6   # CRC16 LE, size u32 LE, version
+VERSION_LEN = 15                        # "1.2.3" + null, 15 bytes with the null
+META_END = META_ADDR + META_VER_OFF + VERSION_LEN    # 0x08005015
+
+
+def config_area(data_addr):
+    """(start, end) of the config area for a config text address.
+
+    start = data_addr - 4 (CRC16). The area ends at the metadata (0x08005000) or,
+    if the config is after the metadata, at the sector end.
+    """
+    start = data_addr - 4
+    if data_addr % 4:
+        raise AddressError(f"Internal Config 0x{data_addr:08X} is not a multiple of 4")
+    if not SECTOR1.start <= start < SECTOR1.end:
+        raise AddressError(f"Internal Config must be from 0x{SECTOR1.start + 4:08X} to "
+                           f"0x{SECTOR1.end - 4:08X} (sector 1)")
+    if start < META_ADDR:
+        end = META_ADDR
+    elif start >= META_END:
+        end = SECTOR1.end
+    else:
+        raise AddressError(f"Internal Config overlaps the application metadata "
+                           f"0x{META_ADDR:08X}-0x{META_END - 1:08X}")
+    if end - start < 0x100:
+        raise AddressError("Internal Config area is smaller than 256 bytes")
+    return start, end
+
+
+def crc16_modbus(data):
+    """CRC-16/Modbus: reflected poly 0x8005 (0xA001), init 0xFFFF, no final XOR."""
+    crc = 0xFFFF
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = (crc >> 1) ^ 0xA001 if crc & 1 else crc >> 1
+    return crc
+
+
+def config_blob(path, data_addr=CONFIG_ADDR):
+    """Config bytes [CRC16][size][text] for data_addr - 4, from config-<ID>.txt or a HEX.
+
+    A HEX must start at data_addr - 4 (InternalConfig-<ID>.hex from the Config Generator
+    starts at 0x08004000, so it fits the default address 0x08004004).
+    """
+    p = Path(path)
+    if not p.is_file():
+        raise FileError("file not found")
+    if p.suffix.lower() == ".txt":
+        raw = p.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        if not raw.endswith(b"\n"):
+            raw += b"\n"
+        if any(b > 127 for b in raw):
+            raise FileError("file contains non-ASCII characters")
+        blob = crc16_modbus(raw).to_bytes(2, "little") + len(raw).to_bytes(2, "little") + raw
+    elif p.suffix.lower() in (".hex", ".ihex"):
+        blob = hex_image(p, data_addr - 4)
+        n = int.from_bytes(blob[2:4], "little")
+        if len(blob) != n + 4 or crc16_modbus(blob[4:]) != int.from_bytes(blob[0:2], "little"):
+            raise FileError("not an Internal Config HEX (CRC or size does not match)")
+    else:
+        raise FileError("use config-<ID>.txt or InternalConfig-<ID>.hex")
+    start, end = config_area(data_addr)
+    if len(blob) > end - start:
+        raise FileError(f"config is {len(blob)} bytes, the area is {end - start} bytes")
+    return blob
+
+
+def config_info(blob):
+    m = re.search(rb"^ID=(.+)$", blob[4:], re.MULTILINE)
+    gid = m.group(1).decode(errors="replace").strip() if m else "?"
+    return f"ID {gid}, {len(blob) - 4} bytes, CRC 0x{int.from_bytes(blob[:2], 'little'):04X}"
+
+
+def check_version(text):
+    t = text.strip()
+    if not t:
+        raise FileError("enter the application version, for example 1.2.3")
+    if not re.fullmatch(r"[\x20-\x7E]+", t):
+        raise FileError("version must be ASCII text")
+    if len(t) > VERSION_LEN - 1:
+        raise FileError(f"version is longer than {VERSION_LEN - 1} characters")
+    return t
+
+
+def app_image(region, path):
+    """Application bytes as written to flash: the .bin, or the HEX data from the region start."""
+    p = Path(path)
+    if p.suffix.lower() == ".bin":
+        return p.read_bytes()
+    return hex_image(p, region.start)
+
+
+def app_metadata(image, version):
+    """21 bytes for 0x08005000: CRC16 LE, size u32 LE, version (15 bytes, null at the end)."""
+    v = check_version(version).encode("ascii")
+    return (crc16_modbus(image).to_bytes(2, "little") + len(image).to_bytes(4, "little")
+            + v + b"\x00" * (VERSION_LEN - len(v)))
+
+
+def build_sector1(old, config=None, metadata=None, config_addr=CONFIG_ADDR):
+    """New 16 KB image of sector 1. Parts that are not given stay as they were read.
+
+    The config area (config_addr - 4 to the metadata or the sector end) is set to
+    0xFF, then the new config is written.
+    """
+    if len(old) != SECTOR1.size:
+        raise FileError(f"sector 1 read is {len(old)} bytes, not {SECTOR1.size}")
+    img = bytearray(old)
+    if config is not None:
+        start, end = config_area(config_addr)
+        a, b = start - SECTOR1.start, end - SECTOR1.start
+        img[a:b] = b"\xFF" * (b - a)
+        img[a:a + len(config)] = config
+    if metadata is not None:
+        off = META_ADDR - SECTOR1.start
+        img[off:off + len(metadata)] = metadata
+    return bytes(img)
+
+
+def read_metadata(sector):
+    """Decode the application metadata from a sector 1 image (for the log)."""
+    off = META_ADDR - SECTOR1.start
+    m = sector[off:off + 6 + VERSION_LEN]
+    if m[:6] == b"\xFF" * 6:
+        return "empty"
+    ver = m[6:].split(b"\x00")[0].decode(errors="replace")
+    return (f"CRC 0x{int.from_bytes(m[0:2], 'little'):04X}, size {int.from_bytes(m[2:6], 'little')}, "
+            f"version {ver!r}")
 
 
 def app_dir():
@@ -255,8 +446,17 @@ def connect_args(mode="Normal", freq_khz=4000):
     return ["-c", "port=SWD", f"freq={freq_khz}", f"mode={mode_arg}"]
 
 
-def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True):
-    """jobs: list of (Region, file path). Erase only the sectors of each region, then write."""
+def read_sector1_args(mode, freq_khz, out_file):
+    """Connect and read sector 1 to a file (read only)."""
+    return connect_args(mode, freq_khz) + ["-r", f"0x{SECTOR1.start:08X}", f"0x{SECTOR1.size:X}", str(out_file)]
+
+
+def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True, sector1_file=None):
+    """jobs: list of (Region, file path). Erase only the sectors of each region, then write.
+
+    sector1_file: new 16 KB image of sector 1. It is written last, after the
+    application, so the metadata is only there when the application is there.
+    """
     args = connect_args(mode, freq_khz) + ["-q"]
     for region, path in jobs:
         first, last = region.sectors[0], region.sectors[-1]
@@ -265,6 +465,10 @@ def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True):
         args += ["-w", str(path)]
         if Path(path).suffix.lower() == ".bin":
             args.append(f"0x{region.start:08X}")
+        if verify:
+            args.append("-v")
+    if sector1_file:
+        args += ["-e", "1", "-w", str(sector1_file), f"0x{SECTOR1.start:08X}"]
         if verify:
             args.append("-v")
     if reset:

@@ -2,6 +2,8 @@
 
 Date: 2026-12-01
 Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
+Local folder: `~/SnatchPark/SnatchPark RnD/Codes/SnatchPark Hardware Tools` (renamed from `SnatchPark Tools`).
+Other tool in this repo: `../SnatchPark_Mainboard_Flasher` (see its `handover.md`).
 SSH key: `~/.ssh/git.pem`. `gh` is in `~/.local/bin` (logged in as monarsh).
 Commit author (this repo only): Muhammad Hafiz Bin Mastro <hafiz@snatchpark.com>.
 
@@ -28,14 +30,19 @@ SnatchPark_Mainboard_Config_Generator/
 `Config_Files/`, `build/`, `dist/`, `package/`, `__pycache__/` are output folders. `.gitignore` ignores them.
 
 ## Build (CI)
-- `.github/workflows/build.yml`: one job per OS (`ubuntu-22.04`, `windows-latest`).
+- `.github/workflows/build.yml`: jobs `build` (this tool), `flasher`, `release`. Each tool job runs on
+  `ubuntu-22.04` and `windows-latest`.
 - Working directory: `SnatchPark_Mainboard_Config_Generator`. PySide6 6.11.2, PyInstaller 6.22.2.
 - Artifact: `SnatchPark_Mainboard_Config_Generator-<OS>`. Get it with `gh run download <run-id>`.
 - The `.spec` does not include `list.csv`. The program loads `list.csv` from its run folder.
 - Each build makes one package: binary + `.sh` + `.bat` + `list.csv` + `README.txt`.
   Windows: `.zip`. Linux: `.tar.gz` (keeps the run permission).
 - Release: push a tag `v*` (for example `git tag v1.0.1 && git push origin v1.0.1`).
-  The `release` job then makes a GitHub Release with both packages.
+  The `release` job makes the GitHub Release "SnatchPark Hardware Tools v*" with 4 packages
+  (Config Generator and Flasher, Linux and Windows).
+- Current release: v1.0.0, rebuilt on each user request (delete release + tag, tag again, push tag):
+  `gh release delete v1.0.0 --yes --cleanup-tag && git tag -f v1.0.0 && git push origin v1.0.0`.
+- `.gitattributes`: `.sh` LF, `.bat` CRLF, `.csv` not changed. Without it, the Windows build had CRLF `.sh`.
 
 ## Function
 - SD Card tab: pole table → `config-<PoleID>.txt` (`KEY=value`, CRLF, key order = v5.0 script).
@@ -82,3 +89,4 @@ Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL ba
 - No check of payload size against the flash sector at `0x08004000`.
 - HEX payload has LF, not CRLF. Confirm what the firmware expects.
 - Test the Windows `.exe`: load `list.csv`, generate, check the GATED_LOG keys, run Internal Config "Generate Config Files".
+- GitHub shows a Node.js 20 deprecation warning for `checkout@v4`, `setup-python@v5`, `upload-artifact@v4`.
