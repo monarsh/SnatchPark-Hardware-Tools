@@ -1,7 +1,7 @@
 # Handover — SnatchPark Mainboard Config Generator
 
 Date: 2026-12-01
-Repo: `git@github.com:monarsh/SnatchPark-Tools.git` (private), branch `main`.
+Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
 SSH key: `~/.ssh/git.pem`. `gh` is in `~/.local/bin` (logged in as monarsh).
 Commit author (this repo only): Muhammad Hafiz Bin Mastro <hafiz@snatchpark.com>.
 
