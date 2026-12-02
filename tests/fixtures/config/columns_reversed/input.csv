@@ -1,0 +1,6 @@
+Gated Log TCP Port,Firmware TCP Port,Controller Image TCP Port,Controller TCP Port,Begate TCP Port,Gated Log Domain,Firmware Domain,Controller Image Domain,Controller Domain,Begate Domain,Primary DNS,Default Gateway,Subnet Mask,IP Address,DHCP Enabled,Controller Image Location,Controller Location,System,Language,UDP Port Type,Pole ID
+5230,5220,3123,7000,5000,fware.snatchpark.com,fware.snatchpark.com,lprconimage.snatchpark.com,lprcontroller.snatchpark.com,begate.snatchpark.com,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,1,none,local,anpr,en,A,2472
+5230,5220,3123,7000,5000,fware.snatchpark.com,fware.snatchpark.com,lprconimage.snatchpark.com,lprcontroller.snatchpark.com,begate.snatchpark.com,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,1,local,local,anpr,en,A,2473
+5230,5220,3123,7000,5000,fware.snatchpark.com,fware.snatchpark.com,lprconimage.snatchpark.com,lprcontroller.snatchpark.com,begate.snatchpark.com,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,1,none,local,anpr,en,A,2474
+5230,5220,3123,7000,5000,fware.snatchpark.com,fware.snatchpark.com,lprconimage.snatchpark.com,lprcontroller.snatchpark.com,begate.snatchpark.com,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,1,none,local,anpr,en,A,2475
+5230,5220,3123,7000,5000,fware.snatchpark.com,fware.snatchpark.com,lprconimage.snatchpark.com,lprcontroller.snatchpark.com,begate.snatchpark.com,0.0.0.0,0.0.0.0,0.0.0.0,0.0.0.0,1,none,local,anpr,en,A,2476

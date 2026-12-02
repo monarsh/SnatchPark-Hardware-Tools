@@ -7,6 +7,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  FLUTTER_VERSION: "3.50.1"
+
 jobs:
   build:
     name: Config Generator (${{ matrix.label }})
@@ -182,6 +185,149 @@ jobs:
             SnatchPark_Mainboard_Flasher/package/*.tar.gz
           if-no-files-found: error
 
+  # ---------------- Flutter (see PLAN_Flutter.md) ----------------
+  flutter-test:
+    name: Flutter tests and fixtures
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      # Fixtures must still match the Python/bash output.
+      - name: Fixtures = Python/bash output
+        run: python3 tools/make_fixtures.py --check
+      - name: Get packages
+        working-directory: flutter
+        run: flutter pub get
+      - name: Analyze
+        working-directory: flutter
+        run: flutter analyze packages apps
+      - name: Core tests
+        working-directory: flutter/packages/snatchpark_core
+        run: dart test
+      - name: App tests
+        working-directory: flutter
+        run: |
+          (cd apps/config_generator && flutter test)
+          (cd apps/flasher && flutter test)
+
+  flutter-build:
+    name: Flutter ${{ matrix.app }} (${{ matrix.target }})
+    needs: flutter-test
+    runs-on: ${{ matrix.os }}
+    # The flasher has no iOS and no web build (no ST-LINK USB access there).
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: config_generator, target: android, os: ubuntu-22.04 }
+          - { app: config_generator, target: ios, os: macos-15 }
+          - { app: config_generator, target: macos, os: macos-15 }
+          - { app: config_generator, target: windows, os: windows-latest }
+          - { app: config_generator, target: linux, os: ubuntu-22.04 }
+          - { app: config_generator, target: web, os: ubuntu-22.04 }
+          - { app: flasher, target: android, os: ubuntu-22.04 }
+          - { app: flasher, target: macos, os: macos-15 }
+          - { app: flasher, target: windows, os: windows-latest }
+          - { app: flasher, target: linux, os: ubuntu-22.04 }
+    defaults:
+      run:
+        shell: bash
+        working-directory: flutter/apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        if: matrix.target == 'android'
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Linux build tools
+        if: matrix.target == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+
+      - name: Version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; NAME=$V; TAG=$GITHUB_REF_NAME
+          else V=dev-${GITHUB_SHA::7}; NAME=0.0.0; TAG=${GITHUB_SHA::7}; fi
+          echo "APP_VERSION=$V" >> "$GITHUB_ENV"
+          echo "BUILD_NAME=$NAME" >> "$GITHUB_ENV"
+          echo "PKG_TAG=$TAG" >> "$GITHUB_ENV"
+          case "${{ matrix.app }}" in
+            config_generator) echo "PKG_BASE=SnatchPark_Config_Generator" >> "$GITHUB_ENV" ;;
+            flasher) echo "PKG_BASE=SnatchPark_Flasher" >> "$GITHUB_ENV" ;;
+          esac
+
+      # Release key from GitHub secrets. The build stops without it (no debug-signed APK).
+      - name: Android release key
+        if: matrix.target == 'android'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "::error::Secret ANDROID_KEYSTORE_BASE64 is not set."; exit 1; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyPassword=%s\nkeyAlias=%s\n' \
+            "$RUNNER_TEMP/release.jks" "$KS_PASS" "$KS_PASS" "$KS_ALIAS" > "$RUNNER_TEMP/key.properties"
+          echo "SNATCHPARK_KEY_PROPERTIES=$RUNNER_TEMP/key.properties" >> "$GITHUB_ENV"
+          echo "SNATCHPARK_REQUIRE_RELEASE_KEY=1" >> "$GITHUB_ENV"
+
+      - name: Build
+        run: |
+          ARGS="--release --build-name=$BUILD_NAME --build-number=$GITHUB_RUN_NUMBER --dart-define=APP_VERSION=$APP_VERSION"
+          case "${{ matrix.target }}" in
+            ios) flutter build ios $ARGS --no-codesign ;;
+            web) flutter build web --release --dart-define=APP_VERSION=$APP_VERSION ;;
+            *) flutter build ${{ matrix.target }} $ARGS ;;
+          esac
+
+      - name: Check APK signature
+        if: matrix.target == 'android'
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          HAVE=$("$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk \
+                 | sed -n 's/.*certificate SHA-256 digest: //p' | head -n 1)
+          WANT=$(tr -d '[:space:]' < ../../android_cert_sha256.txt)
+          echo "APK cert $HAVE"
+          [ "$HAVE" == "$WANT" ] || { echo "::error::APK is not signed with the SnatchPark release key."; exit 1; }
+
+      - name: Package
+        run: |
+          OUT=$GITHUB_WORKSPACE/flutter-package
+          mkdir -p "$OUT"
+          P=$PKG_BASE-$PKG_TAG
+          case "${{ matrix.target }}" in
+            android) cp build/app/outputs/flutter-apk/app-release.apk "$OUT/$P-Android.apk" ;;
+            ios)
+              # Unsigned IPA: install with Sideloadly or AltStore and a free Apple ID.
+              mkdir -p ipa/Payload && cp -R build/ios/iphoneos/Runner.app ipa/Payload/
+              (cd ipa && zip -qry "$OUT/$P-iOS-unsigned.ipa" Payload) ;;
+            macos)
+              # Flutter macOS apps are universal (Apple Silicon + Intel).
+              APP=$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)
+              ditto -c -k --keepParent "$APP" "$OUT/$P-macOS.zip" ;;
+            windows) (cd build/windows/x64/runner/Release && 7z a -tzip "$OUT/$P-Windows.zip" . >/dev/null) ;;
+            linux) tar -czf "$OUT/$P-Linux.tar.gz" -C build/linux/x64/release bundle ;;
+            web) (cd build/web && zip -qr "$OUT/$P-Web.zip" .) ;;
+          esac
+          ls -l "$OUT"
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          # "Flutter-" artifacts are not in the GitHub Release until phase 3 (see PLAN_Flutter.md).
+          name: Flutter-${{ matrix.app }}-${{ matrix.target }}
+          path: flutter-package/*
+          if-no-files-found: error
+
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
@@ -193,6 +339,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: assets
+          pattern: SnatchPark_Mainboard_*
           merge-multiple: true
 
       - name: Create release

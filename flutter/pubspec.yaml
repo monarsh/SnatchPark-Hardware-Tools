@@ -1,0 +1,9 @@
+# Pub workspace: one lock file for the core package and the two apps.
+name: snatchpark_workspace
+publish_to: none
+environment:
+  sdk: ^3.14.0
+workspace:
+  - packages/snatchpark_core
+  - apps/config_generator
+  - apps/flasher

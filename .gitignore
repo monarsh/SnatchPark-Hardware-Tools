@@ -9,3 +9,15 @@ package/
 Backups/
 _version.py
 *.part
+
+# Android signing: never commit
+*.jks
+*.keystore
+key.properties
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/

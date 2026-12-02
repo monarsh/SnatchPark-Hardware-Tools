@@ -1,0 +1,12 @@
+name: snatchpark_core
+description: "SnatchPark mainboard logic: config files, Internal HEX, CRC16, flash map. Pure Dart, no UI."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+resolution: workspace
+
+dev_dependencies:
+  lints: ^6.0.0
+  test: ^1.26.0
