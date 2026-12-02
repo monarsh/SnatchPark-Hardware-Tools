@@ -1,6 +1,16 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-02. Status: plan, no Flutter code yet.
+Date: 2026-12-02. Status: phase 0 done locally (not pushed, CI not run yet).
+
+## Phase 0 status
+- Flutter 3.50.1 (Dart 3.14.0) in `~/development/flutter`. CI pins `FLUTTER_VERSION` in `build.yml`.
+- `flutter/` is a pub workspace: `packages/snatchpark_core`, `apps/config_generator`, `apps/flasher`.
+- `material_ui` package replaces `package:flutter/material.dart` (deprecated after Flutter 3.47).
+- `tools/make_fixtures.py` makes `tests/fixtures` (227 files) from the bash scripts. CI runs `--check`.
+- CI jobs `flutter-test` and `flutter-build` (10 builds). Artifacts `Flutter-*` are not in the Release yet.
+- Local tests: core `dart test`, both app `flutter test`, `flutter analyze`, web build: pass.
+  Android, Linux, Windows, macOS, iOS builds: only in CI (no Android SDK or Linux toolchain on this PC).
+- CI checks that each APK has the release certificate (`flutter/android_cert_sha256.txt`).
 
 ## Goal
 - Flutter Config Generator: Android, iOS, macOS, Windows, Linux.
@@ -76,9 +86,22 @@ Phase 6a is the risk check. If it fails on our phones or ST-LINKs, stop Android 
 - The bash scripts stay in the Fallback Config Generator package.
 - Retire a Python tool only by a user decision, after one release with no Flutter bugs.
 
-## Decisions needed from the user
-1. Apple Developer account: yes/no (needed for iOS; optional for macOS signing).
-2. Android: APK only (sideload) or also Google Play?
-3. ST-LINK models in use: ST-LINK/V2, V2 clone, V2-1 (Nucleo), V3? Phase 6 supports V2/V2-1 first.
-4. Android phone models for the test (USB OTG needed).
-5. App IDs: `com.snatchpark.configgenerator`, `com.snatchpark.flasher` — OK?
+## Decisions (user, 2026-12-02)
+1. No Apple Developer account.
+   - iOS Config Generator: CI makes an unsigned `.ipa` (`flutter build ios --no-codesign`).
+     The user installs it with Sideloadly or AltStore and a free Apple ID. A free Apple ID app stops
+     after 7 days; Sideloadly/AltStore signs it again. Max 3 sideloaded apps per device.
+   - iOS second way: Flutter web build of the Config Generator (zip in the release). Host it on a web
+     server (for example the SnatchPark server). On the iPhone: Safari > Share > Add to Home Screen.
+   - macOS: unsigned app, same `xattr` step as the PySide6 app.
+2. Android: APK only, signed with our release key.
+   - Key: `~/.snatchpark/android-keystore/snatchpark-release.jks` (PKCS12, RSA 4096, 10000 days,
+     alias `snatchpark`). Passwords in `key.properties` in the same folder. Not in git.
+   - SHA-256 of the certificate: `1D:01:C5:4A:4E:3C:19:EF:E7:8F:88:4E:B8:FA:E7:1F:19:29:1F:C6:7C:E0:0B:6B:BE:2B:D2:04:07:A4:A6:98`
+   - CI: GitHub secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`.
+   - Keep a backup of the key folder off this PC. A lost key = phones must uninstall the app to update.
+3. ST-LINK models: ST-LINK/V2 and V2 clones (USB VID 0x0483, PID 0x3748). No V2-1 or V3 for now.
+   Clones can have a different MCU and old firmware: phase 6a reads the ST-LINK firmware version
+   and refuses a version that is too old (same as the ST CLI).
+4. Test phones: Android with USB OTG.
+5. App IDs: `com.snatchpark.configgenerator`, `com.snatchpark.flasher`.
