@@ -128,7 +128,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   macOS-Intel) from the draft release `stm32cubeprog-cli`.
 - The workflow `cli-bundle.yml` makes all four bundles on GitHub runners (added 2026-12-02).
   It takes the ST installer zips from the draft release `stm32cubeprog-installers`, installs with
-  IzPack automated mode (auto.xml, Java 8), runs `tools/make_cli_bundle.sh`, uploads the bundle.
+  IzPack automated mode (`tools/install_cubeprog.py`), runs `tools/make_cli_bundle.sh`, uploads the bundle.
   To update the version: upload the new installer zips, change `tools/CLI_VERSION`, run the workflow.
 - `tools/make_cli_bundle.sh` also works on a local install (Git Bash on Windows).
 - Release `stm32cubeprog-cli` is a draft (not shown on the Releases page). The `flasher` job has
