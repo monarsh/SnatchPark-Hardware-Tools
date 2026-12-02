@@ -26,7 +26,6 @@ permissions:
 jobs:
   bundle:
     name: CLI bundle (${{ matrix.label }})
-    if: inputs.bundle == 'all' || inputs.bundle == matrix.label
     strategy:
       fail-fast: false
       matrix:
@@ -41,16 +40,21 @@ jobs:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
+      # A job-level "if" cannot read matrix, so each step checks RUN.
+      RUN: ${{ inputs.bundle == 'all' || inputs.bundle == matrix.label }}
     steps:
       - uses: actions/checkout@v4
+        if: env.RUN == 'true'
 
       # The ST installer is built for Java 8.
       - uses: actions/setup-java@v4
+        if: env.RUN == 'true'
         with:
           distribution: zulu
           java-version: "8"
 
       - name: Download the ST installer
+        if: env.RUN == 'true'
         run: |
           W=$RUNNER_TEMP/cubeprog
           echo "W=$W" >> "$GITHUB_ENV"
@@ -62,6 +66,7 @@ jobs:
           cd "$W/x" && for z in "$W"/dl/*.zip; do unzip -q -o "$z"; done
 
       - name: Install STM32CubeProgrammer (unattended)
+        if: env.RUN == 'true'
         run: |
           # The ST setup is an IzPack installer (the largest .exe in the zip, also on Linux and macOS).
           # Automated mode reads auto.xml: install path and packs. The panel ids come from the installer.
@@ -92,6 +97,7 @@ jobs:
           echo "CLI: $CLI"
 
       - name: Make the bundle
+        if: env.RUN == 'true'
         run: |
           SnatchPark_Mainboard_Flasher/tools/make_cli_bundle.sh "$CUBEPROG_DIR" "$W/out"
           # make_cli_bundle.sh names the zip by OS. Use the build label (two macOS bundles).
@@ -101,6 +107,7 @@ jobs:
           echo "ZIP=$N" >> "$GITHUB_ENV"
 
       - name: Upload to the draft release stm32cubeprog-cli
+        if: env.RUN == 'true'
         run: |
           VER=$(tr -d '[:space:]' < SnatchPark_Mainboard_Flasher/tools/CLI_VERSION)
           gh release upload stm32cubeprog-cli "$ZIP" --repo "$GITHUB_REPOSITORY" --clobber
