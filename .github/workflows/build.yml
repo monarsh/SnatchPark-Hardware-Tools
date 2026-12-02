@@ -40,6 +40,13 @@ jobs:
         run: |
           $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
           foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+          # flutter-action needs jq. Keep one copy in the runner tool cache.
+          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
+          if (-not (Test-Path "$jq\jq.exe")) {
+            New-Item -ItemType Directory -Force -Path $jq | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
         if: runner.os == 'Linux'
@@ -147,6 +154,13 @@ jobs:
         run: |
           $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
           foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+          # flutter-action needs jq. Keep one copy in the runner tool cache.
+          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
+          if (-not (Test-Path "$jq\jq.exe")) {
+            New-Item -ItemType Directory -Force -Path $jq | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
         if: runner.os == 'Linux'
@@ -277,6 +291,13 @@ jobs:
         run: |
           $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
           foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+          # flutter-action needs jq. Keep one copy in the runner tool cache.
+          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
+          if (-not (Test-Path "$jq\jq.exe")) {
+            New-Item -ItemType Directory -Force -Path $jq | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
         if: runner.os == 'Linux'
@@ -344,6 +365,13 @@ jobs:
         run: |
           $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
           foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+          # flutter-action needs jq. Keep one copy in the runner tool cache.
+          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
+          if (-not (Test-Path "$jq\jq.exe")) {
+            New-Item -ItemType Directory -Force -Path $jq | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
         if: runner.os == 'Linux'
@@ -479,6 +507,13 @@ jobs:
         run: |
           $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
           foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+          # flutter-action needs jq. Keep one copy in the runner tool cache.
+          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
+          if (-not (Test-Path "$jq\jq.exe")) {
+            New-Item -ItemType Directory -Force -Path $jq | Out-Null
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
         if: runner.os == 'Linux'
