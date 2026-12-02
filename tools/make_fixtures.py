@@ -32,11 +32,6 @@ HEADER = ["Pole ID", "UDP Port Type", "Language", "System", "Controller Location
           "Controller TCP Port", "Controller Image TCP Port", "Firmware TCP Port", "Gated Log TCP Port"]
 
 
-def git_show(rev, path):
-    return subprocess.run(["git", "-C", str(ROOT), "show", f"{rev}:{path}"],
-                          check=True, capture_output=True).stdout
-
-
 def rows_of(csv_bytes):
     lines = csv_bytes.decode().replace("\r\n", "\n").split("\n")
     return [l.split(",") for l in lines if l]
@@ -48,7 +43,8 @@ def to_csv(rows, eol="\r\n"):
 
 def config_cases():
     cur = (CG / "list.csv").read_bytes()
-    old35 = git_show("20000b1", "SnatchPark_Mainboard_Config_Generator/list.csv")
+    # 35-pole list.csv from git 20000b1 (CI checkout is shallow, so it is a file here).
+    old35 = (ROOT / "tools" / "fixture_inputs" / "list_35_poles.csv").read_bytes()
     rows = rows_of(old35)
     head, body = rows[0], rows[1:]
     cases = {
