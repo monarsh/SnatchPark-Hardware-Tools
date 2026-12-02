@@ -14,12 +14,13 @@ jobs:
   build:
     name: Config Generator (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: ubuntu-22.04, label: Linux }
+          - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
           - { os: windows-latest, label: Windows }
           - { os: macos-15, label: macOS-AppleSilicon }
           - { os: macos-15-intel, label: macOS-Intel }
@@ -28,6 +29,17 @@ jobs:
         shell: bash
         working-directory: SnatchPark_Mainboard_Config_Generator
     steps:
+      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
+      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      - name: Container setup
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -86,6 +98,7 @@ jobs:
   flasher:
     name: Flasher (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     # The CLI bundles are in a draft release. Only a token with push access can read a draft.
     permissions:
       contents: write
@@ -94,7 +107,7 @@ jobs:
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: ubuntu-22.04, label: Linux }
+          - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
           - { os: windows-latest, label: Windows }
           - { os: macos-15, label: macOS-AppleSilicon }
           - { os: macos-15-intel, label: macOS-Intel }
@@ -103,6 +116,20 @@ jobs:
         shell: bash
         working-directory: SnatchPark_Mainboard_Flasher
     steps:
+      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
+      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      - name: Container setup
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -190,8 +217,20 @@ jobs:
   # ---------------- Flutter (see PLAN_Flutter.md) ----------------
   flutter-test:
     name: Flutter tests and fixtures
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Linux, X64]
+    container: ubuntu:22.04
     steps:
+      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
+      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      - name: Container setup
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
@@ -220,32 +259,46 @@ jobs:
     name: Flutter ${{ matrix.app }} (${{ matrix.target }})
     needs: flutter-test
     runs-on: ${{ matrix.os }}
+    container: ${{ matrix.container }}
     # The flasher has no iOS and no web build (no ST-LINK USB access there).
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: config_generator, target: android, os: ubuntu-22.04 }
+          - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
           - { app: config_generator, target: ios, os: macos-15 }
           - { app: config_generator, target: macos, os: macos-15 }
           - { app: config_generator, target: windows, os: windows-latest }
-          - { app: config_generator, target: linux, os: ubuntu-22.04 }
-          - { app: config_generator, target: web, os: ubuntu-22.04 }
-          - { app: flasher, target: android, os: ubuntu-22.04 }
+          - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: config_generator, target: web, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
           - { app: flasher, target: macos, os: macos-15 }
           - { app: flasher, target: windows, os: windows-latest }
-          - { app: flasher, target: linux, os: ubuntu-22.04 }
+          - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
     defaults:
       run:
         shell: bash
         working-directory: flutter/apps/${{ matrix.app }}
     steps:
+      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
+      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      - name: Container setup
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         if: matrix.target == 'android'
         with:
           distribution: temurin
           java-version: "17"
+      - uses: android-actions/setup-android@v3
+        if: matrix.target == 'android'
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
@@ -253,7 +306,7 @@ jobs:
           cache: true
       - name: Linux build tools
         if: matrix.target == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev
 
       - name: Version
         run: |
@@ -339,10 +392,25 @@ jobs:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [build, flasher, flutter-test, flutter-build]
-    runs-on: ubuntu-22.04
+    runs-on: [self-hosted, Linux, X64]
+    container: ubuntu:22.04
     permissions:
       contents: write
     steps:
+      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
+      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      - name: Container setup
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
 
       # PySide6 packages: Config Generator (Fallback) and Flasher.
