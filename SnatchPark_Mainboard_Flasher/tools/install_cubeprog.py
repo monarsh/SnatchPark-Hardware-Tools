@@ -17,6 +17,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 import zipfile
 from pathlib import Path
 
@@ -101,12 +102,28 @@ def main():
     auto.write_text(AUTO_XML.format(dest=dest.as_posix()), encoding="utf-8")
     print(f"Installer: {jar}\nJava: {java}", flush=True)
     # The installer runs helper scripts that read files next to it (jre/), so start in its folder.
-    subprocess.run([java, "-Djava.awt.headless=true", "-jar", str(jar), str(auto)], cwd=jar.parent, check=True)
+    proc = subprocess.Popen([java, "-Djava.awt.headless=true", "-jar", str(jar), str(auto)], cwd=jar.parent)
+    if os.name == "nt":
+        # Windows: stlink_winusb_install.bat starts the ST-LINK driver wizard (dpinst) and waits for a click.
+        # The bundle does not need the driver. Stop the wizard each time it starts.
+        end = time.time() + 1800
+        while proc.poll() is None and time.time() < end:
+            subprocess.run(["taskkill", "/F", "/T", "/IM", "dpinst_amd64.exe", "/IM", "dpinst_x86.exe"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(3)
+    try:
+        code = proc.wait(timeout=1800)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        code = "timeout"
 
     names = ("STM32_Programmer_CLI", "STM32_Programmer_CLI.exe")
     cli = [p for p in dest.rglob("STM32_Programmer_CLI*") if p.name in names and p.parent.name == "bin"]
     if not cli:
-        sys.exit("Install done, but no bin/STM32_Programmer_CLI in " + str(dest))
+        sys.exit(f"Installer exit {code}, and no bin/STM32_Programmer_CLI in {dest}")
+    if code != 0:
+        # A helper step failed (driver, shortcut, jre copy). make_cli_bundle.sh tests the CLI next.
+        print(f"WARNING: installer exit {code}, but the CLI files are there. Continue.", flush=True)
     print(cli[0].parent.parent.as_posix())
 
 
