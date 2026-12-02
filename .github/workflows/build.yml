@@ -124,31 +124,32 @@ jobs:
         run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
 
       # The STM32_Programmer_CLI bundle comes from the draft release "stm32cubeprog-cli".
-      # Make it with tools/make_cli_bundle.sh.
+      # The workflow cli-bundle.yml makes it (one bundle per build label).
       - name: Get STM32_Programmer_CLI bundle
         env:
           GH_TOKEN: ${{ github.token }}
+          CLI_LABEL: ${{ matrix.label }}
         run: |
           mkdir -p cli
           if gh release download stm32cubeprog-cli --repo "$GITHUB_REPOSITORY" \
-               -p "STM32CubeProgrammer-CLI-$RUNNER_OS.zip" -D cli; then
+               -p "STM32CubeProgrammer-CLI-$CLI_LABEL.zip" -D cli; then
             if [ "$RUNNER_OS" == "macOS" ]; then
-              # ditto keeps the dylib symlinks. One macOS bundle for Apple Silicon and Intel.
-              ditto -x -k "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+              # ditto keeps the dylib symlinks.
+              ditto -x -k "cli/STM32CubeProgrammer-CLI-$CLI_LABEL.zip" cli/
             else
-              python -m zipfile -e "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+              python -m zipfile -e "cli/STM32CubeProgrammer-CLI-$CLI_LABEL.zip" cli/
             fi
             chmod +x cli/STM32CubeProgrammer/bin/STM32_Programmer_CLI* || true
             # Linux and Windows must use the same CLI version (tools/CLI_VERSION).
             WANT=$(tr -d '[:space:]' < tools/CLI_VERSION)
             HAVE=$(tr -d '[:space:]' < cli/STM32CubeProgrammer/CLI_VERSION.txt)
             if [ "$HAVE" != "$WANT" ]; then
-              echo "::error::$RUNNER_OS CLI bundle is $HAVE, tools/CLI_VERSION is $WANT. Make and upload a new bundle."
+              echo "::error::$CLI_LABEL CLI bundle is $HAVE, tools/CLI_VERSION is $WANT. Make and upload a new bundle."
               exit 1
             fi
             echo "STM32_Programmer_CLI $HAVE"
           else
-            echo "::error::No STM32_Programmer_CLI bundle for $RUNNER_OS in the draft release stm32cubeprog-cli."
+            echo "::error::No STM32_Programmer_CLI bundle for $CLI_LABEL in the draft release stm32cubeprog-cli."
             exit 1
           fi
 

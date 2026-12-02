@@ -9,8 +9,9 @@
 #   Windows default: C:/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer (Git Bash)
 #   macOS default:   /Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/
 #                    STM32CubeProgrammer.app/Contents/MacOs
-#   One macOS bundle serves Apple Silicon and Intel. If the CLI is Intel only,
-#   Apple Silicon Macs run it with Rosetta 2 (ARCH.txt in the bundle shows it).
+#   ARCH.txt in a macOS bundle shows the CLI architectures (lipo -archs).
+#   CI (.github/workflows/cli-bundle.yml) runs this script and renames the macOS zip
+#   to -macOS-AppleSilicon or -macOS-Intel.
 #
 # Output: OUT_DIR/STM32CubeProgrammer-CLI-<Linux|Windows|macOS>.zip
 # Upload: gh release upload stm32cubeprog-cli <zip> --clobber

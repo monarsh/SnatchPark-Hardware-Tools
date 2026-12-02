@@ -1,21 +1,23 @@
-# Makes the STM32_Programmer_CLI bundles (Linux, Windows, macOS) on GitHub runners.
+# Makes the STM32_Programmer_CLI bundles on GitHub runners. No Mac or Windows PC is needed.
 #
 # 1. Download the ST installer zips (st.com, ST account) for the new version:
-#      en.stm32cubeprg-lin*.zip, en.stm32cubeprg-win*.zip, en.stm32cubeprg-mac*.zip
+#      SetupSTM32CubeProgrammer_<ver>_linux-x86_64.zip, ..._win-x86_64.zip,
+#      ..._Mac-aarch64.zip, ..._Mac-x86_64.zip
 # 2. Upload them to the draft release "stm32cubeprog-installers":
-#      gh release upload stm32cubeprog-installers en.stm32cubeprg-*.zip --clobber
+#      gh release upload stm32cubeprog-installers SetupSTM32CubeProgrammer_*.zip --clobber
 # 3. Set SnatchPark_Mainboard_Flasher/tools/CLI_VERSION to the new version and push.
-# 4. Actions > "STM32CubeProgrammer CLI bundle" > Run workflow (choose the OS or all).
-# Output: STM32CubeProgrammer-CLI-<OS>.zip in the draft release "stm32cubeprog-cli".
+# 4. Actions > "STM32CubeProgrammer CLI bundle" > Run workflow (choose one bundle or all).
+# Output: STM32CubeProgrammer-CLI-<Linux|Windows|macOS-AppleSilicon|macOS-Intel>.zip
+#         in the draft release "stm32cubeprog-cli".
 name: STM32CubeProgrammer CLI bundle
 
 on:
   workflow_dispatch:
     inputs:
-      os:
+      bundle:
         description: Which bundle to make
         type: choice
-        options: [all, Linux, Windows, macOS]
+        options: [all, Linux, Windows, macOS-AppleSilicon, macOS-Intel]
         default: all
 
 permissions:
@@ -23,71 +25,84 @@ permissions:
 
 jobs:
   bundle:
-    name: CLI bundle (${{ matrix.os }})
-    if: inputs.os == 'all' || inputs.os == matrix.os
+    name: CLI bundle (${{ matrix.label }})
+    if: inputs.bundle == 'all' || inputs.bundle == matrix.label
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: Linux, runner: ubuntu-latest, pattern: "en.stm32cubeprg-lin*" }
-          - { os: Windows, runner: windows-latest, pattern: "en.stm32cubeprg-win*" }
-          - { os: macOS, runner: macos-latest, pattern: "en.stm32cubeprg-mac*" }
+          - { label: Linux, runner: ubuntu-22.04, installer: "*_linux-x86_64.zip" }
+          - { label: Windows, runner: windows-latest, installer: "*_win-x86_64.zip" }
+          - { label: macOS-AppleSilicon, runner: macos-15, installer: "*_Mac-aarch64.zip" }
+          - { label: macOS-Intel, runner: macos-15-intel, installer: "*_Mac-x86_64.zip" }
     runs-on: ${{ matrix.runner }}
     defaults:
       run:
         shell: bash
     env:
       GH_TOKEN: ${{ github.token }}
-      WORK: ${{ github.workspace }}/../cubeprog
     steps:
       - uses: actions/checkout@v4
 
+      # The ST installer is built for Java 8.
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
-          java-version: "17"
+          distribution: zulu
+          java-version: "8"
 
       - name: Download the ST installer
         run: |
-          mkdir -p "$WORK/dl" "$WORK/x"
+          W=$RUNNER_TEMP/cubeprog
+          echo "W=$W" >> "$GITHUB_ENV"
+          mkdir -p "$W/dl" "$W/x"
           gh release download stm32cubeprog-installers --repo "$GITHUB_REPOSITORY" \
-            --pattern '${{ matrix.pattern }}' --dir "$WORK/dl" \
-            || { echo "::error::No '${{ matrix.pattern }}' in the draft release stm32cubeprog-installers."; exit 1; }
-          ls -la "$WORK/dl"
-          cd "$WORK/x" && for z in "$WORK"/dl/*.zip; do unzip -q -o "$z"; done
-          find "$WORK/x" -maxdepth 4 | head -n 60
+            --pattern '${{ matrix.installer }}' --dir "$W/dl" \
+            || { echo "::error::No '${{ matrix.installer }}' in the draft release stm32cubeprog-installers."; exit 1; }
+          ls -la "$W/dl"
+          cd "$W/x" && for z in "$W"/dl/*.zip; do unzip -q -o "$z"; done
 
       - name: Install STM32CubeProgrammer (unattended)
         run: |
-          # The ST setup is an IzPack installer. "-options <file>" installs with no questions.
-          DEST="$WORK/install"
-          [ "${{ matrix.os }}" = Windows ] && DEST=$(cygpath -m "$DEST")
-          printf 'INSTALL_PATH=%s\n' "$DEST" > "$WORK/auto.properties"
-          # Installer: a .jar, else the setup program (it holds the jar).
-          CANDS=$(find "$WORK/x" \( -iname '*.jar' -o -iname 'Setup*.exe' -o -iname 'Setup*.linux' \) -type f | sort)
-          [ -n "$CANDS" ] || { echo "::error::No installer found in the ST zip."; exit 1; }
-          OK=
-          for c in $CANDS; do
-            echo "== try $c"
-            P=$c; [ "${{ matrix.os }}" = Windows ] && P=$(cygpath -m "$c")
-            if java -Djava.awt.headless=true -jar "$P" -options "$(cd "$WORK" && pwd -W 2>/dev/null || pwd)/auto.properties"; then
-              if [ -n "$(find "$WORK/install" -name 'STM32_Programmer_CLI*' -type f 2>/dev/null | head -n 1)" ]; then OK=1; break; fi
-            fi
-          done
-          [ -n "$OK" ] || { echo "::error::Unattended install failed."; find "$WORK/install" -maxdepth 3 2>/dev/null | head -n 40; exit 1; }
-          CLI=$(find "$WORK/install" -name 'STM32_Programmer_CLI*' -type f -path '*/bin/*' | head -n 1)
+          # The ST setup is an IzPack installer (the largest .exe in the zip, also on Linux and macOS).
+          # Automated mode reads auto.xml: install path and packs. The panel ids come from the installer.
+          SETUP=$(find "$W/x" -iname '*.exe' -type f -exec ls -s {} + | sort -n | tail -n 1 | awk '{print $2}')
+          [ -n "$SETUP" ] || { echo "::error::No installer .exe in the ST zip."; exit 1; }
+          DEST=$W/install
+          if [ "$RUNNER_OS" = Windows ]; then DEST=$(cygpath -m "$DEST"); SETUP=$(cygpath -m "$SETUP"); AUTO=$(cygpath -m "$W/auto.xml"); else AUTO=$W/auto.xml; fi
+          P=com.st.CustomPanels
+          cat > "$W/auto.xml" <<EOF
+          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
+          <AutomatedInstallation langpack="eng">
+          <$P.CheckedHelloPorgrammerPanel id="Hello.panel"/>
+          <com.izforge.izpack.panels.info.InfoPanel id="Info.panel"/>
+          <com.izforge.izpack.panels.licence.LicencePanel id="licence.panel"/>
+          <$P.TargetProgrammerPanel id="target.panel"><installpath>$DEST</installpath></$P.TargetProgrammerPanel>
+          <$P.AnalyticsPanel id="analytics.panel"/>
+          <$P.PacksProgrammerPanel id="Packs.panel"><pack index="0" name="Core Files" selected="true"/><pack index="1" name="STM32CubeProgrammer" selected="true"/></$P.PacksProgrammerPanel>
+          <com.izforge.izpack.panels.install.InstallPanel id="Install.panel"/>
+          <$P.ShortcutProgrammerPanel id="Shortcut.panel"/>
+          <$P.FinishProgrammerPanel id="Finish.panel"/>
+          </AutomatedInstallation>
+          EOF
+          echo "Installer: $SETUP"
+          java -Djava.awt.headless=true -jar "$SETUP" "$AUTO"
+          CLI=$(find "$W/install" -type f \( -name STM32_Programmer_CLI -o -name STM32_Programmer_CLI.exe \) -path '*/bin/*' | head -n 1)
+          [ -n "$CLI" ] || { echo "::error::Install done, but no STM32_Programmer_CLI."; find "$W/install" -maxdepth 4 | head -n 60; exit 1; }
           echo "CUBEPROG_DIR=$(dirname "$(dirname "$CLI")")" >> "$GITHUB_ENV"
           echo "CLI: $CLI"
 
       - name: Make the bundle
         run: |
-          [ "${{ matrix.os }}" = Linux ] && sudo apt-get install -y -qq zip >/dev/null
-          SnatchPark_Mainboard_Flasher/tools/make_cli_bundle.sh "$CUBEPROG_DIR" "$WORK/out"
+          SnatchPark_Mainboard_Flasher/tools/make_cli_bundle.sh "$CUBEPROG_DIR" "$W/out"
+          # make_cli_bundle.sh names the zip by OS. Use the build label (two macOS bundles).
+          Z=$(ls "$W"/out/STM32CubeProgrammer-CLI-*.zip)
+          N="$W/out/STM32CubeProgrammer-CLI-${{ matrix.label }}.zip"
+          [ "$Z" = "$N" ] || mv "$Z" "$N"
+          echo "ZIP=$N" >> "$GITHUB_ENV"
 
       - name: Upload to the draft release stm32cubeprog-cli
         run: |
           VER=$(tr -d '[:space:]' < SnatchPark_Mainboard_Flasher/tools/CLI_VERSION)
-          gh release upload stm32cubeprog-cli "$WORK"/out/STM32CubeProgrammer-CLI-*.zip \
-            --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload stm32cubeprog-cli "$ZIP" --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit stm32cubeprog-cli --repo "$GITHUB_REPOSITORY" \
             --title "STM32CubeProgrammer CLI bundle ($VER)"

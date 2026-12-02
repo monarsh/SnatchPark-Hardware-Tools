@@ -123,19 +123,21 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 27 MB zip (v2.24.0, made on this PC).
 - Windows bundle: CLI + bin/*.dll + Data_Base + FlashLoader, 42 MB zip (v2.24.0, made by the user).
 - `tools/CLI_VERSION` (2.24.0) sets the CLI version. CI fails if a bundle has another version.
-  The bundle script also refuses another version. To update: install the new version on both
-  OS, change `tools/CLI_VERSION`, make and upload both bundles.
-- CI downloads `STM32CubeProgrammer-CLI-<OS>.zip` from the draft release `stm32cubeprog-cli`.
-- Windows bundle: run `tools/make_cli_bundle.sh` in Git Bash on a PC with STM32CubeProgrammer.
-  The script finds 7-Zip in Program Files or uses PowerShell.
-  Then: `gh release upload stm32cubeprog-cli STM32CubeProgrammer-CLI-Windows.zip --clobber`.
+  The bundle script also refuses another version.
+- CI downloads `STM32CubeProgrammer-CLI-<label>.zip` (Linux, Windows, macOS-AppleSilicon,
+  macOS-Intel) from the draft release `stm32cubeprog-cli`.
+- The workflow `cli-bundle.yml` makes all four bundles on GitHub runners (added 2026-12-02).
+  It takes the ST installer zips from the draft release `stm32cubeprog-installers`, installs with
+  IzPack automated mode (auto.xml, Java 8), runs `tools/make_cli_bundle.sh`, uploads the bundle.
+  To update the version: upload the new installer zips, change `tools/CLI_VERSION`, run the workflow.
+- `tools/make_cli_bundle.sh` also works on a local install (Git Bash on Windows).
 - Release `stm32cubeprog-cli` is a draft (not shown on the Releases page). The `flasher` job has
   `permissions: contents: write`, because only a token with push access can read a draft.
   A missing bundle fails the job (no package without the CLI).
 
 ## macOS (added 2026-12-02, not tested on a Mac)
-- Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). One CLI bundle
-  `STM32CubeProgrammer-CLI-macOS.zip` for both. If the CLI is x86_64 only, Apple Silicon uses Rosetta 2.
+- Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). ST has one installer per
+  architecture, so each build has its own CLI bundle (`-macOS-AppleSilicon`, `-macOS-Intel`).
 - `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/MacOs`. It copies
   the CLI, `bin/*.dylib`, `lib/`, `Frameworks/` (if there), `Data_Base`, `FlashLoader`, writes `ARCH.txt`
   (`lipo -archs`), and zips with `ditto` (keeps symlinks). CI extracts it with `ditto`.
