@@ -7,7 +7,7 @@ Date: 2026-12-02. Status: phases 0–2 done, phase 3 in test.
 - Names: Flutter `SnatchPark_Mainboard_Config_Generator-<tag>-<platform>`, PySide6
   `SnatchPark_Mainboard_Config_Generator-Fallback-<tag>-<platform>`. The PySide6 Flasher keeps its name
   until phase 7 (no Flutter Flasher release before then).
-- iOS: unsigned IPA (no TestFlight, no Apple account). Web: zip for any web server.
+- Targets: Android APK, Windows, Linux only (decision 6).
 - Release notes: `.github/release_notes.md`. A tag with `-` makes a pre-release.
 - Android SDK and JDK 17 on this PC (2026-12-02): local APK builds work.
 
@@ -75,7 +75,7 @@ UsbProgrammer  : ST-LINK over USB OTG (Android). Own code.
 | 0 | Set up: Flutter version pin, `flutter/` folder, CI jobs, `make_fixtures.py` | S | CI builds an empty app on all OS |
 | 1 | `snatchpark_core` config part: CSV (header names, aliases, `#`), `config-<ID>.txt` CRLF, Internal HEX | M | Dart output = Python output for all fixtures (35-pole list, edge cases) |
 | 2 | Flutter Config Generator app: SD Card tab, Internal Config tab, file load/save per OS | M | Same files as the PySide6 GUI on desktop, Android and iOS |
-| 3 | Config Generator release: APK, iOS (unsigned IPA), web, macOS, Windows, Linux | M | Packages in the GitHub Release |
+| 3 | Config Generator release: APK, Windows, Linux | M | Packages in the GitHub Release |
 | 4 | `snatchpark_core` flasher part: flash map, file checks, sector 1 image, metadata, version, index, download | M | Dart = Python `flasher_core` for all fixtures |
 | 5 | Flutter Flasher desktop with `CliProgrammer` | M | Fake CLI test gives the same arguments as now; real board flash passes |
 | 6a | Android `UsbProgrammer`: open ST-LINK, version, target voltage, SWD connect, read MCU ID | M | "Detect Board" works on a real phone and board |
@@ -122,3 +122,8 @@ Phase 6a is the risk check. If it fails on our phones or ST-LINKs, stop Android 
    and refuses a version that is too old (same as the ST CLI).
 4. Test phones: Android with USB OTG.
 5. App IDs: `com.snatchpark.configgenerator`, `com.snatchpark.flasher`.
+6. (2026-12-02) Build and release only Android APK, Linux and Windows. No macOS, iOS or web builds.
+   Reason: no Mac for a self-hosted runner, and GitHub-hosted macOS minutes are blocked/costly.
+   The app code for macOS/iOS/web stays; CI has no matrix entry for them.
+7. (2026-12-02) Linux jobs run on the self-hosted runner `debian13trixie-githubrunner-ip246`, in an
+   `ubuntu:22.04` container. Windows jobs stay GitHub-hosted (blocked until billing is fixed).

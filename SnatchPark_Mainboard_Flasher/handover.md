@@ -150,7 +150,8 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Tested on this PC: Linux install (bundle = the hand-made bundle, 246 files) and the Windows SFX unpack.
 
 ### Bundle status (2026-12-02)
-- In the draft: `-Linux` (CI-made, pass), `-Windows` (hand-made). No macOS bundle yet.
+- In the draft: `-Linux` (CI-made, pass), `-Windows` (hand-made). macOS bundles dropped (no macOS build).
+  The Mac installer zips in `stm32cubeprog-installers` are not used now.
 - Last runs: Windows hung at dpinst (fix 9a869b8), macOS failed at the jre copy (fix 2d88ed3).
   Both fixes are not tested in CI yet.
 - GitHub Actions is blocked: "recent account payments have failed or your spending limit needs to be
@@ -159,7 +160,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `permissions: contents: write`, because only a token with push access can read a draft.
   A missing bundle fails the job (no package without the CLI).
 
-## macOS (added 2026-12-02, not tested on a Mac)
+## macOS (2026-12-02: removed from CI by user decision; code kept, not tested on a Mac)
 - Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). ST has one installer per
   architecture, so each build has its own CLI bundle (`-macOS-AppleSilicon`, `-macOS-Intel`).
 - `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/Resources`. It copies
@@ -174,7 +175,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Until the macOS bundle is in the draft release, the 2 macOS flasher jobs fail, and the tag release job fails.
 
 ## Build (CI)
-- Job `flasher` in `.github/workflows/build.yml` (Linux, Windows, 2 macOS). It downloads the bundle
+- Job `flasher` in `.github/workflows/build.yml` (Linux self-hosted in ubuntu:22.04, Windows hosted). It downloads the bundle
   `STM32CubeProgrammer-CLI-<matrix.label>.zip` and checks its version.
 - The PySide6 Flasher keeps its package name until the Flutter Flasher release (phase 7, then `-Fallback`).
 - Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).

@@ -40,8 +40,9 @@ SnatchPark_Mainboard_Config_Generator/
 - Release: push a tag `v*` (for example `git tag v1.0.1 && git push origin v1.0.1`).
   A tag with `-` (for example `v0.3.0-rc1`) makes a pre-release. Notes: `.github/release_notes.md`.
 - The `release` job (needs `build`, `flasher`, `flutter-test`, `flutter-build`) uploads:
-  - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|iOS-unsigned.ipa|
-    Web.zip|Windows.zip|Linux.tar.gz|macOS.zip>`.
+  - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Windows.zip|Linux.tar.gz>`.
+  - No macOS, iOS or web builds (user decision 2026-12-02). Linux jobs: self-hosted runner
+    `debian13trixie-githubrunner-ip246` in an `ubuntu:22.04` container. Windows: GitHub-hosted.
   - This PySide6 tool as fallback: `SnatchPark_Mainboard_Config_Generator-Fallback-<tag>-<label>`.
   - PySide6 Flasher: `SnatchPark_Mainboard_Flasher-<tag>-<label>`.
 - Phase 3 release is not tested yet (Actions blocked by GitHub billing, 2026-12-02).
@@ -61,7 +62,7 @@ SnatchPark_Mainboard_Config_Generator/
 - CI run 46799760544: all Flutter jobs pass (10 builds + tests). Only the macOS PySide6 Flasher jobs fail
   (no macOS CLI bundle, see the Flasher handover).
 
-## macOS (added 2026-12-02, not tested on a Mac)
+## macOS (2026-12-02: removed from CI by user decision; code kept, not tested on a Mac)
 - CI matrix: `macos-15` (Apple Silicon, label `macOS-AppleSilicon`) and `macos-15-intel` (`macOS-Intel`).
   Linux/Windows labels stay `Linux`/`Windows`, so their package names do not change.
 - The `.spec` builds a `.app` (onedir + BUNDLE) on macOS. Other OS: onefile as before. Pillow makes the `.icns`.
