@@ -1,17 +1,19 @@
-# configgenerator
+# SnatchPark Config Generator (Flutter)
 
-A new Flutter project.
+Same output as the PySide6 Config Generator and the bash scripts (checked with `tests/fixtures`).
 
-## Getting Started
+- SD Card Config tab: pole list -> `config-<PoleID>.txt` (CRLF). "Generate Config Files" also saves `list.csv`.
+- Internal Config tab: `config-*.txt` -> `InternalConfig-<ID>.hex` (default address 0x08004000).
 
-This project is a starting point for a Flutter application.
+## Where the files go
+- Windows, Linux, macOS: work folder (default `Documents/SnatchPark Config Generator`).
+  Change it with the folder button. The layout is the same as the PySide6 tool: `list.csv` + `Config_Files/`.
+- Android: app folder. Use the ZIP button (Export ZIP) to save `list.csv` + `Config_Files`.
+- iOS: app folder, shown in the Files app (On My iPhone > SnatchPark Config). ZIP button also works.
+- Web: browser memory. Use the ZIP button to save the files.
 
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Run and test
+```
+flutter run -d linux        # or windows, macos, chrome, an Android phone
+flutter test
+```

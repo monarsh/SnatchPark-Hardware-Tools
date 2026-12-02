@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.snatchpark" "\0"
-            VALUE "FileDescription", "configgenerator" "\0"
+            VALUE "CompanyName", "SnatchPark" "\0"
+            VALUE "FileDescription", "SnatchPark Config Generator" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "configgenerator" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.snatchpark. All rights reserved." "\0"
-            VALUE "OriginalFilename", "configgenerator.exe" "\0"
-            VALUE "ProductName", "configgenerator" "\0"
+            VALUE "InternalName", "SnatchPark Config Generator" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 SnatchPark. All rights reserved." "\0"
+            VALUE "OriginalFilename", "SnatchPark_Config_Generator.exe" "\0"
+            VALUE "ProductName", "SnatchPark Config Generator" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
