@@ -131,9 +131,16 @@ def build(dest):
 
 def same_tree(a, b):
     c = filecmp.dircmp(a, b)
-    if c.left_only or c.right_only or c.diff_files or c.funny_files:
+    # Git does not store empty folders (for example expected/ of a refused input).
+    def real(base, names):
+        return [n for n in names if not ((base / n).is_dir() and not any((base / n).rglob("*")))]
+    if real(a, c.left_only) or real(b, c.right_only) or c.diff_files or c.funny_files:
+        for n in real(a, c.left_only) + real(b, c.right_only) + c.diff_files + c.funny_files:
+            print("differs:", a / n)
         return False
     _, mismatch, errors = filecmp.cmpfiles(a, b, c.common_files, shallow=False)
+    for n in mismatch + errors:
+        print("differs:", a / n)
     return not mismatch and not errors and all(same_tree(a / s, b / s) for s in c.common_dirs)
 
 
