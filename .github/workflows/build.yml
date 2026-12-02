@@ -284,6 +284,7 @@ jobs:
         run: |
           ARGS="--release --build-name=$BUILD_NAME --build-number=$GITHUB_RUN_NUMBER --dart-define=APP_VERSION=$APP_VERSION"
           case "${{ matrix.target }}" in
+            android) flutter build apk $ARGS ;;
             ios) flutter build ios $ARGS --no-codesign ;;
             web) flutter build web --release --dart-define=APP_VERSION=$APP_VERSION ;;
             *) flutter build ${{ matrix.target }} $ARGS ;;
