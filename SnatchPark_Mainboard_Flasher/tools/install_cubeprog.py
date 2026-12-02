@@ -71,8 +71,12 @@ def main():
     zip_path, work = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
     x = work / "x"
     x.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(zip_path) as z:
-        z.extractall(x)
+    # unzip keeps file modes and symlinks (the macOS jre needs them). Python zipfile drops them.
+    if os.name != "nt" and shutil.which("unzip"):
+        subprocess.run(["unzip", "-q", "-o", str(zip_path), "-d", str(x)], check=True)
+    else:
+        with zipfile.ZipFile(zip_path) as z:
+            z.extractall(x)
 
     def jars():
         return [p for p in sorted(x.rglob("*.exe")) if is_izpack(p)]
