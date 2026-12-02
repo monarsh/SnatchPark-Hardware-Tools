@@ -175,7 +175,8 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Until the macOS bundle is in the draft release, the 2 macOS flasher jobs fail, and the tag release job fails.
 
 ## Build (CI)
-- Job `flasher` in `.github/workflows/build.yml`: Linux only now (self-hosted, ubuntu:22.04). Windows later. It downloads the bundle
+- Job `flasher` in `.github/workflows/build.yml`: Linux (self-hosted, ubuntu:22.04) and Windows (self-hosted).
+  The Windows job needs `gh` on the Windows runner PC to download the bundle. It downloads the bundle
   `STM32CubeProgrammer-CLI-<matrix.label>.zip` and checks its version.
 - The PySide6 Flasher keeps its package name until the Flutter Flasher release (phase 7, then `-Fallback`).
 - Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).

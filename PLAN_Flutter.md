@@ -127,5 +127,6 @@ Phase 6a is the risk check. If it fails on our phones or ST-LINKs, stop Android 
    The app code for macOS/iOS/web stays; CI has no matrix entry for them.
 7. (2026-12-02) Linux jobs run on the self-hosted runner `debian13trixie-githubrunner-ip246`, in an
    `ubuntu:22.04` container.
-8. (2026-12-02) Build and release only Android APK and Linux for now. Windows comes later
-   (needs a Windows runner or GitHub billing). All jobs now run on the self-hosted runner.
+8. (2026-12-02) Build and release Android APK, Linux and Windows. All jobs run on self-hosted runners:
+   Linux Runner 1–3 (one Debian VM, ubuntu:22.04 containers) and Windows Runner 1–2 (one Windows PC).
+   Windows jobs put Git Bash, 7-Zip and the GitHub CLI first on PATH ("bash" on that PC is WSL).
