@@ -2,6 +2,14 @@
 
 Date: 2026-12-02. Status: phase 0 done locally (not pushed, CI not run yet).
 
+## Phase 2 status (2026-12-02)
+- Config Generator app: SD Card tab (pole list + editor with checks + preview), Internal Config tab
+  (file list, base address, Generate HEX), Load/Save CSV, Export ZIP, work folder (desktop).
+- Store: desktop work folder (list.csv + Config_Files, same as PySide6), phone app folder, web memory.
+- macOS: no app sandbox (unsigned app needs free folder access). iOS: Files app shows the app folder.
+- App names and icons on all platforms. Tests: logic + widget tests at 1400 px and 400 px.
+- Not tested yet on a real phone, Windows or macOS.
+
 ## Phase 0 status
 - Flutter 3.50.1 (Dart 3.14.0) in `~/development/flutter`. CI pins `FLUTTER_VERSION` in `build.yml`.
 - `flutter/` is a pub workspace: `packages/snatchpark_core`, `apps/config_generator`, `apps/flasher`.

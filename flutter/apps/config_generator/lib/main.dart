@@ -1,22 +1,165 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'internal_tab.dart';
+import 'sdcard_tab.dart';
+import 'store.dart';
+import 'ui_util.dart';
+import 'workspace.dart';
+
 const appTitle = 'SnatchPark Mainboard Config Generator';
 // CI sets the version: flutter build --dart-define=APP_VERSION=1.0.0
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
+String get versionLabel =>
+    RegExp(r'^\d').hasMatch(appVersion) ? 'v$appVersion' : appVersion;
 
-void main() => runApp(const App());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final ws = Workspace(await createStore());
+  await ws.load();
+  runApp(App(ws));
+}
 
 class App extends StatelessWidget {
-  const App({super.key});
+  const App(this.ws, {super.key});
+  final Workspace ws;
 
   @override
   Widget build(BuildContext context) {
+    ThemeData theme(Brightness b) => ThemeData(
+      colorSchemeSeed: const Color(0xFF1565C0),
+      brightness: b,
+      useMaterial3: true,
+    );
     return MaterialApp(
       title: appTitle,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0), useMaterial3: true),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('$appTitle $appVersion')),
-        body: const Center(child: Text('Phase 0: empty app.')),
+      theme: theme(Brightness.light),
+      darkTheme: theme(Brightness.dark),
+      home: HomePage(ws),
+    );
+  }
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage(this.ws, {super.key});
+  final Workspace ws;
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage>
+    with SingleTickerProviderStateMixin {
+  late final tabs = TabController(length: 2, vsync: this);
+
+  Workspace get ws => widget.ws;
+
+  @override
+  void initState() {
+    super.initState();
+    // Internal Config tab: read Config_Files again when the tab opens (same as the PySide6 tool).
+    tabs.addListener(() {
+      if (!tabs.indexIsChanging && tabs.index == 1) ws.reloadConfigFiles();
+    });
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  Future<void> _exportZip(BuildContext context) async {
+    final bytes = await ws.exportZip();
+    if (context.mounted) {
+      final ok = await saveBytes(
+        context,
+        'SnatchPark_Config_Files.zip',
+        bytes,
+        'application/zip',
+      );
+      if (ok && context.mounted) {
+        showMessage(context, 'ZIP saved: list.csv + Config_Files');
+      }
+    }
+  }
+
+  Future<void> _chooseFolder(BuildContext context) async {
+    if (await ws.chooseFolder() && context.mounted) {
+      showMessage(context, 'Work folder: ${ws.store.location}');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 700;
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: narrow ? 56 : 72,
+        titleSpacing: 12,
+        title: Row(
+          children: [
+            Image.asset('assets/icon.png', height: narrow ? 32 : 44),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    narrow ? 'Config Generator' : appTitle,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    versionLabel,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (ws.store.canChooseFolder)
+            IconButton(
+              tooltip: 'Work folder',
+              icon: const Icon(Icons.folder_open),
+              onPressed: () => _chooseFolder(context),
+            ),
+          IconButton(
+            tooltip: 'Export ZIP (list.csv + Config_Files)',
+            icon: const Icon(Icons.archive_outlined),
+            onPressed: () => _exportZip(context),
+          ),
+        ],
+        bottom: TabBar(
+          controller: tabs,
+          tabs: const [
+            Tab(text: 'SD Card Config'),
+            Tab(text: 'Internal Config'),
+          ],
+        ),
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: TabBarView(
+              controller: tabs,
+              children: [SdCardTab(ws), InternalTab(ws)],
+            ),
+          ),
+          ListenableBuilder(
+            listenable: ws,
+            builder: (context, _) => Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              child: Text(
+                '${ws.poles.length} poles · ${ws.configFiles.length} config files · ${ws.store.location}',
+                style: Theme.of(context).textTheme.bodySmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
