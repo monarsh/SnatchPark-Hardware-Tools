@@ -58,43 +58,19 @@ jobs:
         run: |
           W=$RUNNER_TEMP/cubeprog
           echo "W=$W" >> "$GITHUB_ENV"
-          mkdir -p "$W/dl" "$W/x"
+          mkdir -p "$W/dl"
           gh release download stm32cubeprog-installers --repo "$GITHUB_REPOSITORY" \
             --pattern '${{ matrix.installer }}' --dir "$W/dl" \
             || { echo "::error::No '${{ matrix.installer }}' in the draft release stm32cubeprog-installers."; exit 1; }
           ls -la "$W/dl"
-          cd "$W/x" && for z in "$W"/dl/*.zip; do unzip -q -o "$z"; done
 
+      # IzPack automated mode, see tools/install_cubeprog.py.
       - name: Install STM32CubeProgrammer (unattended)
         if: env.RUN == 'true'
         run: |
-          # The ST setup is an IzPack installer (the largest .exe in the zip, also on Linux and macOS).
-          # Automated mode reads auto.xml: install path and packs. The panel ids come from the installer.
-          SETUP=$(find "$W/x" -iname '*.exe' -type f -exec ls -s {} + | sort -n | tail -n 1 | awk '{print $2}')
-          [ -n "$SETUP" ] || { echo "::error::No installer .exe in the ST zip."; exit 1; }
-          DEST=$W/install
-          if [ "$RUNNER_OS" = Windows ]; then DEST=$(cygpath -m "$DEST"); SETUP=$(cygpath -m "$SETUP"); AUTO=$(cygpath -m "$W/auto.xml"); else AUTO=$W/auto.xml; fi
-          P=com.st.CustomPanels
-          cat > "$W/auto.xml" <<EOF
-          <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-          <AutomatedInstallation langpack="eng">
-          <$P.CheckedHelloPorgrammerPanel id="Hello.panel"/>
-          <com.izforge.izpack.panels.info.InfoPanel id="Info.panel"/>
-          <com.izforge.izpack.panels.licence.LicencePanel id="licence.panel"/>
-          <$P.TargetProgrammerPanel id="target.panel"><installpath>$DEST</installpath></$P.TargetProgrammerPanel>
-          <$P.AnalyticsPanel id="analytics.panel"/>
-          <$P.PacksProgrammerPanel id="Packs.panel"><pack index="0" name="Core Files" selected="true"/><pack index="1" name="STM32CubeProgrammer" selected="true"/></$P.PacksProgrammerPanel>
-          <com.izforge.izpack.panels.install.InstallPanel id="Install.panel"/>
-          <$P.ShortcutProgrammerPanel id="Shortcut.panel"/>
-          <$P.FinishProgrammerPanel id="Finish.panel"/>
-          </AutomatedInstallation>
-          EOF
-          echo "Installer: $SETUP"
-          java -Djava.awt.headless=true -jar "$SETUP" "$AUTO"
-          CLI=$(find "$W/install" -type f \( -name STM32_Programmer_CLI -o -name STM32_Programmer_CLI.exe \) -path '*/bin/*' | head -n 1)
-          [ -n "$CLI" ] || { echo "::error::Install done, but no STM32_Programmer_CLI."; find "$W/install" -maxdepth 4 | head -n 60; exit 1; }
-          echo "CUBEPROG_DIR=$(dirname "$(dirname "$CLI")")" >> "$GITHUB_ENV"
-          echo "CLI: $CLI"
+          PY=python3; [ "$RUNNER_OS" = Windows ] && PY=python
+          $PY SnatchPark_Mainboard_Flasher/tools/install_cubeprog.py "$(ls "$W"/dl/*.zip | head -n 1)" "$W" | tee "$W/install.log"
+          echo "CUBEPROG_DIR=$(tail -n 1 "$W/install.log")" >> "$GITHUB_ENV"
 
       - name: Make the bundle
         if: env.RUN == 'true'

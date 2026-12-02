@@ -8,7 +8,7 @@
 #   Linux default:   ~/STMicroelectronics/STM32Cube/STM32CubeProgrammer
 #   Windows default: C:/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer (Git Bash)
 #   macOS default:   /Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/
-#                    STM32CubeProgrammer.app/Contents/MacOs
+#                    STM32CubeProgrammer.app/Contents/Resources (bin/ is there in 2.24.0)
 #   ARCH.txt in a macOS bundle shows the CLI architectures (lipo -archs).
 #   CI (.github/workflows/cli-bundle.yml) runs this script and renames the macOS zip
 #   to -macOS-AppleSilicon or -macOS-Intel.
@@ -19,7 +19,7 @@ set -e
 
 case "$(uname -s)" in
 	MINGW* | MSYS* | CYGWIN*) OS=Windows; DEF="/c/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer" ;;
-	Darwin) OS=macOS; DEF="/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/MacOs" ;;
+	Darwin) OS=macOS; DEF="/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/Resources" ;;
 	*) OS=Linux; DEF="$HOME/STMicroelectronics/STM32Cube/STM32CubeProgrammer" ;;
 esac
 SRC=${1:-$DEF}
@@ -32,8 +32,12 @@ mkdir -p "$B/bin" "$B/lib"
 cp -r "$SRC/Data_Base" "$B/"
 cp -r "$SRC/bin/FlashLoader" "$B/bin/"
 LIC="$SRC/doc/license.txt"
-[ -f "$LIC" ] || LIC=$(find "$SRC/.." -maxdepth 4 -iname 'license*.txt' 2>/dev/null | head -n 1)
-[ -f "$LIC" ] || { echo "License text not found in $SRC"; rm -rf "$TMP"; exit 1; }
+# macOS: SRC is <install>/STM32CubeProgrammer.app/Contents/Resources, doc/ can be 3 levels up.
+for up in .. ../.. ../../..; do
+	[ -f "$LIC" ] || LIC=$(find "$SRC/$up" -maxdepth 3 -iname 'license*.txt' 2>/dev/null | sort | head -n 1)
+done
+[ -f "$LIC" ] || { echo "License text not found near $SRC:"; find "$SRC/../../.." -maxdepth 6 -iname '*licen*' 2>/dev/null | head -n 20; rm -rf "$TMP"; exit 1; }
+echo "License: $LIC"
 cp "$LIC" "$B/LICENSE_STM32CubeProgrammer.txt"
 [ -f "$SRC/bin/version" ] && cp "$SRC/bin/version" "$B/bin/"
 
