@@ -1,4 +1,5 @@
-# Makes the STM32_Programmer_CLI bundles on GitHub runners. No Mac or Windows PC is needed.
+# Makes the STM32_Programmer_CLI bundles on CI runners. Now only Linux (self-hosted); Windows comes later.
+# install_cubeprog.py also handles the Windows and macOS installers.
 #
 # 1. Download the ST installer zips (st.com, ST account) for the new version:
 #      SetupSTM32CubeProgrammer_<ver>_linux-x86_64.zip, ..._win-x86_64.zip
@@ -16,7 +17,7 @@ on:
       bundle:
         description: Which bundle to make
         type: choice
-        options: [all, Linux, Windows]
+        options: [all, Linux]
         default: all
 
 permissions:
@@ -30,7 +31,6 @@ jobs:
       matrix:
         include:
           - { label: Linux, runner: [self-hosted, Linux, X64], container: "ubuntu:22.04", installer: "*_linux-x86_64.zip" }
-          - { label: Windows, runner: windows-latest, installer: "*_win-x86_64.zip" }
     runs-on: ${{ matrix.runner }}
     # Linux: self-hosted runner, in an ubuntu:22.04 container (root for apt).
     container: ${{ matrix.container }}
