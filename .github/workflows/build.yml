@@ -53,7 +53,8 @@ jobs:
       - name: Package
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
-          PKG=SnatchPark_Mainboard_Config_Generator-$VER-${{ matrix.label }}
+          # PySide6 GUI + bash scripts: the fallback for the Flutter Config Generator.
+          PKG=SnatchPark_Mainboard_Config_Generator-Fallback-$VER-${{ matrix.label }}
           mkdir -p "package/$PKG"
           if [ "$RUNNER_OS" == "macOS" ]; then
             cp -R dist/*.app list.csv README.txt *.sh "package/$PKG/"
@@ -262,8 +263,8 @@ jobs:
           echo "BUILD_NAME=$NAME" >> "$GITHUB_ENV"
           echo "PKG_TAG=$TAG" >> "$GITHUB_ENV"
           case "${{ matrix.app }}" in
-            config_generator) echo "PKG_BASE=SnatchPark_Config_Generator" >> "$GITHUB_ENV" ;;
-            flasher) echo "PKG_BASE=SnatchPark_Flasher" >> "$GITHUB_ENV" ;;
+            config_generator) echo "PKG_BASE=SnatchPark_Mainboard_Config_Generator" >> "$GITHUB_ENV" ;;
+            flasher) echo "PKG_BASE=SnatchPark_Mainboard_Flasher_Flutter" >> "$GITHUB_ENV" ;;
           esac
 
       # Release key from GitHub secrets. The build stops without it (no debug-signed APK).
@@ -316,8 +317,12 @@ jobs:
               # Flutter macOS apps are universal (Apple Silicon + Intel).
               APP=$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)
               ditto -c -k --keepParent "$APP" "$OUT/$P-macOS.zip" ;;
-            windows) (cd build/windows/x64/runner/Release && 7z a -tzip "$OUT/$P-Windows.zip" . >/dev/null) ;;
-            linux) tar -czf "$OUT/$P-Linux.tar.gz" -C build/linux/x64/release bundle ;;
+            windows)
+              mkdir -p pkg && cp -R build/windows/x64/runner/Release "pkg/$P-Windows"
+              (cd pkg && 7z a -tzip "$OUT/$P-Windows.zip" "$P-Windows" >/dev/null) ;;
+            linux)
+              mkdir -p pkg && cp -R build/linux/x64/release/bundle "pkg/$P-Linux"
+              tar -czf "$OUT/$P-Linux.tar.gz" -C pkg "$P-Linux" ;;
             web) (cd build/web && zip -qr "$OUT/$P-Web.zip" .) ;;
           esac
           ls -l "$OUT"
@@ -325,7 +330,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          # "Flutter-" artifacts are not in the GitHub Release until phase 3 (see PLAN_Flutter.md).
+          # The release takes Flutter-config_generator-*. The Flutter Flasher waits for phase 7.
           name: Flutter-${{ matrix.app }}-${{ matrix.target }}
           path: flutter-package/*
           if-no-files-found: error
@@ -333,28 +338,36 @@ jobs:
   release:
     name: GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, flasher]
+    needs: [build, flasher, flutter-test, flutter-build]
     runs-on: ubuntu-22.04
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
+      # PySide6 packages: Config Generator (Fallback) and Flasher.
       - uses: actions/download-artifact@v4
         with:
           path: assets
           pattern: SnatchPark_Mainboard_*
           merge-multiple: true
 
+      # Flutter Config Generator: Android, iOS, macOS, Windows, Linux, web.
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          pattern: Flutter-config_generator-*
+          merge-multiple: true
+
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" assets/* \
+          ls -l assets
+          sed "s/{TAG}/$GITHUB_REF_NAME/g" .github/release_notes.md > "$RUNNER_TEMP/notes.md"
+          # A tag with "-" (for example v1.0.0-rc1) makes a pre-release.
+          PRE=; [[ "$GITHUB_REF_NAME" == *-* ]] && PRE=--prerelease
+          gh release create "$GITHUB_REF_NAME" assets/* $PRE \
             --repo "$GITHUB_REPOSITORY" \
             --title "SnatchPark Hardware Tools $GITHUB_REF_NAME" \
-            --notes "Config Generator: each package has the GUI and the bash scripts. Use either one. See README.txt.
-          Flasher: each package has the flasher and STM32_Programmer_CLI. No STM32CubeProgrammer install.
-
-          - Windows: unzip, then run the .exe (GUI) or the .bat files (needs Git Bash).
-          - Linux: untar, then run ./SnatchPark_Mainboard_Config_Generator (GUI) or the .sh files.
-          - macOS: AppleSilicon = M1 or newer, Intel = older Macs. Unzip, then in Terminal run
-            xattr -dr com.apple.quarantine <unzipped folder>. Then open the .app. See README.txt."
+            --notes-file "$RUNNER_TEMP/notes.md"
