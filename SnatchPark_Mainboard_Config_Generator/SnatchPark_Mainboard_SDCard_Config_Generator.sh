@@ -13,6 +13,15 @@
 # so the column order can change. The header can start with "#".
 # Missing columns get the GUI default value. Rows that start with "#" are skipped.
 
+# macOS has bash 3.2. This script needs bash 4 or newer (declare -A, ${x^^}).
+if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
+	for b in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+		[ -x "$b" ] && exec "$b" "$0" "$@"
+	done
+	echo "This script needs bash 4 or newer. On macOS: brew install bash"
+	exit 1
+fi
+
 OUT_DIR=Config_Files
 ASK=1
 HEX=0

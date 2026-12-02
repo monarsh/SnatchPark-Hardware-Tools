@@ -453,7 +453,26 @@ def read_metadata(sector):
 
 
 def app_dir():
-    return Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).parent
+    """Program folder. For a macOS .app it is the folder that holds the .app.
+
+    HexBinFiles, STM32CubeProgrammer and Backups are next to the .app, not in it.
+    """
+    if not getattr(sys, "frozen", False):
+        return Path(__file__).parent
+    exe = Path(sys.executable).resolve()
+    if (sys.platform == "darwin" and exe.parent.name == "MacOS"
+            and exe.parents[1].name == "Contents" and exe.parents[2].suffix == ".app"):
+        return exe.parents[3]
+    return exe.parent
+
+
+def is_translocated():
+    """True when macOS runs the .app from a random read-only copy (App Translocation).
+
+    It happens when the downloaded folder still has the quarantine flag. The program
+    then cannot find HexBinFiles or STM32CubeProgrammer next to the .app.
+    """
+    return sys.platform == "darwin" and "/AppTranslocation/" in str(Path(sys.executable).resolve())
 
 
 def find_cli():
@@ -470,6 +489,9 @@ def find_cli():
         for base in (os.environ.get("ProgramFiles", r"C:\Program Files"),
                      os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")):
             candidates.append(Path(base) / "STMicroelectronics" / "STM32Cube" / "STM32CubeProgrammer" / "bin" / exe)
+    elif sys.platform == "darwin":
+        candidates.append(Path("/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/"
+                               "STM32CubeProgrammer.app/Contents/MacOs/bin") / exe)
     else:
         candidates.append(Path.home() / "STMicroelectronics" / "STM32Cube" / "STM32CubeProgrammer" / "bin" / exe)
     for c in candidates:
