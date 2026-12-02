@@ -40,9 +40,11 @@ SnatchPark_Mainboard_Config_Generator/
 - Release: push a tag `v*` (for example `git tag v1.0.1 && git push origin v1.0.1`).
   A tag with `-` (for example `v0.3.0-rc1`) makes a pre-release. Notes: `.github/release_notes.md`.
 - The `release` job (needs `build`, `flasher`, `flutter-test`, `flutter-build`) uploads:
-  - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Windows.zip|Linux.tar.gz>`.
-  - No macOS, iOS or web builds (user decision 2026-12-02). Linux jobs: self-hosted runner
-    `debian13trixie-githubrunner-ip246` in an `ubuntu:22.04` container. Windows: GitHub-hosted.
+  - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
+  - Targets now: Android APK and Linux (user decision 2026-12-02). Windows later. No macOS, iOS or web.
+  - All jobs: self-hosted runner `debian13trixie-githubrunner-ip246`, in an `ubuntu:22.04` container
+    (runner has no sudo; container gives root and glibc 2.35). GitHub billing does not block them.
+    The Windows step code stays; re-add the matrix entries when a Windows runner exists.
   - This PySide6 tool as fallback: `SnatchPark_Mainboard_Config_Generator-Fallback-<tag>-<label>`.
   - PySide6 Flasher: `SnatchPark_Mainboard_Flasher-<tag>-<label>`.
 - Phase 3 release is not tested yet (Actions blocked by GitHub billing, 2026-12-02).
