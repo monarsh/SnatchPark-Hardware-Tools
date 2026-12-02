@@ -46,6 +46,16 @@ jobs:
             New-Item -ItemType Directory -Force -Path $jq | Out-Null
             Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
           }
+          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
+          $shim = @'
+          #!/usr/bin/env bash
+          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
+          dir=.; file=
+          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
+          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
+          '@
+          $shim = $shim -replace "`r", ''   # bash needs LF line ends
+          [IO.File]::WriteAllText("$jq\unzip", $shim)
           Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
@@ -160,6 +170,16 @@ jobs:
             New-Item -ItemType Directory -Force -Path $jq | Out-Null
             Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
           }
+          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
+          $shim = @'
+          #!/usr/bin/env bash
+          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
+          dir=.; file=
+          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
+          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
+          '@
+          $shim = $shim -replace "`r", ''   # bash needs LF line ends
+          [IO.File]::WriteAllText("$jq\unzip", $shim)
           Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
@@ -297,6 +317,16 @@ jobs:
             New-Item -ItemType Directory -Force -Path $jq | Out-Null
             Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
           }
+          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
+          $shim = @'
+          #!/usr/bin/env bash
+          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
+          dir=.; file=
+          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
+          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
+          '@
+          $shim = $shim -replace "`r", ''   # bash needs LF line ends
+          [IO.File]::WriteAllText("$jq\unzip", $shim)
           Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
@@ -371,6 +401,16 @@ jobs:
             New-Item -ItemType Directory -Force -Path $jq | Out-Null
             Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
           }
+          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
+          $shim = @'
+          #!/usr/bin/env bash
+          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
+          dir=.; file=
+          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
+          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
+          '@
+          $shim = $shim -replace "`r", ''   # bash needs LF line ends
+          [IO.File]::WriteAllText("$jq\unzip", $shim)
           Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
@@ -513,6 +553,16 @@ jobs:
             New-Item -ItemType Directory -Force -Path $jq | Out-Null
             Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
           }
+          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
+          $shim = @'
+          #!/usr/bin/env bash
+          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
+          dir=.; file=
+          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
+          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
+          '@
+          $shim = $shim -replace "`r", ''   # bash needs LF line ends
+          [IO.File]::WriteAllText("$jq\unzip", $shim)
           Add-Content -Path $env:GITHUB_PATH -Value $jq
 
       - name: Container setup
