@@ -1,4 +1,6 @@
-name: Build Linux, Windows and macOS
+name: Build Linux, Windows and Android
+# Targets (user decision 2026-12-02): Android APK, Linux, Windows. No macOS, iOS or web.
+# The macOS/iOS/web branches in the steps stay for a later return; no matrix entry uses them.
 
 on:
   push:
@@ -22,8 +24,6 @@ jobs:
         include:
           - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
           - { os: windows-latest, label: Windows }
-          - { os: macos-15, label: macOS-AppleSilicon }
-          - { os: macos-15-intel, label: macOS-Intel }
     defaults:
       run:
         shell: bash
@@ -109,8 +109,6 @@ jobs:
         include:
           - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
           - { os: windows-latest, label: Windows }
-          - { os: macos-15, label: macOS-AppleSilicon }
-          - { os: macos-15-intel, label: macOS-Intel }
     defaults:
       run:
         shell: bash
@@ -266,13 +264,9 @@ jobs:
       matrix:
         include:
           - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
-          - { app: config_generator, target: ios, os: macos-15 }
-          - { app: config_generator, target: macos, os: macos-15 }
           - { app: config_generator, target: windows, os: windows-latest }
           - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
-          - { app: config_generator, target: web, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
           - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
-          - { app: flasher, target: macos, os: macos-15 }
           - { app: flasher, target: windows, os: windows-latest }
           - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
     defaults:
@@ -420,7 +414,7 @@ jobs:
           pattern: SnatchPark_Mainboard_*
           merge-multiple: true
 
-      # Flutter Config Generator: Android, iOS, macOS, Windows, Linux, web.
+      # Flutter Config Generator: Android, Windows, Linux.
       - uses: actions/download-artifact@v4
         with:
           path: assets

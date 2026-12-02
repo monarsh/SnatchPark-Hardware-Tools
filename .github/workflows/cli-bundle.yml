@@ -1,13 +1,12 @@
 # Makes the STM32_Programmer_CLI bundles on GitHub runners. No Mac or Windows PC is needed.
 #
 # 1. Download the ST installer zips (st.com, ST account) for the new version:
-#      SetupSTM32CubeProgrammer_<ver>_linux-x86_64.zip, ..._win-x86_64.zip,
-#      ..._Mac-aarch64.zip, ..._Mac-x86_64.zip
+#      SetupSTM32CubeProgrammer_<ver>_linux-x86_64.zip, ..._win-x86_64.zip
 # 2. Upload them to the draft release "stm32cubeprog-installers":
 #      gh release upload stm32cubeprog-installers SetupSTM32CubeProgrammer_*.zip --clobber
 # 3. Set SnatchPark_Mainboard_Flasher/tools/CLI_VERSION to the new version and push.
 # 4. Actions > "STM32CubeProgrammer CLI bundle" > Run workflow (choose one bundle or all).
-# Output: STM32CubeProgrammer-CLI-<Linux|Windows|macOS-AppleSilicon|macOS-Intel>.zip
+# Output: STM32CubeProgrammer-CLI-<Linux|Windows>.zip
 #         in the draft release "stm32cubeprog-cli".
 name: STM32CubeProgrammer CLI bundle
 
@@ -17,7 +16,7 @@ on:
       bundle:
         description: Which bundle to make
         type: choice
-        options: [all, Linux, Windows, macOS-AppleSilicon, macOS-Intel]
+        options: [all, Linux, Windows]
         default: all
 
 permissions:
@@ -32,8 +31,6 @@ jobs:
         include:
           - { label: Linux, runner: [self-hosted, Linux, X64], container: "ubuntu:22.04", installer: "*_linux-x86_64.zip" }
           - { label: Windows, runner: windows-latest, installer: "*_win-x86_64.zip" }
-          - { label: macOS-AppleSilicon, runner: macos-15, installer: "*_Mac-aarch64.zip" }
-          - { label: macOS-Intel, runner: macos-15-intel, installer: "*_Mac-x86_64.zip" }
     runs-on: ${{ matrix.runner }}
     # Linux: self-hosted runner, in an ubuntu:22.04 container (root for apt).
     container: ${{ matrix.container }}
