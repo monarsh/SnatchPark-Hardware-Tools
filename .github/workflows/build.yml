@@ -1,6 +1,6 @@
-name: Build Linux and Android
-# Targets (user decision 2026-12-02): Android APK and Linux. Windows comes later. No macOS, iOS or web.
-# The Windows/macOS/iOS/web branches in the steps stay for a later return; no matrix entry uses them.
+name: Build Linux, Windows and Android
+# Targets (user decision 2026-12-02): Android APK, Linux, Windows (self-hosted). No macOS, iOS or web.
+# The macOS/iOS/web branches in the steps stay for a later return; no matrix entry uses them.
 
 on:
   push:
@@ -23,6 +23,7 @@ jobs:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
           - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
+          - { os: [self-hosted, Windows, X64], label: Windows }
     defaults:
       run:
         shell: bash
@@ -30,7 +31,18 @@ jobs:
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
+      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      - name: Windows tools on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+        run: |
+          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
+          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+
       - name: Container setup
+        if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
           [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
@@ -107,6 +119,7 @@ jobs:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
           - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
+          - { os: [self-hosted, Windows, X64], label: Windows }
     defaults:
       run:
         shell: bash
@@ -114,7 +127,18 @@ jobs:
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
+      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      - name: Windows tools on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+        run: |
+          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
+          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+
       - name: Container setup
+        if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
           [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
@@ -222,7 +246,18 @@ jobs:
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
+      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      - name: Windows tools on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+        run: |
+          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
+          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+
       - name: Container setup
+        if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
           [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
@@ -267,8 +302,10 @@ jobs:
         include:
           - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
           - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: config_generator, target: windows, os: [self-hosted, Windows, X64] }
           - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
           - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: flasher, target: windows, os: [self-hosted, Windows, X64] }
     defaults:
       run:
         shell: bash
@@ -276,7 +313,18 @@ jobs:
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
+      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      - name: Windows tools on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+        run: |
+          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
+          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+
       - name: Container setup
+        if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
           [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
@@ -400,7 +448,18 @@ jobs:
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
+      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
+      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      - name: Windows tools on PATH
+        if: runner.os == 'Windows'
+        shell: powershell
+        working-directory: ${{ github.workspace }}
+        run: |
+          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
+          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
+
       - name: Container setup
+        if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
           [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
@@ -421,7 +480,7 @@ jobs:
           pattern: SnatchPark_Mainboard_*
           merge-multiple: true
 
-      # Flutter Config Generator: Android, Linux.
+      # Flutter Config Generator: Android, Linux, Windows.
       - uses: actions/download-artifact@v4
         with:
           path: assets
