@@ -325,6 +325,7 @@ class MainWindow(QMainWindow):
         # Config menu: the server API key for "Download Firmware".
         config_menu = self.menuBar().addMenu("Config")
         key_action = QAction("Server Settings...", self)
+        key_action.setMenuRole(QAction.NoRole)   # macOS: keep it in the Config menu
         key_action.triggered.connect(self.api_key_dialog)
         config_menu.addAction(key_action)
 
@@ -898,8 +899,19 @@ def main():
         # Reset it, so STM32_Programmer_CLI loads only its own DLLs.
         import ctypes
         ctypes.windll.kernel32.SetDllDirectoryW(None)
+    if sys.platform == "darwin" and getattr(sys, "frozen", False):
+        # Finder starts a .app in "/". Use the folder that holds the .app.
+        import os
+        os.chdir(core.app_dir())
     app = QApplication(sys.argv)
     app.setStyle(QStyleFactory.create("Fusion"))
+    if core.is_translocated():
+        QMessageBox.warning(
+            None, "SnatchPark Mainboard Flasher",
+            "macOS runs this program from a temporary copy.\n\n"
+                "Close it. In Terminal, run:\n"
+                "xattr -dr com.apple.quarantine <the unzipped folder>\n\n"
+                "Then open the program again. See README.txt.")
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

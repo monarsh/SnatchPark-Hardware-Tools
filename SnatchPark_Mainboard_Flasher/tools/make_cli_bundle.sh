@@ -7,13 +7,18 @@
 # Usage: tools/make_cli_bundle.sh [CUBEPROG_DIR] [OUT_DIR]
 #   Linux default:   ~/STMicroelectronics/STM32Cube/STM32CubeProgrammer
 #   Windows default: C:/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer (Git Bash)
+#   macOS default:   /Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/
+#                    STM32CubeProgrammer.app/Contents/MacOs
+#   One macOS bundle serves Apple Silicon and Intel. If the CLI is Intel only,
+#   Apple Silicon Macs run it with Rosetta 2 (ARCH.txt in the bundle shows it).
 #
-# Output: OUT_DIR/STM32CubeProgrammer-CLI-<Linux|Windows>.zip
+# Output: OUT_DIR/STM32CubeProgrammer-CLI-<Linux|Windows|macOS>.zip
 # Upload: gh release upload stm32cubeprog-cli <zip> --clobber
 set -e
 
 case "$(uname -s)" in
 	MINGW* | MSYS* | CYGWIN*) OS=Windows; DEF="/c/Program Files/STMicroelectronics/STM32Cube/STM32CubeProgrammer" ;;
+	Darwin) OS=macOS; DEF="/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/STM32CubeProgrammer.app/Contents/MacOs" ;;
 	*) OS=Linux; DEF="$HOME/STMicroelectronics/STM32Cube/STM32CubeProgrammer" ;;
 esac
 SRC=${1:-$DEF}
@@ -25,7 +30,10 @@ B="$TMP/STM32CubeProgrammer"
 mkdir -p "$B/bin" "$B/lib"
 cp -r "$SRC/Data_Base" "$B/"
 cp -r "$SRC/bin/FlashLoader" "$B/bin/"
-cp "$SRC/doc/license.txt" "$B/LICENSE_STM32CubeProgrammer.txt"
+LIC="$SRC/doc/license.txt"
+[ -f "$LIC" ] || LIC=$(find "$SRC/.." -maxdepth 4 -iname 'license*.txt' 2>/dev/null | head -n 1)
+[ -f "$LIC" ] || { echo "License text not found in $SRC"; rm -rf "$TMP"; exit 1; }
+cp "$LIC" "$B/LICENSE_STM32CubeProgrammer.txt"
 [ -f "$SRC/bin/version" ] && cp "$SRC/bin/version" "$B/bin/"
 
 if [ $OS = Linux ]; then
@@ -36,13 +44,28 @@ if [ $OS = Linux ]; then
 	done
 	mkdir -p "$B/Drivers"
 	cp -r "$SRC/Drivers/rules" "$B/Drivers/"
+elif [ $OS = macOS ]; then
+	# macOS: the CLI and its dylibs are in bin and lib. Keep the same layout,
+	# so the @executable_path/@rpath links of the CLI still work.
+	cp -a "$SRC/bin/STM32_Programmer_CLI" "$B/bin/"
+	find "$SRC/bin" -maxdepth 1 -name '*.dylib' -exec cp -a {} "$B/bin/" \;
+	if [ -d "$SRC/lib" ]; then cp -a "$SRC/lib/." "$B/lib/"; else rmdir "$B/lib"; fi
+	[ -d "$SRC/Frameworks" ] && cp -a "$SRC/Frameworks" "$B/"
+	lipo -archs "$B/bin/STM32_Programmer_CLI" > "$B/ARCH.txt" 2>/dev/null || echo unknown > "$B/ARCH.txt"
+	echo "CLI architectures: $(cat "$B/ARCH.txt")"
 else
 	# Windows: the CLI and its DLLs are in bin.
 	cp "$SRC/bin/STM32_Programmer_CLI.exe" "$SRC"/bin/*.dll "$B/bin/"
 	rmdir "$B/lib"
 fi
 
-"$B/bin/STM32_Programmer_CLI" --version >/dev/null 2>&1 || { echo "Bundle test failed"; exit 1; }
+if ! "$B/bin/STM32_Programmer_CLI" --version >/dev/null 2>&1; then
+	echo "Bundle test failed. A library is missing:"
+	"$B/bin/STM32_Programmer_CLI" --version 2>&1 | tail -n 5
+	[ $OS = macOS ] && otool -L "$SRC/bin/STM32_Programmer_CLI"
+	rm -rf "$TMP"
+	exit 1
+fi
 VER=$("$B/bin/STM32_Programmer_CLI" --version 2>&1 | sed -n 's/.*version: *\([0-9.]*\).*/\1/p' | head -n 1)
 echo "$VER" > "$B/CLI_VERSION.txt"
 WANT=$(tr -d '[:space:]' < "$(dirname "$0")/CLI_VERSION" 2>/dev/null || true)
@@ -60,7 +83,10 @@ SEVENZIP=$(command -v 7z || true)
 for p in "/c/Program Files/7-Zip/7z.exe" "/c/Program Files (x86)/7-Zip/7z.exe"; do
 	[ -z "$SEVENZIP" ] && [ -f "$p" ] && SEVENZIP=$p
 done
-if command -v zip >/dev/null; then
+if [ $OS = macOS ]; then
+	# ditto keeps the symlinks of the dylibs.
+	(cd "$TMP" && ditto -c -k --keepParent STM32CubeProgrammer "$ZIP")
+elif command -v zip >/dev/null; then
 	(cd "$TMP" && zip -qr "$ZIP" STM32CubeProgrammer)
 elif [ -n "$SEVENZIP" ]; then
 	(cd "$TMP" && "$SEVENZIP" a -tzip "$ZIP" STM32CubeProgrammer >/dev/null)

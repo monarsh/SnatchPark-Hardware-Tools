@@ -44,6 +44,16 @@ SnatchPark_Mainboard_Config_Generator/
   `gh release delete v1.0.0 --yes --cleanup-tag && git tag -f v1.0.0 && git push origin v1.0.0`.
 - `.gitattributes`: `.sh` LF, `.bat` CRLF, `.csv` not changed. Without it, the Windows build had CRLF `.sh`.
 
+## macOS (added 2026-12-02, not tested on a Mac)
+- CI matrix: `macos-15` (Apple Silicon, label `macOS-AppleSilicon`) and `macos-15-intel` (`macOS-Intel`).
+  Linux/Windows labels stay `Linux`/`Windows`, so their package names do not change.
+- The `.spec` builds a `.app` (onedir + BUNDLE) on macOS. Other OS: onefile as before. Pillow makes the `.icns`.
+- Package: `.app` + `list.csv` + `README.txt` + `.sh` (no `.bat`), zipped with `ditto`.
+- Finder starts a `.app` in `/`. `main()` changes the current folder to the folder that holds the `.app`.
+- App Translocation (quarantine flag): the GUI shows a warning with the `xattr -dr com.apple.quarantine` step.
+- The `.sh` scripts need bash 4. On bash 3.2 they run `/opt/homebrew/bin/bash` or `/usr/local/bin/bash`, else stop.
+- Not signed or notarized (no Apple Developer account). README tells the user to run `xattr`.
+
 ## Version
 - Window title and the header (logo + title + version) show `v<version>` in both tools.
 - CI step "Set version" writes `_version.py` before PyInstaller: tag `v1.0.0` -> `VERSION = "1.0.0"`,

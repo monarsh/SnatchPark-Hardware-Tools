@@ -1,4 +1,4 @@
-name: Build Linux and Windows
+name: Build Linux, Windows and macOS
 
 on:
   push:
@@ -9,12 +9,17 @@ on:
 
 jobs:
   build:
-    name: Config Generator (${{ matrix.os }})
+    name: Config Generator (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        # label = package name suffix. macOS: one build per CPU (no universal2 build).
+        include:
+          - { os: ubuntu-22.04, label: Linux }
+          - { os: windows-latest, label: Windows }
+          - { os: macos-15, label: macOS-AppleSilicon }
+          - { os: macos-15-intel, label: macOS-Intel }
     defaults:
       run:
         shell: bash
@@ -27,7 +32,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+        run: |
+          pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
+          if [ "$RUNNER_OS" == "macOS" ]; then pip install "pillow==11.3.0"; fi
 
       - name: Set version
         run: |
@@ -42,13 +50,20 @@ jobs:
       - name: Package
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
-          PKG=SnatchPark_Mainboard_Config_Generator-$VER-$RUNNER_OS
+          PKG=SnatchPark_Mainboard_Config_Generator-$VER-${{ matrix.label }}
           mkdir -p "package/$PKG"
-          cp dist/* list.csv README.txt *.sh *.bat "package/$PKG/"
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            cp -R dist/*.app list.csv README.txt *.sh "package/$PKG/"
+          else
+            cp dist/* list.csv README.txt *.sh *.bat "package/$PKG/"
+          fi
           chmod +x "package/$PKG/"*.sh
           cd package
           if [ "$RUNNER_OS" == "Windows" ]; then
             7z a -tzip "$PKG.zip" "$PKG" >/dev/null
+          elif [ "$RUNNER_OS" == "macOS" ]; then
+            # ditto keeps the .app symlinks and permissions.
+            ditto -c -k --keepParent "$PKG" "$PKG.zip"
           else
             chmod +x "$PKG/SnatchPark_Mainboard_Config_Generator"
             tar -czf "$PKG.tar.gz" "$PKG"
@@ -58,14 +73,14 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: SnatchPark_Mainboard_Config_Generator-${{ runner.os }}
+          name: SnatchPark_Mainboard_Config_Generator-${{ matrix.label }}
           path: |
             SnatchPark_Mainboard_Config_Generator/package/*.zip
             SnatchPark_Mainboard_Config_Generator/package/*.tar.gz
           if-no-files-found: error
 
   flasher:
-    name: Flasher (${{ matrix.os }})
+    name: Flasher (${{ matrix.label }})
     runs-on: ${{ matrix.os }}
     # The CLI bundles are in a draft release. Only a token with push access can read a draft.
     permissions:
@@ -73,7 +88,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, windows-latest]
+        # label = package name suffix. macOS: one build per CPU (no universal2 build).
+        include:
+          - { os: ubuntu-22.04, label: Linux }
+          - { os: windows-latest, label: Windows }
+          - { os: macos-15, label: macOS-AppleSilicon }
+          - { os: macos-15-intel, label: macOS-Intel }
     defaults:
       run:
         shell: bash
@@ -86,7 +106,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install dependencies
-        run: pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+        run: |
+          pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
+          if [ "$RUNNER_OS" == "macOS" ]; then pip install "pillow==11.3.0"; fi
 
       - name: Set version
         run: |
@@ -106,7 +129,12 @@ jobs:
           mkdir -p cli
           if gh release download stm32cubeprog-cli --repo "$GITHUB_REPOSITORY" \
                -p "STM32CubeProgrammer-CLI-$RUNNER_OS.zip" -D cli; then
-            python -m zipfile -e "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+            if [ "$RUNNER_OS" == "macOS" ]; then
+              # ditto keeps the dylib symlinks. One macOS bundle for Apple Silicon and Intel.
+              ditto -x -k "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+            else
+              python -m zipfile -e "cli/STM32CubeProgrammer-CLI-$RUNNER_OS.zip" cli/
+            fi
             chmod +x cli/STM32CubeProgrammer/bin/STM32_Programmer_CLI* || true
             # Linux and Windows must use the same CLI version (tools/CLI_VERSION).
             WANT=$(tr -d '[:space:]' < tools/CLI_VERSION)
@@ -125,14 +153,20 @@ jobs:
       - name: Package
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
-          PKG=SnatchPark_Mainboard_Flasher-$VER-$RUNNER_OS
+          PKG=SnatchPark_Mainboard_Flasher-$VER-${{ matrix.label }}
           mkdir -p "package/$PKG"
-          cp dist/* README.txt "package/$PKG/"
+          if [ "$RUNNER_OS" == "macOS" ]; then
+            cp -R dist/*.app README.txt "package/$PKG/"
+          else
+            cp dist/* README.txt "package/$PKG/"
+          fi
           cp -r HexBinFiles "package/$PKG/"
           [ -d cli/STM32CubeProgrammer ] && cp -r cli/STM32CubeProgrammer "package/$PKG/"
           cd package
           if [ "$RUNNER_OS" == "Windows" ]; then
             7z a -tzip "$PKG.zip" "$PKG" >/dev/null
+          elif [ "$RUNNER_OS" == "macOS" ]; then
+            ditto -c -k --keepParent "$PKG" "$PKG.zip"
           else
             chmod +x "$PKG/SnatchPark_Mainboard_Flasher"
             tar -czf "$PKG.tar.gz" "$PKG"
@@ -142,7 +176,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: SnatchPark_Mainboard_Flasher-${{ runner.os }}
+          name: SnatchPark_Mainboard_Flasher-${{ matrix.label }}
           path: |
             SnatchPark_Mainboard_Flasher/package/*.zip
             SnatchPark_Mainboard_Flasher/package/*.tar.gz
@@ -172,4 +206,6 @@ jobs:
           Flasher: each package has the flasher and STM32_Programmer_CLI. No STM32CubeProgrammer install.
 
           - Windows: unzip, then run the .exe (GUI) or the .bat files (needs Git Bash).
-          - Linux: untar, then run ./SnatchPark_Mainboard_Config_Generator (GUI) or the .sh files."
+          - Linux: untar, then run ./SnatchPark_Mainboard_Config_Generator (GUI) or the .sh files.
+          - macOS: AppleSilicon = M1 or newer, Intel = older Macs. Unzip, then in Terminal run
+            xattr -dr com.apple.quarantine <unzipped folder>. Then open the .app. See README.txt."

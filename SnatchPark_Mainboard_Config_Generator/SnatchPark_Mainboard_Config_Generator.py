@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QApplication, QMainWindow, QTabWidget, QStatusBar, QLabel, QStyleFactory,
+    QApplication, QMainWindow, QMessageBox, QTabWidget, QStatusBar, QLabel, QStyleFactory,
     QWidget, QVBoxLayout, QHBoxLayout
 )
 from PySide6.QtCore import Qt
@@ -133,9 +133,31 @@ class MainWindow(QMainWindow):
         """)
 
 
+def macos_app_folder():
+    """Folder that holds the macOS .app, or None when not a frozen macOS .app."""
+    if sys.platform != "darwin" or not getattr(sys, "frozen", False):
+        return None
+    exe = Path(sys.executable).resolve()
+    if exe.parent.name == "MacOS" and exe.parents[1].name == "Contents" and exe.parents[2].suffix == ".app":
+        return exe.parents[3]
+    return exe.parent
+
+
 def main():
+    folder = macos_app_folder()
+    if folder:
+        # Finder starts a .app in "/". list.csv and Config_Files are next to the .app.
+        import os
+        os.chdir(folder)
     app = QApplication(sys.argv)
     app.setStyle(QStyleFactory.create("Fusion"))
+    if folder and "/AppTranslocation/" in str(folder):
+        QMessageBox.warning(
+            None, APP_TITLE,
+            "macOS runs this program from a temporary copy.\n\n"
+                "Close it. In Terminal, run:\n"
+                "xattr -dr com.apple.quarantine <the unzipped folder>\n\n"
+                "Then open the program again. See README.txt.")
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

@@ -41,6 +41,8 @@ Use
 ---
 Windows: double-click SnatchPark_Mainboard_Flasher.exe
 Linux:   ./SnatchPark_Mainboard_Flasher
+macOS:   double-click SnatchPark_Mainboard_Flasher.app
+         (first time: see "macOS first start" below)
 
 1. Connect the ST-LINK to the mainboard SWD port. Power the board.
 2. Click "Detect Board". When the flasher starts, no files are selected.
@@ -95,6 +97,18 @@ Boards:
   10 Inch LCD Version   STM32F427IGT (ID 0x419)   file name part STM32F427IGT_10InchLCD
 
 Keep the STM32CubeProgrammer folder next to the program.
+macOS: HexBinFiles, STM32CubeProgrammer and Backups are next to the .app.
+
+
+macOS first start (one time)
+----------------------------
+The program is not signed by Apple. macOS blocks it, or runs it from a
+temporary copy that does not see the files next to it. After you unzip:
+  1. Open Terminal.
+  2. Type: xattr -dr com.apple.quarantine  (with a space at the end)
+  3. Drag the unzipped folder into the Terminal window. Press Enter.
+  4. Double-click the .app.
+Use the package for your Mac: AppleSilicon = M1 or newer, Intel = older Macs.
 
 
 ST-LINK driver
@@ -105,6 +119,7 @@ Linux:   to use the ST-LINK without sudo, copy the USB rules one time:
            sudo cp STM32CubeProgrammer/Drivers/rules/*.rules /etc/udev/rules.d/
            sudo udevadm control --reload-rules
          Then plug the ST-LINK in again.
+macOS:   no driver. If an Apple Silicon Mac asks to install Rosetta, click Install.
 
 
 License

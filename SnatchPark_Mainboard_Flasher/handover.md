@@ -133,6 +133,19 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `permissions: contents: write`, because only a token with push access can read a draft.
   A missing bundle fails the job (no package without the CLI).
 
+## macOS (added 2026-12-02, not tested on a Mac)
+- Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). One CLI bundle
+  `STM32CubeProgrammer-CLI-macOS.zip` for both. If the CLI is x86_64 only, Apple Silicon uses Rosetta 2.
+- `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/MacOs`. It copies
+  the CLI, `bin/*.dylib`, `lib/`, `Frameworks/` (if there), `Data_Base`, `FlashLoader`, writes `ARCH.txt`
+  (`lipo -archs`), and zips with `ditto` (keeps symlinks). CI extracts it with `ditto`.
+  The macOS layout is from ST docs, not checked. If the bundle test fails, the script prints `otool -L`.
+- `app_dir()`: for a `.app` it is the folder that holds the `.app`. `main()` changes to it.
+- `is_translocated()`: warning with the `xattr` step. "Server Settings..." has `NoRole`
+  (Qt on macOS moves "Settings" actions to the app menu).
+- `find_cli()` also checks the default macOS install path.
+- Until the macOS bundle is in the draft release, the 2 macOS flasher jobs fail, and the tag release job fails.
+
 ## Build (CI)
 - Job `flasher` in `.github/workflows/build.yml` (Linux + Windows). It checks the bundle version.
 - Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).

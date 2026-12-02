@@ -11,6 +11,15 @@
 #   -o DIR   Output folder. Default: Config_Files
 #   FILE|DIR Config files, or folders with config-*.txt. Default: Config_Files
 
+# macOS has bash 3.2. This script needs bash 4 or newer (declare -A, ${x^^}).
+if [ "${BASH_VERSINFO[0]:-0}" -lt 4 ]; then
+	for b in /opt/homebrew/bin/bash /usr/local/bin/bash; do
+		[ -x "$b" ] && exec "$b" "$0" "$@"
+	done
+	echo "This script needs bash 4 or newer. On macOS: brew install bash"
+	exit 1
+fi
+
 BASE_ADDR=0x08004000
 OUT_DIR=Config_Files
 ASK=1
