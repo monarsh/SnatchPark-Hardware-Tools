@@ -8,8 +8,10 @@ import 'package:test/test.dart';
 
 final fixtures = Directory('../../../tests/fixtures');
 
+/// Git does not store empty folders, so a missing expected/ means "no output files".
 Map<String, List<int>> expectedFiles(Directory d) => {
-      for (final f in d.listSync().whereType<File>()) f.uri.pathSegments.last: f.readAsBytesSync(),
+      if (d.existsSync())
+        for (final f in d.listSync().whereType<File>()) f.uri.pathSegments.last: f.readAsBytesSync(),
     };
 
 /// Same as the SD script with -x: config files, then the Internal HEX of each new file.
