@@ -21,9 +21,10 @@ jobs:
     runs-on: [self-hosted, Windows, X64]
     steps:
       - name: Probe
-        shell: powershell
+        shell: powershell -NoProfile -ExecutionPolicy Bypass -Command ". '{0}'"
         run: |
           $ErrorActionPreference = 'Continue'
+          "policy: " + (Get-ExecutionPolicy -List | Out-String)
           (Get-CimInstance Win32_OperatingSystem).Caption; [Environment]::OSVersion.Version
           "user=$env:USERNAME admin=" + ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
           foreach ($t in 'git','bash','7z','python','python3','py','pip','gh','java','cmake','cl','pwsh','curl','tar','unzip','zip') { $c = Get-Command $t -ErrorAction SilentlyContinue; "{0}: {1}" -f $t, $(if ($c) { $c.Source } else { 'missing' }) }
