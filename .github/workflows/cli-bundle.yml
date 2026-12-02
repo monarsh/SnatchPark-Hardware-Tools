@@ -30,11 +30,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { label: Linux, runner: ubuntu-22.04, installer: "*_linux-x86_64.zip" }
+          - { label: Linux, runner: [self-hosted, Linux, X64], container: "ubuntu:22.04", installer: "*_linux-x86_64.zip" }
           - { label: Windows, runner: windows-latest, installer: "*_win-x86_64.zip" }
           - { label: macOS-AppleSilicon, runner: macos-15, installer: "*_Mac-aarch64.zip" }
           - { label: macOS-Intel, runner: macos-15-intel, installer: "*_Mac-x86_64.zip" }
     runs-on: ${{ matrix.runner }}
+    # Linux: self-hosted runner, in an ubuntu:22.04 container (root for apt).
+    container: ${{ matrix.container }}
     defaults:
       run:
         shell: bash
@@ -43,6 +45,19 @@ jobs:
       # A job-level "if" cannot read matrix, so each step checks RUN.
       RUN: ${{ inputs.bundle == 'all' || inputs.bundle == matrix.label }}
     steps:
+      - name: Container setup
+        if: env.RUN == 'true'
+        working-directory: ${{ github.workspace }}
+        run: |
+          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo unzip zip p7zip-full python3 libusb-1.0-0 >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
+          git config --global --add safe.directory '*'
+
       - uses: actions/checkout@v4
         if: env.RUN == 'true'
 
