@@ -289,6 +289,9 @@ jobs:
           java-version: "17"
       - uses: android-actions/setup-android@v3
         if: matrix.target == 'android'
+        with:
+          # The default list has "tools", which the SDK server no longer has. Gradle gets the rest.
+          packages: platform-tools
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
