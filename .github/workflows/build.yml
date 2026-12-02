@@ -215,6 +215,10 @@ jobs:
     name: Flutter tests and fixtures
     runs-on: [self-hosted, Linux, X64]
     container: ubuntu:22.04
+    defaults:
+      run:
+        # Container jobs use sh by default. The steps need bash ([[ ]]).
+        shell: bash
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
@@ -389,6 +393,10 @@ jobs:
     container: ubuntu:22.04
     permissions:
       contents: write
+    defaults:
+      run:
+        # Container jobs use sh by default. The steps need bash ([[ ]]).
+        shell: bash
     steps:
       # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
       # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
