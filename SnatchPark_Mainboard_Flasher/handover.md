@@ -1,6 +1,6 @@
 # Handover — SnatchPark Mainboard Flasher
 
-Date: 2026-12-01
+Date: 2026-12-01, updated 2026-12-02 (CLI bundles in CI).
 Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
 Local folder: `~/SnatchPark/SnatchPark RnD/Codes/SnatchPark Hardware Tools/SnatchPark_Mainboard_Flasher`.
 Reply style: see `../SnatchPark_Mainboard_Config_Generator/handover.md` (STE, max 15 lines).
@@ -120,7 +120,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 
 ## CLI bundle
 - ST license SLA0048 allows binary redistribution with the license text, on ST devices only.
-- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 27 MB zip (v2.24.0, made on this PC).
+- Linux bundle: CLI + 11 libs + Data_Base + FlashLoader + udev rules, 27 MB zip (v2.24.0).
 - Windows bundle: CLI + bin/*.dll + Data_Base + FlashLoader, 42 MB zip (v2.24.0, made by the user).
 - `tools/CLI_VERSION` (2.24.0) sets the CLI version. CI fails if a bundle has another version.
   The bundle script also refuses another version.
@@ -131,6 +131,30 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   IzPack automated mode (`tools/install_cubeprog.py`), runs `tools/make_cli_bundle.sh`, uploads the bundle.
   To update the version: upload the new installer zips, change `tools/CLI_VERSION`, run the workflow.
 - `tools/make_cli_bundle.sh` also works on a local install (Git Bash on Windows).
+- The user has no Mac. The user downloads the ST installers (ST account) to
+  `~/Downloads/STM32CubeProgrammer/`. Claude uploads them and runs the workflow.
+- Both drafts stay (user decision 2026-12-02): `stm32cubeprog-cli` and `stm32cubeprog-installers`.
+
+### `tools/install_cubeprog.py` (ST installer layouts, 2.24.0)
+- All ST installers are IzPack jars with their own `jre/`. No silent switch.
+  `-options` (properties) fails: `ShortcutProgrammerPanel` has no console panel.
+  Automated mode with `auto.xml` works. Panel ids come from `resources/panelsOrder` in the jar.
+- Linux zip: `jre/` + `SetupSTM32CubeProgrammer-<ver>.exe` (the jar). Start it in its own folder,
+  because `copy_jre_linux.sh` copies `jre` from the current folder.
+- Windows zip: the `.exe` is a 7-Zip SFX with the same `jre/` + jar. The script cuts the 7z part and
+  runs `7z x`. The pack runs `stlink_winusb_install.bat` (dpinst driver wizard), which waits for a
+  click: the script kills `dpinst_*.exe` while the installer runs. Exit code != 0 is OK if the CLI is there.
+- macOS zip: jar in `Setup...app/Contents/Resources/`. Extract with `unzip` (Python zipfile drops modes
+  and symlinks, then `copy_jre_mac.sh` fails). The CLI is in `STM32CubeProgrammer.app/Contents/Resources/bin`.
+  The license text is up to 3 folders above; `make_cli_bundle.sh` searches there.
+- Tested on this PC: Linux install (bundle = the hand-made bundle, 246 files) and the Windows SFX unpack.
+
+### Bundle status (2026-12-02)
+- In the draft: `-Linux` (CI-made, pass), `-Windows` (hand-made). No macOS bundle yet.
+- Last runs: Windows hung at dpinst (fix 9a869b8), macOS failed at the jre copy (fix 2d88ed3).
+  Both fixes are not tested in CI yet.
+- GitHub Actions is blocked: "recent account payments have failed or your spending limit needs to be
+  increased". The user must fix billing. Then: run `cli-bundle.yml` with `all`, then rerun `build.yml`.
 - Release `stm32cubeprog-cli` is a draft (not shown on the Releases page). The `flasher` job has
   `permissions: contents: write`, because only a token with push access can read a draft.
   A missing bundle fails the job (no package without the CLI).
@@ -138,10 +162,11 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 ## macOS (added 2026-12-02, not tested on a Mac)
 - Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). ST has one installer per
   architecture, so each build has its own CLI bundle (`-macOS-AppleSilicon`, `-macOS-Intel`).
-- `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/MacOs`. It copies
+- `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/Resources`. It copies
   the CLI, `bin/*.dylib`, `lib/`, `Frameworks/` (if there), `Data_Base`, `FlashLoader`, writes `ARCH.txt`
   (`lipo -archs`), and zips with `ditto` (keeps symlinks). CI extracts it with `ditto`.
-  The macOS layout is from ST docs, not checked. If the bundle test fails, the script prints `otool -L`.
+  The `bin/` path is from the CI install (2.24.0). The dylib layout is not checked yet.
+  If the bundle test fails, the script prints `otool -L`.
 - `app_dir()`: for a `.app` it is the folder that holds the `.app`. `main()` changes to it.
 - `is_translocated()`: warning with the `xattr` step. "Server Settings..." has `NoRole`
   (Qt on macOS moves "Settings" actions to the app menu).
@@ -149,7 +174,9 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Until the macOS bundle is in the draft release, the 2 macOS flasher jobs fail, and the tag release job fails.
 
 ## Build (CI)
-- Job `flasher` in `.github/workflows/build.yml` (Linux + Windows). It checks the bundle version.
+- Job `flasher` in `.github/workflows/build.yml` (Linux, Windows, 2 macOS). It downloads the bundle
+  `STM32CubeProgrammer-CLI-<matrix.label>.zip` and checks its version.
+- The PySide6 Flasher keeps its package name until the Flutter Flasher release (phase 7, then `-Fallback`).
 - Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).
 - The package is in release v1.0.0 with the Config Generator.
 
