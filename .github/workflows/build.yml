@@ -54,14 +54,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
+        if: runner.os != 'Windows'
         with:
           python-version: "3.12"
 
+      # Self-hosted Windows: the setup-python installer fails there (Python already on the PC).
+      # uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
+      - uses: astral-sh/setup-uv@v6
+        if: runner.os == 'Windows'
+        with:
+          python-version: "3.12"
+          activate-environment: true
+
       - name: Install dependencies
         run: |
-          pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          # uv venv has no pip: use "uv pip" there.
+          PIP="pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
+          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
-          if [ "$RUNNER_OS" == "macOS" ]; then pip install "pillow==11.3.0"; fi
+          if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
 
       - name: Set version
         run: |
@@ -153,14 +164,25 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
+        if: runner.os != 'Windows'
         with:
           python-version: "3.12"
 
+      # Self-hosted Windows: the setup-python installer fails there (Python already on the PC).
+      # uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
+      - uses: astral-sh/setup-uv@v6
+        if: runner.os == 'Windows'
+        with:
+          python-version: "3.12"
+          activate-environment: true
+
       - name: Install dependencies
         run: |
-          pip install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          # uv venv has no pip: use "uv pip" there.
+          PIP="pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
+          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
-          if [ "$RUNNER_OS" == "macOS" ]; then pip install "pillow==11.3.0"; fi
+          if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
 
       - name: Set version
         run: |
