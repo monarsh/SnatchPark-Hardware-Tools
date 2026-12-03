@@ -1,0 +1,331 @@
+/// Download firmware files and internal config HEX files from the SnatchPark OTA server.
+/// Same rules as the Python `firmware_download.py`.
+///
+/// API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
+///   GET `<base>/api/flasher/firmwares`            list of all files, newest first
+///   GET `<base>/api/flasher/firmwares/<id>/file`  one file (X-Firmware-SHA256 header)
+///   GET `<base>/api/flasher/configs`              list of the pole configs
+///   GET `<base>/api/flasher/configs/<pole>/hex`   `InternalConfig-<pole>.hex` (X-Config-CRC16)
+/// Every request sends "Authorization: Bearer spf_...".
+///
+/// Pure Dart: the app gives the HTTP transport and the folder (see [HttpTransport], [FileStore]).
+library;
+
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+
+import '../crc16.dart';
+import 'firmware_file.dart';
+
+const defaultFirmwareUrl = 'https://fware.snatchpark.com/firmware';
+const downloadUserAgent = 'SnatchPark-Mainboard-Flasher';
+
+/// Server data kept in firmware_index.json for each file.
+const indexKeys = [
+  'id', 'kind', 'version', 'format', 'file_size', 'crc16', 'sha256', //
+  'system', 'display_type', 'ota', 'uploaded_at',
+];
+
+const httpMessages = <int, String>{
+  400: 'bad filter',
+  401: 'API key is wrong or deleted',
+  404: 'no firmware with this id, or its file is missing on the server',
+  429: 'too many wrong keys from this address. Wait 15 minutes',
+  500: 'the file on the server does not match its checksum',
+};
+
+class DownloadError implements Exception {
+  DownloadError(this.message, [this.status]);
+  final String message;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+/// One HTTP answer. Header names are lower case.
+class HttpAnswer {
+  HttpAnswer(this.status, this.headers, this.body);
+  final int status;
+  final Map<String, String> headers;
+  final Uint8List body;
+}
+
+/// HTTP GET. Throw [DownloadError] if the server cannot be reached or does not answer in time
+/// (Python: "cannot connect to `<host>:` `<reason>",` "the server did not answer in time").
+abstract class HttpTransport {
+  Future<HttpAnswer> get(Uri url, Map<String, String> headers);
+}
+
+/// A folder. [write] must replace the file in one step (write a temporary file, then rename).
+abstract class FileStore {
+  Future<Uint8List?> read(String name);
+  Future<void> write(String name, List<int> bytes);
+}
+
+typedef Log = void Function(String line);
+typedef Progress = void Function(int done, int total);
+
+class DownloadCount {
+  const DownloadCount(this.downloaded, this.same, this.failed);
+  final int downloaded;
+  final int same;
+  final int failed;
+}
+
+String _strip(String base) => base.replaceFirst(RegExp(r'/+$'), '');
+
+Future<HttpAnswer> _get(HttpTransport http, String url, String key) async {
+  final a = await http.get(Uri.parse(url), {
+    'Authorization': 'Bearer $key',
+    'User-Agent': downloadUserAgent,
+    'Accept': 'application/json, application/octet-stream',
+  });
+  if (a.status >= 400) {
+    var detail = '';
+    try {
+      final j = jsonDecode(utf8.decode(a.body, allowMalformed: true));
+      if (j is Map && j['error'] != null) detail = '${j['error']}';
+    } catch (_) {}
+    final msg = httpMessages[a.status] ?? 'server error';
+    throw DownloadError(
+      'HTTP ${a.status}: $msg${detail.isNotEmpty ? ' ($detail)' : ''}',
+      a.status,
+    );
+  }
+  return a;
+}
+
+List<Object?> _list(Uint8List body) {
+  final Object? items;
+  try {
+    items = jsonDecode(utf8.decode(body, allowMalformed: true));
+  } on FormatException {
+    throw DownloadError('the server answer is not JSON');
+  }
+  if (items is! List) throw DownloadError('the server answer is not a list');
+  return items;
+}
+
+/// File name only (no folder), with no characters that Windows refuses.
+String safeName(Object? name) {
+  final n = baseName('$name').replaceAll(RegExp(r'[<>:"/\\|?*\x00-\x1f]'), '_');
+  return n
+      .replaceFirst(RegExp(r'^[ .]+'), '')
+      .replaceFirst(RegExp(r'[ .]+$'), '');
+}
+
+/// Python `int(str(x), 16)` for a CRC header ("0x1A2B" or "1A2B").
+int _hexInt(Object v) {
+  final t = '$v'.trim();
+  return int.parse(t.replaceFirst(RegExp('^0[xX]'), ''), radix: 16);
+}
+
+/// Firmware list. [filters]: kind, format, version, system, display_type (empty = not sent).
+Future<List<Object?>> listFirmwares(
+  HttpTransport http,
+  String key, {
+  String base = defaultFirmwareUrl,
+  Map<String, String> filters = const {},
+}) async {
+  final q = {
+    for (final e in filters.entries)
+      if (e.value.isNotEmpty) e.key: e.value,
+  };
+  final query = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';
+  return _list(
+    (await _get(http, '${_strip(base)}/api/flasher/firmwares$query', key)).body,
+  );
+}
+
+Future<List<Object?>> listConfigs(
+  HttpTransport http,
+  String key, {
+  String base = defaultFirmwareUrl,
+}) async =>
+    _list((await _get(http, '${_strip(base)}/api/flasher/configs', key)).body);
+
+String _sortedJson(Map<String, Object?> index) {
+  Object? sort(Object? v) => v is Map
+      ? {
+          for (final k in (v.keys.map((k) => '$k').toList()..sort()))
+            k: sort(v[k]),
+        }
+      : v;
+  return const JsonEncoder.withIndent('  ').convert(sort(index));
+}
+
+/// Download every firmware file into [folder].
+///
+/// A file that is already in the folder with the same SHA-256 is not downloaded again.
+/// A file with the same name and other data is overwritten. Other files stay.
+/// The server data of each file goes into firmware_index.json.
+Future<DownloadCount> downloadAll(
+  HttpTransport http,
+  String key,
+  FileStore folder, {
+  String base = defaultFirmwareUrl,
+  Log log = print,
+  Progress? progress,
+  bool Function()? shouldStop,
+}) async {
+  final items = await listFirmwares(http, key, base: base);
+  log('Server has ${items.length} firmware file(s).');
+  final old = await folder.read(firmwareIndexName);
+  final index = old == null
+      ? <String, Object?>{}
+      : parseFirmwareIndex(utf8.decode(old, allowMalformed: true));
+  var downloaded = 0, same = 0, failed = 0;
+  for (var n = 1; n <= items.length; n++) {
+    if (shouldStop != null && shouldStop()) {
+      log('Stopped.');
+      break;
+    }
+    progress?.call(n - 1, items.length);
+    final fw = items[n - 1];
+    final m = fw is Map ? fw : const {};
+    final name = safeName(m['file_name'] ?? '');
+    final fid = m['id'];
+    final want = '${m['sha256'] ?? ''}'.toLowerCase();
+    if (name.isEmpty || fid == null) {
+      log('SKIP  file without a name or id: $fw');
+      failed++;
+      continue;
+    }
+    final entry = {for (final k in indexKeys) k: m[k]};
+    try {
+      final have = await folder.read(name);
+      if (want.isNotEmpty &&
+          have != null &&
+          sha256.convert(have).toString() == want) {
+        index[name] = entry;
+        same++;
+        log('SAME  $name (v${m['version']})');
+        continue;
+      }
+      final id = fid is num ? fid.toInt() : int.parse('$fid');
+      final a = await _get(
+        http,
+        '${_strip(base)}/api/flasher/firmwares/$id/file',
+        key,
+      );
+      final got = sha256.convert(a.body).toString();
+      final head = (a.headers['x-firmware-sha256'] ?? '').toLowerCase();
+      if (head.isNotEmpty && got != head) {
+        throw DownloadError('SHA-256 does not match X-Firmware-SHA256');
+      }
+      if (want.isNotEmpty && got != want) {
+        throw DownloadError('SHA-256 does not match the file list');
+      }
+      final h = a.headers['x-firmware-crc16'] ?? '';
+      final Object? crc = h.isNotEmpty ? h : m['crc16'];
+      if (crc != null &&
+          _text(crc).isNotEmpty &&
+          _hexInt(crc) != crc16Modbus(a.body)) {
+        throw DownloadError('CRC16 does not match');
+      }
+      await folder.write(name, a.body); // overwrite a file with the same name
+      index[name] = entry;
+      downloaded++;
+      log(
+        'OK    $name (v${m['version']}, ${m['kind']}, '
+        '${_text(m['display_type']).isEmpty ? '-' : m['display_type']}, ${a.body.length} bytes)',
+      );
+    } on DownloadError catch (e) {
+      failed++;
+      log('FAIL  $name: $e');
+      if (e.status == 401 || e.status == 429) {
+        rethrow; // index not saved (as Python)
+      }
+    } on FileStoreError catch (e) {
+      failed++;
+      log('FAIL  $name: $e');
+    }
+  }
+  await folder.write(firmwareIndexName, utf8.encode(_sortedJson(index)));
+  progress?.call(items.length, items.length);
+  return DownloadCount(downloaded, same, failed);
+}
+
+/// Download the internal config HEX of every pole into [folder] `(InternalConfig-<pole>.hex).`
+/// Only HEX files (no `config-<ID>.txt).` A file with the same bytes is not written again.
+Future<DownloadCount> downloadConfigs(
+  HttpTransport http,
+  String key,
+  FileStore folder, {
+  String base = defaultFirmwareUrl,
+  Log log = print,
+  Progress? progress,
+  bool Function()? shouldStop,
+}) async {
+  final items = await listConfigs(http, key, base: base);
+  log('Server has ${items.length} internal config(s).');
+  var downloaded = 0, same = 0, failed = 0;
+  for (var n = 1; n <= items.length; n++) {
+    if (shouldStop != null && shouldStop()) {
+      log('Stopped.');
+      break;
+    }
+    progress?.call(n - 1, items.length);
+    final cfg = items[n - 1];
+    final raw = cfg is Map ? cfg['pole_id'] : null;
+    final pole = raw == null ? '' : '$raw'.trim();
+    if (pole.isEmpty || safeName(pole) != pole) {
+      log('SKIP  config without a valid pole_id: $cfg');
+      failed++;
+      continue;
+    }
+    final name = 'InternalConfig-$pole.hex';
+    try {
+      final a = await _get(
+        http,
+        '${_strip(base)}/api/flasher/configs/${Uri.encodeComponent(pole)}/hex',
+        key,
+      );
+      final crc = a.headers['x-config-crc16'];
+      if (crc != null &&
+          crc.isNotEmpty &&
+          _hexInt(crc) != crc16Modbus(a.body)) {
+        throw DownloadError('CRC16 does not match');
+      }
+      final have = await folder.read(name);
+      if (have != null && _same(have, a.body)) {
+        same++;
+        log('SAME  $name');
+        continue;
+      }
+      await folder.write(name, a.body);
+      downloaded++;
+      log('OK    $name (${a.body.length} bytes)');
+    } on DownloadError catch (e) {
+      failed++;
+      log('FAIL  $name: $e');
+      if (e.status == 401 || e.status == 429) rethrow;
+    } on FileStoreError catch (e) {
+      failed++;
+      log('FAIL  $name: $e');
+    }
+  }
+  progress?.call(items.length, items.length);
+  return DownloadCount(downloaded, same, failed);
+}
+
+/// A [FileStore] read or write failed (Python: OSError).
+class FileStoreError implements Exception {
+  FileStoreError(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+bool _same(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
+}
+
+String _text(Object? v) =>
+    (v == null || v == false || v == '' || v == 0) ? '' : '$v';

@@ -11,6 +11,7 @@ Layout:
   tests/fixtures/internal/<case>/input/*.txt       Internal input
   tests/fixtures/internal/<case>/address.txt       base address
   tests/fixtures/internal/<case>/expected/*.hex    Internal script output (empty = all refused)
+  tests/fixtures/flasher/...                       Python flasher_core results (tools/flasher_fixtures.py)
 """
 import filecmp
 import shutil
@@ -18,6 +19,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import flasher_fixtures
 
 ROOT = Path(__file__).resolve().parent.parent
 CG = ROOT / "SnatchPark_Mainboard_Config_Generator"
@@ -127,6 +130,7 @@ def build(dest):
                  *[str(d / "input" / fn) for fn in files]], work)
             for f in sorted((work / "out").glob("*")) if (work / "out").is_dir() else []:
                 shutil.copy(f, d / "expected" / f.name)
+    flasher_fixtures.build(dest)
 
 
 def same_tree(a, b):

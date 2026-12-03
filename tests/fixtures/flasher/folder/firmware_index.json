@@ -1,0 +1,27 @@
+{
+  "app-2.5.hex": {
+    "display_type": "4 Inch LCD",
+    "kind": "application",
+    "version": "2.5.0"
+  },
+  "app-server-only.hex": {
+    "display_type": "4 Inch LCD",
+    "kind": "Application",
+    "version": "9.0"
+  },
+  "boot-from-server.hex": {
+    "display_type": "4 Inch LCD",
+    "kind": "bootloader",
+    "version": null
+  },
+  "broken.hex": "not a dict",
+  "release.1.2.3.hex": {
+    "display_type": "10 Inch LCD",
+    "kind": "application"
+  },
+  "update-x.hex": {
+    "display_type": "10 Inch LCD",
+    "kind": "update",
+    "version": 3
+  }
+}

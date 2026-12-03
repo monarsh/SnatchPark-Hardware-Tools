@@ -1,0 +1,2682 @@
+{
+ "app_metadata": [
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": {
+    "image_sha256": "c02716dd9f7413753ec8f00a57d3ee5a913f5293a22fadadef10fe2f7b3248bc",
+    "image_size": 128,
+    "metadata": "6b5d80000000372e312e3200000000000000000000"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "region": "Application",
+   "result": {
+    "image_sha256": "f88f6fa752c023479d470dbf615d6cab97e57955ebeca38fcab6d15376719c03",
+    "image_size": 272,
+    "metadata": "8b4b10010000372e312e3200000000000000000000"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "file": "app.ihex",
+   "region": "Application",
+   "result": {
+    "image_sha256": "993ea42e5263f19fd69652835ae9ef949e9cca5289ec29dcd7d3aa2763afc78e",
+    "image_size": 24,
+    "metadata": "048a18000000312e30000000000000000000000000"
+   },
+   "version": "  1.0 "
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Update",
+   "result": {
+    "image_sha256": "a33dba1d4c8ffce1d33f11e703823b081ea7092b5f59d47fb37bcf6995cb0287",
+    "image_size": 32818,
+    "metadata": "00cc32800000342e312e3000000000000000000000"
+   },
+   "version": "4.1.0"
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Application",
+   "result": {
+    "error": "data starts at 0x08008000, not at 0x08060000"
+   },
+   "version": "4.1.0"
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": {
+    "error": "enter the application version, for example 1.2.3"
+   },
+   "version": ""
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": {
+    "error": "version is longer than 14 characters"
+   },
+   "version": "123456789012345"
+  }
+ ],
+ "board_for_device": [
+  {
+   "id": 1043,
+   "result": "4 Inch LCD Version"
+  },
+  {
+   "id": 1049,
+   "result": "10 Inch LCD Version"
+  },
+  {
+   "id": 1040,
+   "result": null
+  }
+ ],
+ "board_uses_config": {
+  "10 Inch LCD Version": false,
+  "4 Inch LCD Version": true
+ },
+ "build_sector1_bad_size": {
+  "error": "sector 1 read is 100 bytes, not 16384"
+ },
+ "check_file": [
+  {
+   "file": "InternalConfig-2016.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "InternalConfig-2016.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-2016.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-at4004.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08004004-0x08004037 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "InternalConfig-at4004.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08004004-0x08004037 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-at4004.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08004004-0x08004037 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-badcrc.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "InternalConfig-badcrc.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-badcrc.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08004000-0x08004033 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-short.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08004000-0x08004001 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "InternalConfig-short.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08004000-0x08004001 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "InternalConfig-short.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08004000-0x08004001 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "region": "Bootloader",
+   "result": "BIN 300 bytes at 0x08000000"
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "region": "Update",
+   "result": {
+    "error": "reset handler 0x08000188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": {
+    "error": "reset handler 0x08000188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "region": "Bootloader",
+   "result": "HEX 300 bytes, 0x08000000-0x0800012B"
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08000000-0x0800012B is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08000000-0x0800012B is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08008000-0x08010031 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Update",
+   "result": "HEX 150 bytes, 0x08008000-0x08010031"
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08008000-0x08010031 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Bootloader",
+   "result": {
+    "error": "reset handler 0x08060188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Update",
+   "result": {
+    "error": "reset handler 0x08060188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": "BIN 128 bytes at 0x08060000"
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x0806010F is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x0806010F is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "region": "Application",
+   "result": "HEX 80 bytes, 0x08060000-0x0806010F"
+  },
+  {
+   "file": "after_eof.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x08060007 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "after_eof.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x08060007 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "after_eof.hex",
+   "region": "Application",
+   "result": "HEX 8 bytes, 0x08060000-0x08060007"
+  },
+  {
+   "file": "app.ihex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x08060017 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "app.ihex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x08060017 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "app.ihex",
+   "region": "Application",
+   "result": "HEX 24 bytes, 0x08060000-0x08060017"
+  },
+  {
+   "file": "app_short.bin",
+   "region": "Bootloader",
+   "result": "BIN 3 bytes at 0x08000000"
+  },
+  {
+   "file": "app_short.bin",
+   "region": "Update",
+   "result": "BIN 3 bytes at 0x08008000"
+  },
+  {
+   "file": "app_short.bin",
+   "region": "Application",
+   "result": "BIN 3 bytes at 0x08060000"
+  },
+  {
+   "file": "app_wrong_vector.bin",
+   "region": "Bootloader",
+   "result": {
+    "error": "reset handler 0x08008188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "app_wrong_vector.bin",
+   "region": "Update",
+   "result": "BIN 64 bytes at 0x08008000"
+  },
+  {
+   "file": "app_wrong_vector.bin",
+   "region": "Application",
+   "result": {
+    "error": "reset handler 0x08008188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "bad_checksum.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "line 1: bad checksum"
+   }
+  },
+  {
+   "file": "bad_checksum.hex",
+   "region": "Update",
+   "result": {
+    "error": "line 1: bad checksum"
+   }
+  },
+  {
+   "file": "bad_checksum.hex",
+   "region": "Application",
+   "result": {
+    "error": "line 1: bad checksum"
+   }
+  },
+  {
+   "file": "bad_length.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "line 1: bad record length"
+   }
+  },
+  {
+   "file": "bad_length.hex",
+   "region": "Update",
+   "result": {
+    "error": "line 1: bad record length"
+   }
+  },
+  {
+   "file": "bad_length.hex",
+   "region": "Application",
+   "result": {
+    "error": "line 1: bad record length"
+   }
+  },
+  {
+   "file": "blank_lines.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "blank_lines.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "blank_lines.hex",
+   "region": "Application",
+   "result": "HEX 20 bytes, 0x08060000-0x08060013"
+  },
+  {
+   "file": "boot_into_config.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08003FF0-0x0800400F is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "boot_into_config.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08003FF0-0x0800400F is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "boot_into_config.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x08003FF0-0x0800400F is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "boot_too_big.bin",
+   "region": "Bootloader",
+   "result": {
+    "error": "16385 bytes is bigger than the region (16384 bytes)"
+   }
+  },
+  {
+   "file": "boot_too_big.bin",
+   "region": "Update",
+   "result": {
+    "error": "reset handler 0x08000188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "boot_too_big.bin",
+   "region": "Application",
+   "result": {
+    "error": "reset handler 0x08000188 is outside the region. The file is built for another address."
+   }
+  },
+  {
+   "file": "config-2016.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-2016.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-2016.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-big.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-big.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-big.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-cr.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-cr.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-cr.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-empty.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "config-empty.txt",
+   "region": "Update",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "config-empty.txt",
+   "region": "Application",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "config-emptyid.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-emptyid.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-emptyid.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-lf-nonl.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-lf-nonl.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-lf-nonl.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-noid.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-noid.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-noid.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-nonascii.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-nonascii.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config-nonascii.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "config.bin",
+   "region": "Bootloader",
+   "result": "BIN 5 bytes at 0x08000000"
+  },
+  {
+   "file": "config.bin",
+   "region": "Update",
+   "result": "BIN 5 bytes at 0x08008000"
+  },
+  {
+   "file": "config.bin",
+   "region": "Application",
+   "result": "BIN 5 bytes at 0x08060000"
+  },
+  {
+   "file": "empty.bin",
+   "region": "Bootloader",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "empty.bin",
+   "region": "Update",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "empty.bin",
+   "region": "Application",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "empty.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "empty.hex",
+   "region": "Update",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "empty.hex",
+   "region": "Application",
+   "result": {
+    "error": "file is empty"
+   }
+  },
+  {
+   "file": "lone_cr.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "lone_cr.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "lone_cr.hex",
+   "region": "Application",
+   "result": "HEX 20 bytes, 0x08060000-0x08060013"
+  },
+  {
+   "file": "lower_case.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "lower_case.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x08060000-0x08060013 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "lower_case.hex",
+   "region": "Application",
+   "result": "HEX 20 bytes, 0x08060000-0x08060013"
+  },
+  {
+   "file": "no_eof.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "no end-of-file record"
+   }
+  },
+  {
+   "file": "no_eof.hex",
+   "region": "Update",
+   "result": {
+    "error": "no end-of-file record"
+   }
+  },
+  {
+   "file": "no_eof.hex",
+   "region": "Application",
+   "result": {
+    "error": "no end-of-file record"
+   }
+  },
+  {
+   "file": "not_hex.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "not_hex.hex",
+   "region": "Update",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "not_hex.hex",
+   "region": "Application",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "note.txt",
+   "region": "Bootloader",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "note.txt",
+   "region": "Update",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "note.txt",
+   "region": "Application",
+   "result": {
+    "error": "use a .hex or .bin file"
+   }
+  },
+  {
+   "file": "odd_length.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "odd_length.hex",
+   "region": "Update",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "odd_length.hex",
+   "region": "Application",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "only_eof.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "no data"
+   }
+  },
+  {
+   "file": "only_eof.hex",
+   "region": "Update",
+   "result": {
+    "error": "no data"
+   }
+  },
+  {
+   "file": "only_eof.hex",
+   "region": "Application",
+   "result": {
+    "error": "no data"
+   }
+  },
+  {
+   "file": "seg02.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "data 0x0001FFF0-0x00020017 is outside the region 0x08000000-0x08003FFF"
+   }
+  },
+  {
+   "file": "seg02.hex",
+   "region": "Update",
+   "result": {
+    "error": "data 0x0001FFF0-0x00020017 is outside the region 0x08008000-0x0805FFFF"
+   }
+  },
+  {
+   "file": "seg02.hex",
+   "region": "Application",
+   "result": {
+    "error": "data 0x0001FFF0-0x00020017 is outside the region 0x08060000-0x080FFFFF"
+   }
+  },
+  {
+   "file": "unknown_type.hex",
+   "region": "Bootloader",
+   "result": {
+    "error": "line 1: unknown record type 0A"
+   }
+  },
+  {
+   "file": "unknown_type.hex",
+   "region": "Update",
+   "result": {
+    "error": "line 1: unknown record type 0A"
+   }
+  },
+  {
+   "file": "unknown_type.hex",
+   "region": "Application",
+   "result": {
+    "error": "line 1: unknown record type 0A"
+   }
+  }
+ ],
+ "check_version": [
+  {
+   "result": "1.2.3",
+   "text": "1.2.3"
+  },
+  {
+   "result": "7.1.2",
+   "text": "  7.1.2 "
+  },
+  {
+   "result": {
+    "error": "enter the application version, for example 1.2.3"
+   },
+   "text": ""
+  },
+  {
+   "result": {
+    "error": "enter the application version, for example 1.2.3"
+   },
+   "text": "   "
+  },
+  {
+   "result": "1.2.3-beta+abc",
+   "text": "1.2.3-beta+abc"
+  },
+  {
+   "result": "12345678901234",
+   "text": "12345678901234"
+  },
+  {
+   "result": {
+    "error": "version is longer than 14 characters"
+   },
+   "text": "123456789012345"
+  },
+  {
+   "result": {
+    "error": "version must be ASCII text"
+   },
+   "text": "1.2\t3"
+  },
+  {
+   "result": {
+    "error": "version must be ASCII text"
+   },
+   "text": "caf\u00e9"
+  }
+ ],
+ "config_area": [
+  {
+   "addr": 134234116,
+   "result": [
+    134234112,
+    134238208
+   ]
+  },
+  {
+   "addr": 134234112,
+   "result": {
+    "error": "Internal Config must be from 0x08004004 to 0x08007FFC (sector 1)"
+   }
+  },
+  {
+   "addr": 134234118,
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134237956,
+   "result": [
+    134237952,
+    134238208
+   ]
+  },
+  {
+   "addr": 134237960,
+   "result": {
+    "error": "Internal Config area is smaller than 256 bytes"
+   }
+  },
+  {
+   "addr": 134238212,
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134238232,
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134250244,
+   "result": [
+    134250240,
+    134250496
+   ]
+  },
+  {
+   "addr": 134250248,
+   "result": {
+    "error": "Internal Config area is smaller than 256 bytes"
+   }
+  },
+  {
+   "addr": 134250500,
+   "result": {
+    "error": "Internal Config must be from 0x08004004 to 0x08007FFC (sector 1)"
+   }
+  },
+  {
+   "addr": 134234108,
+   "result": {
+    "error": "Internal Config must be from 0x08004004 to 0x08007FFC (sector 1)"
+   }
+  }
+ ],
+ "config_blob": [
+  {
+   "addr": 134234116,
+   "file": "InternalConfig-2016.hex",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "InternalConfig-2016.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004004"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "InternalConfig-2016.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "InternalConfig-2016.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004002"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "InternalConfig-at4004.hex",
+   "result": {
+    "error": "data starts at 0x08004004, not at 0x08004000"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "InternalConfig-at4004.hex",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "InternalConfig-at4004.hex",
+   "result": {
+    "error": "data starts at 0x08004004, not at 0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "InternalConfig-at4004.hex",
+   "result": {
+    "error": "data starts at 0x08004004, not at 0x08004002"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "InternalConfig-badcrc.hex",
+   "result": {
+    "error": "not an Internal Config HEX (CRC or size does not match)"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "InternalConfig-badcrc.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004004"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "InternalConfig-badcrc.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "InternalConfig-badcrc.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004002"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "InternalConfig-short.hex",
+   "result": {
+    "error": "not an Internal Config HEX (CRC or size does not match)"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "InternalConfig-short.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004004"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "InternalConfig-short.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "InternalConfig-short.hex",
+   "result": {
+    "error": "data starts at 0x08004000, not at 0x08004002"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-2016.txt",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-2016.txt",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-2016.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-2016.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-big.txt",
+   "result": {
+    "error": "config is 4709 bytes, the area is 4096 bytes"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-big.txt",
+   "result": {
+    "error": "config is 4709 bytes, the area is 4092 bytes"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-big.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-big.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-cr.txt",
+   "result": {
+    "blob": "6910150049443d323031380a53595354454d3d67617465640a",
+    "info": "ID 2018, 21 bytes, CRC 0x1069"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-cr.txt",
+   "result": {
+    "blob": "6910150049443d323031380a53595354454d3d67617465640a",
+    "info": "ID 2018, 21 bytes, CRC 0x1069"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-cr.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-cr.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-empty.txt",
+   "result": {
+    "blob": "3f4701000a",
+    "info": "ID ?, 1 bytes, CRC 0x473F"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-empty.txt",
+   "result": {
+    "blob": "3f4701000a",
+    "info": "ID ?, 1 bytes, CRC 0x473F"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-empty.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-empty.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-emptyid.txt",
+   "result": {
+    "blob": "80b2100049443d0a583d310a49443d203737200a",
+    "info": "ID 77, 16 bytes, CRC 0xB280"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-emptyid.txt",
+   "result": {
+    "blob": "80b2100049443d0a583d310a49443d203737200a",
+    "info": "ID 77, 16 bytes, CRC 0xB280"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-emptyid.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-emptyid.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-lf-nonl.txt",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-lf-nonl.txt",
+   "result": {
+    "blob": "4ed530004c414e47554147453d656e0a53595354454d3d616e70720a49443d323031360a5544505f504f52545f545950453d610a",
+    "info": "ID 2016, 48 bytes, CRC 0xD54E"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-lf-nonl.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-lf-nonl.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-noid.txt",
+   "result": {
+    "blob": "b7a90c004c414e47554147453d656e0a",
+    "info": "ID ?, 12 bytes, CRC 0xA9B7"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-noid.txt",
+   "result": {
+    "blob": "b7a90c004c414e47554147453d656e0a",
+    "info": "ID ?, 12 bytes, CRC 0xA9B7"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-noid.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-noid.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config-nonascii.txt",
+   "result": {
+    "error": "file contains non-ASCII characters"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config-nonascii.txt",
+   "result": {
+    "error": "file contains non-ASCII characters"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config-nonascii.txt",
+   "result": {
+    "error": "file contains non-ASCII characters"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config-nonascii.txt",
+   "result": {
+    "error": "file contains non-ASCII characters"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "config.bin",
+   "result": {
+    "error": "use config-<ID>.txt or InternalConfig-<ID>.hex"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "config.bin",
+   "result": {
+    "error": "use config-<ID>.txt or InternalConfig-<ID>.hex"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "config.bin",
+   "result": {
+    "error": "use config-<ID>.txt or InternalConfig-<ID>.hex"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "config.bin",
+   "result": {
+    "error": "use config-<ID>.txt or InternalConfig-<ID>.hex"
+   }
+  },
+  {
+   "addr": 134234116,
+   "file": "note.txt",
+   "result": {
+    "blob": "3441060068656c6c6f0a",
+    "info": "ID ?, 6 bytes, CRC 0x4134"
+   }
+  },
+  {
+   "addr": 134234120,
+   "file": "note.txt",
+   "result": {
+    "blob": "3441060068656c6c6f0a",
+    "info": "ID ?, 6 bytes, CRC 0x4134"
+   }
+  },
+  {
+   "addr": 134238232,
+   "file": "note.txt",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   }
+  },
+  {
+   "addr": 134234118,
+   "file": "note.txt",
+   "result": {
+    "error": "Internal Config 0x08004006 is not a multiple of 4"
+   }
+  }
+ ],
+ "connect_args": [
+  {
+   "freq": 4000,
+   "mode": "Normal",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL"
+   ]
+  },
+  {
+   "freq": 1800,
+   "mode": "Under Reset",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=1800",
+    "mode=UR"
+   ]
+  },
+  {
+   "freq": 240,
+   "mode": "Hot Plug",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=240",
+    "mode=HOTPLUG"
+   ]
+  }
+ ],
+ "default_regions": [
+  [
+   "Bootloader",
+   134217728,
+   16384,
+   [
+    0
+   ]
+  ],
+  [
+   "Update",
+   134250496,
+   360448,
+   [
+    2,
+    3,
+    4,
+    5,
+    6
+   ]
+  ],
+  [
+   "Application",
+   134610944,
+   655360,
+   [
+    7,
+    8,
+    9,
+    10,
+    11
+   ]
+  ]
+ ],
+ "erase_chip_args": [
+  "-c",
+  "port=SWD",
+  "freq=950",
+  "mode=UR",
+  "-e",
+  "all"
+ ],
+ "file_device_id": [
+  {
+   "name": "V2.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "result": 1043
+  },
+  {
+   "name": "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V3.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "v3.0.0.1_Bootloader_STM32F407ZGT_4InchLCD.HEX",
+   "result": 1043
+  },
+  {
+   "name": "Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex",
+   "result": 1049
+  },
+  {
+   "name": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V8.8.0_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V8.8.0_Application_STM32F427IGT_10InchLCD.hex",
+   "result": 1049
+  },
+  {
+   "name": "app-2.5.hex",
+   "result": 1043
+  },
+  {
+   "name": "app-server-only.hex",
+   "result": 1043
+  },
+  {
+   "name": "boot-from-server.hex",
+   "result": 1043
+  },
+  {
+   "name": "update-x.hex",
+   "result": 1049
+  },
+  {
+   "name": "release.1.2.3.hex",
+   "result": 1049
+  },
+  {
+   "name": "x1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V1.2.3.4.5_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+   "result": 1049
+  },
+  {
+   "name": ".hex",
+   "result": null
+  },
+  {
+   "name": "notes.txt",
+   "result": null
+  },
+  {
+   "name": "stm32f405_x.bin",
+   "result": 1043
+  },
+  {
+   "name": "STM32F429.hex",
+   "result": 1049
+  },
+  {
+   "name": "broken.hex",
+   "result": null
+  }
+ ],
+ "file_version": [
+  {
+   "name": "V2.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": "2.0.0"
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": "3.0.0"
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "result": "3.0.0"
+  },
+  {
+   "name": "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": "10.0.0"
+  },
+  {
+   "name": "V3.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": "3.0"
+  },
+  {
+   "name": "v3.0.0.1_Bootloader_STM32F407ZGT_4InchLCD.HEX",
+   "result": "3.0.0.1"
+  },
+  {
+   "name": "Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex",
+   "result": "3.0.0"
+  },
+  {
+   "name": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": "7.1.2"
+  },
+  {
+   "name": "V8.8.0_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": "8.8.0"
+  },
+  {
+   "name": "V8.8.0_Application_STM32F427IGT_10InchLCD.hex",
+   "result": "8.8.0"
+  },
+  {
+   "name": "app-2.5.hex",
+   "result": "2.5"
+  },
+  {
+   "name": "app-server-only.hex",
+   "result": "9.0"
+  },
+  {
+   "name": "boot-from-server.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "update-x.hex",
+   "result": "3"
+  },
+  {
+   "name": "release.1.2.3.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "x1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V1.2.3.4.5_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+   "result": "7.1.2"
+  },
+  {
+   "name": ".hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "notes.txt",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "broken.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  }
+ ],
+ "firmware_files": [
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "region": "Bootloader",
+   "result": [
+    "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "v3.0.0.1_Bootloader_STM32F407ZGT_4InchLCD.HEX",
+    "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "V3.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "V2.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "boot-from-server.hex"
+   ]
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "region": "Bootloader",
+   "result": [
+    "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin"
+   ]
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.hex",
+   "region": "Update",
+   "result": []
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.bin",
+   "region": "Update",
+   "result": []
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "app-server-only.hex",
+   "region": "Application",
+   "result": [
+    "app-server-only.hex",
+    "V8.8.0_Application_STM32F407ZGT_4InchLCD.hex",
+    "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+    "app-2.5.hex",
+    "V1.2.3.4.5_Application_STM32F407ZGT_4InchLCD.hex",
+    "x1.2_Application_STM32F407ZGT_4InchLCD.hex"
+   ]
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Application_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": []
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex",
+   "region": "Bootloader",
+   "result": [
+    "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex"
+   ]
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Bootloader_STM32F427IGT_10InchLCD.bin",
+   "region": "Bootloader",
+   "result": []
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Update",
+   "result": [
+    "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+    "update-x.hex"
+   ]
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Update_STM32F427IGT_10InchLCD.bin",
+   "region": "Update",
+   "result": []
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V8.8.0_Application_STM32F427IGT_10InchLCD.hex",
+   "region": "Application",
+   "result": [
+    "V8.8.0_Application_STM32F427IGT_10InchLCD.hex",
+    "release.1.2.3.hex"
+   ]
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Application_STM32F427IGT_10InchLCD.bin",
+   "region": "Application",
+   "result": []
+  }
+ ],
+ "flash_args": [
+  {
+   "jobs": [
+    [
+     "Bootloader",
+     "fw/boot.hex"
+    ],
+    [
+     "Update",
+     "fw/up.BIN"
+    ],
+    [
+     "Application",
+     "C:\\fw\\app.bin"
+    ]
+   ],
+   "options": {},
+   "regions": "default",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "0",
+    "-w",
+    "fw/boot.hex",
+    "-v",
+    "-e",
+    "[2",
+    "6]",
+    "-w",
+    "fw/up.BIN",
+    "0x08008000",
+    "-v",
+    "-e",
+    "[7",
+    "11]",
+    "-w",
+    "C:\\fw\\app.bin",
+    "0x08060000",
+    "-v",
+    "-rst"
+   ]
+  },
+  {
+   "jobs": [
+    [
+     "Bootloader",
+     "fw/boot.hex"
+    ],
+    [
+     "Update",
+     "fw/up.BIN"
+    ],
+    [
+     "Application",
+     "C:\\fw\\app.bin"
+    ]
+   ],
+   "options": {},
+   "regions": "custom",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "0",
+    "-w",
+    "fw/boot.hex",
+    "-v",
+    "-e",
+    "[4",
+    "7]",
+    "-w",
+    "fw/up.BIN",
+    "0x08010000",
+    "-v",
+    "-e",
+    "[8",
+    "11]",
+    "-w",
+    "C:\\fw\\app.bin",
+    "0x08080000",
+    "-v",
+    "-rst"
+   ]
+  },
+  {
+   "jobs": [
+    [
+     "Application",
+     "app.hex"
+    ]
+   ],
+   "options": {
+    "reset": false,
+    "verify": false
+   },
+   "regions": "default",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "[7",
+    "11]",
+    "-w",
+    "app.hex"
+   ]
+  },
+  {
+   "jobs": [
+    [
+     "Application",
+     "app.hex"
+    ]
+   ],
+   "options": {
+    "reset": false,
+    "verify": false
+   },
+   "regions": "custom",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "[8",
+    "11]",
+    "-w",
+    "app.hex"
+   ]
+  },
+  {
+   "jobs": [],
+   "options": {
+    "sector1_file": "s1.bin"
+   },
+   "regions": "default",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "1",
+    "-w",
+    "s1.bin",
+    "0x08004000",
+    "-v",
+    "-rst"
+   ]
+  },
+  {
+   "jobs": [],
+   "options": {
+    "sector1_file": "s1.bin"
+   },
+   "regions": "custom",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=4000",
+    "mode=NORMAL",
+    "-q",
+    "-e",
+    "1",
+    "-w",
+    "s1.bin",
+    "0x08004000",
+    "-v",
+    "-rst"
+   ]
+  },
+  {
+   "jobs": [
+    [
+     "Update",
+     "u.hex"
+    ]
+   ],
+   "options": {
+    "freq_khz": 480,
+    "mode": "Hot Plug",
+    "sector1_file": "Backups/new.bin",
+    "verify": false
+   },
+   "regions": "default",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=480",
+    "mode=HOTPLUG",
+    "-q",
+    "-e",
+    "[2",
+    "6]",
+    "-w",
+    "u.hex",
+    "-e",
+    "1",
+    "-w",
+    "Backups/new.bin",
+    "0x08004000",
+    "-rst"
+   ]
+  },
+  {
+   "jobs": [
+    [
+     "Update",
+     "u.hex"
+    ]
+   ],
+   "options": {
+    "freq_khz": 480,
+    "mode": "Hot Plug",
+    "sector1_file": "Backups/new.bin",
+    "verify": false
+   },
+   "regions": "custom",
+   "result": [
+    "-c",
+    "port=SWD",
+    "freq=480",
+    "mode=HOTPLUG",
+    "-q",
+    "-e",
+    "[4",
+    "7]",
+    "-w",
+    "u.hex",
+    "-e",
+    "1",
+    "-w",
+    "Backups/new.bin",
+    "0x08004000",
+    "-rst"
+   ]
+  }
+ ],
+ "hex_ranges": [
+  {
+   "file": "InternalConfig-2016.hex",
+   "result": [
+    [
+     134234112,
+     134234164
+    ]
+   ]
+  },
+  {
+   "file": "InternalConfig-at4004.hex",
+   "result": [
+    [
+     134234116,
+     134234168
+    ]
+   ]
+  },
+  {
+   "file": "InternalConfig-badcrc.hex",
+   "result": [
+    [
+     134234112,
+     134234164
+    ]
+   ]
+  },
+  {
+   "file": "InternalConfig-short.hex",
+   "result": [
+    [
+     134234112,
+     134234114
+    ]
+   ]
+  },
+  {
+   "file": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "result": [
+    [
+     134217728,
+     134218028
+    ]
+   ]
+  },
+  {
+   "file": "V4.1.0_Update_STM32F427IGT_10InchLCD.hex",
+   "result": [
+    [
+     134250496,
+     134250596
+    ],
+    [
+     134283264,
+     134283314
+    ]
+   ]
+  },
+  {
+   "file": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "result": [
+    [
+     134610944,
+     134611008
+    ],
+    [
+     134611200,
+     134611216
+    ]
+   ]
+  },
+  {
+   "file": "after_eof.hex",
+   "result": [
+    [
+     134610944,
+     134610952
+    ]
+   ]
+  },
+  {
+   "file": "app.ihex",
+   "result": [
+    [
+     134610944,
+     134610968
+    ]
+   ]
+  },
+  {
+   "file": "bad_checksum.hex",
+   "result": {
+    "error": "line 1: bad checksum"
+   }
+  },
+  {
+   "file": "bad_length.hex",
+   "result": {
+    "error": "line 1: bad record length"
+   }
+  },
+  {
+   "file": "blank_lines.hex",
+   "result": [
+    [
+     134610944,
+     134610964
+    ]
+   ]
+  },
+  {
+   "file": "boot_into_config.hex",
+   "result": [
+    [
+     134234096,
+     134234128
+    ]
+   ]
+  },
+  {
+   "file": "empty.hex",
+   "result": {
+    "error": "no end-of-file record"
+   }
+  },
+  {
+   "file": "lone_cr.hex",
+   "result": [
+    [
+     134610944,
+     134610964
+    ]
+   ]
+  },
+  {
+   "file": "lower_case.hex",
+   "result": [
+    [
+     134610944,
+     134610964
+    ]
+   ]
+  },
+  {
+   "file": "no_eof.hex",
+   "result": {
+    "error": "no end-of-file record"
+   }
+  },
+  {
+   "file": "not_hex.hex",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "odd_length.hex",
+   "result": {
+    "error": "line 1: not an Intel HEX record"
+   }
+  },
+  {
+   "file": "only_eof.hex",
+   "result": {
+    "error": "no data"
+   }
+  },
+  {
+   "file": "seg02.hex",
+   "result": [
+    [
+     131056,
+     131096
+    ]
+   ]
+  },
+  {
+   "file": "unknown_type.hex",
+   "result": {
+    "error": "line 1: unknown record type 0A"
+   }
+  }
+ ],
+ "make_regions": [
+  {
+   "result": [
+    [
+     "Bootloader",
+     134217728,
+     16384,
+     [
+      0
+     ]
+    ],
+    [
+     "Update",
+     134250496,
+     360448,
+     [
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    ],
+    [
+     "Application",
+     134610944,
+     655360,
+     [
+      7,
+      8,
+      9,
+      10,
+      11
+     ]
+    ]
+   ],
+   "starts": {
+    "Application": 134610944,
+    "Bootloader": 134217728,
+    "Update": 134250496
+   }
+  },
+  {
+   "result": [
+    [
+     "Bootloader",
+     134217728,
+     16384,
+     [
+      0
+     ]
+    ],
+    [
+     "Update",
+     134283264,
+     458752,
+     [
+      4,
+      5,
+      6,
+      7
+     ]
+    ],
+    [
+     "Application",
+     134742016,
+     524288,
+     [
+      8,
+      9,
+      10,
+      11
+     ]
+    ]
+   ],
+   "starts": {
+    "Application": 134742016,
+    "Bootloader": 134217728,
+    "Update": 134283264
+   }
+  },
+  {
+   "result": {
+    "error": "Application must start after Update"
+   },
+   "starts": {
+    "Application": 134250496,
+    "Bootloader": 134217728,
+    "Update": 134250496
+   }
+  },
+  {
+   "result": {
+    "error": "Bootloader must start below the internal config (0x08004000)"
+   },
+   "starts": {
+    "Application": 134610944,
+    "Bootloader": 134234112,
+    "Update": 134250496
+   }
+  },
+  {
+   "result": {
+    "error": "Update must start at or after 0x08008000 (after the internal config)"
+   },
+   "starts": {
+    "Application": 134610944,
+    "Bootloader": 134217728,
+    "Update": 134234112
+   }
+  },
+  {
+   "result": {
+    "error": "Update 0x08009000 is not a sector start"
+   },
+   "starts": {
+    "Application": 134610944,
+    "Bootloader": 134217728,
+    "Update": 134254592
+   }
+  },
+  {
+   "result": {
+    "error": "Application must start after Update"
+   },
+   "starts": {
+    "Application": 134348800,
+    "Bootloader": 134217728,
+    "Update": 134610944
+   }
+  }
+ ],
+ "parse_address": [
+  {
+   "result": 134610944,
+   "text": "0x08060000"
+  },
+  {
+   "result": 134250496,
+   "text": " 08008000 "
+  },
+  {
+   "result": 134266880,
+   "text": "0X0800c000"
+  },
+  {
+   "result": 134217728,
+   "text": "8000000"
+  },
+  {
+   "result": {
+    "error": "'0x' is not a hex address"
+   },
+   "text": "0x"
+  },
+  {
+   "result": {
+    "error": "'' is not a hex address"
+   },
+   "text": ""
+  },
+  {
+   "result": {
+    "error": "'0x123456789' is not a hex address"
+   },
+   "text": "0x123456789"
+  },
+  {
+   "result": {
+    "error": "'0xGG' is not a hex address"
+   },
+   "text": "0xGG"
+  },
+  {
+   "result": {
+    "error": "'12 34' is not a hex address"
+   },
+   "text": "12 34"
+  },
+  {
+   "result": {
+    "error": "'-1' is not a hex address"
+   },
+   "text": "-1"
+  }
+ ],
+ "parse_device_id": [
+  {
+   "result": 1043,
+   "text": "ST-LINK SN  : 123\nDevice ID   : 0x413\nDevice name : STM32F405xx"
+  },
+  {
+   "result": 1049,
+   "text": "Device ID:0x419"
+  },
+  {
+   "result": null,
+   "text": "device id : 0x413"
+  },
+  {
+   "result": null,
+   "text": "Device ID : 413"
+  },
+  {
+   "result": null,
+   "text": "nothing"
+  }
+ ],
+ "read_metadata_weird": "CRC 0x1234, size 16, version 'it\\'s\ufffd\"x'",
+ "read_sector1_args": [
+  "-c",
+  "port=SWD",
+  "freq=4000",
+  "mode=NORMAL",
+  "-r",
+  "0x08004000",
+  "0x4000",
+  "Backups/sector1.bin"
+ ],
+ "sector1": [
+  {
+   "addr": 134234116,
+   "app": null,
+   "config": null,
+   "old": "ff",
+   "result": {
+    "metadata": "empty",
+    "sha256": "0fbba07a833d4dcfc7024eaf313661a0ba8f80a05c6d29b8801c612e10e60dee"
+   },
+   "version": null
+  },
+  {
+   "addr": 134234116,
+   "app": null,
+   "config": "config-2016.txt",
+   "old": "ff",
+   "result": {
+    "metadata": "empty",
+    "sha256": "ee5771d3a84386f3f3da72c2af081afcc95332f0d36b7b6e1ac4f9929ae142d2"
+   },
+   "version": null
+  },
+  {
+   "addr": 134238232,
+   "app": null,
+   "config": "config-2016.txt",
+   "old": "ff",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   },
+   "version": null
+  },
+  {
+   "addr": 134234116,
+   "app": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "config": null,
+   "old": "ff",
+   "result": {
+    "metadata": "CRC 0x5D6B, size 128, version '7.1.2'",
+    "sha256": "f775e81b6b7a4e3fc67b2e172e207dde76d4dc13f955fedd84fd32b7f15aa411"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "addr": 134234116,
+   "app": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "config": "InternalConfig-2016.hex",
+   "old": "ff",
+   "result": {
+    "metadata": "CRC 0x4B8B, size 272, version '7.1.2'",
+    "sha256": "a52bd3f9cba603eee95d4c38bd7efd7ffd223c280f9a5c52ca0f1895ea76320c"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "addr": 134234116,
+   "app": "app.ihex",
+   "config": "config-big.txt",
+   "old": "ff",
+   "result": {
+    "error": "config is 4709 bytes, the area is 4096 bytes"
+   },
+   "version": "1.0"
+  },
+  {
+   "addr": 134234116,
+   "app": null,
+   "config": null,
+   "old": "pattern",
+   "result": {
+    "metadata": "CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+    "sha256": "88135a9d378ecea5d456bdd3fddb7c24978fe94e6fdcfbc3d77835c46d1122f7"
+   },
+   "version": null
+  },
+  {
+   "addr": 134234116,
+   "app": null,
+   "config": "config-2016.txt",
+   "old": "pattern",
+   "result": {
+    "metadata": "CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+    "sha256": "0d729b176c3bbbf06a6ebab9dca87e40a77029b6d6ff4dbf4752882c7f696d41"
+   },
+   "version": null
+  },
+  {
+   "addr": 134238232,
+   "app": null,
+   "config": "config-2016.txt",
+   "old": "pattern",
+   "result": {
+    "error": "Internal Config overlaps the application metadata 0x08005000-0x08005014"
+   },
+   "version": null
+  },
+  {
+   "addr": 134234116,
+   "app": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+   "config": null,
+   "old": "pattern",
+   "result": {
+    "metadata": "CRC 0x5D6B, size 128, version '7.1.2'",
+    "sha256": "7cf76fa0740692c50ed22410df5d8995c53a86669fe912102fb84e8cf1da8a12"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "addr": 134234116,
+   "app": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+   "config": "InternalConfig-2016.hex",
+   "old": "pattern",
+   "result": {
+    "metadata": "CRC 0x4B8B, size 272, version '7.1.2'",
+    "sha256": "5fa16cd0f3afdee7b98b375c2fe322b6da65024b269cd9525b677f4a4a3ab731"
+   },
+   "version": "7.1.2"
+  },
+  {
+   "addr": 134234116,
+   "app": "app.ihex",
+   "config": "config-big.txt",
+   "old": "pattern",
+   "result": {
+    "error": "config is 4709 bytes, the area is 4096 bytes"
+   },
+   "version": "1.0"
+  }
+ ],
+ "sectors": [
+  [
+   0,
+   134217728,
+   16384
+  ],
+  [
+   1,
+   134234112,
+   16384
+  ],
+  [
+   2,
+   134250496,
+   16384
+  ],
+  [
+   3,
+   134266880,
+   16384
+  ],
+  [
+   4,
+   134283264,
+   65536
+  ],
+  [
+   5,
+   134348800,
+   131072
+  ],
+  [
+   6,
+   134479872,
+   131072
+  ],
+  [
+   7,
+   134610944,
+   131072
+  ],
+  [
+   8,
+   134742016,
+   131072
+  ],
+  [
+   9,
+   134873088,
+   131072
+  ],
+  [
+   10,
+   135004160,
+   131072
+  ],
+  [
+   11,
+   135135232,
+   131072
+  ]
+ ],
+ "version_from_name": [
+  {
+   "name": "V7.1.2_Application_x.bin",
+   "result": "7.1.2"
+  },
+  {
+   "name": "v2.0_Boot.hex",
+   "result": "2.0"
+  },
+  {
+   "name": "fw-1.2.3.4.bin",
+   "result": "1.2.3.4"
+  },
+  {
+   "name": "fw_1.2.3.4.5.bin",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "a1.2.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "x_V3.0.0_and_V4.1.0.hex",
+   "result": "4.1.0"
+  },
+  {
+   "name": "noversion.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V1_Application.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V7.1.2.hex",
+   "result": "7.1.2"
+  },
+  {
+   "name": "dir.v1.2/thing.hex",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  },
+  {
+   "name": "V12345678901234.5_x.hex",
+   "result": {
+    "error": "version is longer than 14 characters"
+   }
+  },
+  {
+   "name": "1.2",
+   "result": {
+    "error": "no version in the file name (for example V7.1.2_Application_....bin)"
+   }
+  }
+ ]
+}

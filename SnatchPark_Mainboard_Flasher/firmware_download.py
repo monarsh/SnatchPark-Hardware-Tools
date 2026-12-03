@@ -136,7 +136,7 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
             break
         if progress:
             progress(n - 1, len(items))
-        name = safe_name(fw.get("file_name", ""))
+        name = safe_name("" if fw.get("file_name") is None else fw.get("file_name"))
         fid = fw.get("id")
         want = str(fw.get("sha256", "")).lower()
         if not name or fid is None:
@@ -210,7 +210,8 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
             break
         if progress:
             progress(n - 1, len(items))
-        pole = str(cfg.get("pole_id", "")).strip() if isinstance(cfg, dict) else ""
+        pole = cfg.get("pole_id") if isinstance(cfg, dict) else None
+        pole = "" if pole is None else str(pole).strip()
         if not pole or safe_name(pole) != pole:
             log(f"SKIP  config without a valid pole_id: {cfg!r}")
             failed += 1

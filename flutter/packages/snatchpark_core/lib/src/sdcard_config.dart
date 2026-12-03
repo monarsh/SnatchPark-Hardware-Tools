@@ -44,14 +44,18 @@ const configKeys = <(String, String)>[
   ('DHCP_ENABLED', 'DHCP Enabled'), ('IP_ADDRESS', 'IP Address'),
   ('SUBNET_MASK', 'Subnet Mask'), ('DEFAULT_GATEWAY', 'Default Gateway'),
   ('PRIMARY_DNS', 'Primary DNS'),
-  ('BEGATE_TCP_PORT', 'Begate TCP Port'), ('CONTROLLER_TCP_PORT', 'Controller TCP Port'),
+  ('BEGATE_TCP_PORT', 'Begate TCP Port'),
+  ('CONTROLLER_TCP_PORT', 'Controller TCP Port'),
   ('CONTROLLER_IMAGE_TCP_PORT', 'Controller Image TCP Port'),
-  ('FIRMWARE_TCP_PORT', 'Firmware TCP Port'), ('GATED_LOG_TCP_PORT', 'Gated Log TCP Port'),
-  ('BEGATE_DOMAIN', 'Begate Domain'), ('CONTROLLER_LOCATION', 'Controller Location'),
+  ('FIRMWARE_TCP_PORT', 'Firmware TCP Port'),
+  ('GATED_LOG_TCP_PORT', 'Gated Log TCP Port'),
+  ('BEGATE_DOMAIN', 'Begate Domain'),
+  ('CONTROLLER_LOCATION', 'Controller Location'),
   ('CONTROLLER_DOMAIN', 'Controller Domain'),
   ('CONTROLLER_IMAGE_LOCATION', 'Controller Image Location'),
   ('CONTROLLER_IMAGE_DOMAIN', 'Controller Image Domain'),
-  ('FIRMWARE_DOMAIN', 'Firmware Domain'), ('GATED_LOG_DOMAIN', 'Gated Log Domain'),
+  ('FIRMWARE_DOMAIN', 'Firmware Domain'),
+  ('GATED_LOG_DOMAIN', 'Gated Log Domain'),
 ];
 
 /// Allowed values (the GUI drop-down lists). The check ignores letter case.
@@ -200,7 +204,12 @@ PoleList parsePoleCsv(String text) {
         }
       }
       if (unknown.isNotEmpty) {
-        warnings.add(ConfigWarning('Line $lineNo: ignored columns: ${unknown.join(',')}', line: lineNo));
+        warnings.add(
+          ConfigWarning(
+            'Line $lineNo: ignored columns: ${unknown.join(',')}',
+            line: lineNo,
+          ),
+        );
       }
       continue;
     }
@@ -231,7 +240,12 @@ String? checkValue(String column, String value) {
   if (column == 'Pole ID') {
     return _digits.hasMatch(value) ? null : 'not a number';
   }
-  if (const {'IP Address', 'Subnet Mask', 'Default Gateway', 'Primary DNS'}.contains(column)) {
+  if (const {
+    'IP Address',
+    'Subnet Mask',
+    'Default Gateway',
+    'Primary DNS',
+  }.contains(column)) {
     final m = _ip.firstMatch(value);
     if (m == null) return 'not an IP address';
     for (var g = 1; g <= 4; g++) {
@@ -240,27 +254,38 @@ String? checkValue(String column, String value) {
     return null;
   }
   if (column.endsWith('TCP Port')) {
-    return _port.hasMatch(value) && int.parse(value) <= 65535 ? null : 'not a port (0-65535)';
+    return _port.hasMatch(value) && int.parse(value) <= 65535
+        ? null
+        : 'not a port (0-65535)';
   }
   final choices = configChoices[column];
   if (choices != null) {
     final v = value.toUpperCase();
-    return choices.any((c) => c.toUpperCase() == v) ? null : 'not one of: ${choices.join(' ')}';
+    return choices.any((c) => c.toUpperCase() == v)
+        ? null
+        : 'not one of: ${choices.join(' ')}';
   }
   return null;
 }
 
 /// Value problems of one pole (empty = all good).
 List<ConfigWarning> checkPole(Pole pole) => [
-      for (final h in configHeaders)
-        if (checkValue(h, pole[h]) case final p?)
-          ConfigWarning('Pole ${pole.id}: $h "${pole[h]}" is $p', line: pole.line, poleId: pole.id),
-    ];
+  for (final h in configHeaders)
+    if (checkValue(h, pole[h]) case final p?)
+      ConfigWarning(
+        'Pole ${pole.id}: $h "${pole[h]}" is $p',
+        line: pole.line,
+        poleId: pole.id,
+      ),
+];
 
 /// Pole IDs that are in the list more than one time.
 Set<String> duplicateIds(Iterable<Pole> poles) {
   final seen = <String>{};
-  return {for (final p in poles) if (!seen.add(p.id)) p.id};
+  return {
+    for (final p in poles)
+      if (!seen.add(p.id)) p.id,
+  };
 }
 
 /// `config-<PoleID>.txt` text: KEY=value lines with CRLF. UDP_PORT_TYPE is lower case.
