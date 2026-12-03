@@ -105,7 +105,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
@@ -249,7 +249,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
@@ -413,7 +413,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
@@ -503,7 +503,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
@@ -674,7 +674,7 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
