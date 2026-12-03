@@ -46,7 +46,7 @@ jobs:
         if: env.RUN == 'true'
         working-directory: ${{ github.workspace }}
         run: |
-          [ -f /.dockerenv ] || exit 0   # GitHub-hosted runner: nothing to do
+          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo unzip zip p7zip-full python3 libusb-1.0-0 >/dev/null

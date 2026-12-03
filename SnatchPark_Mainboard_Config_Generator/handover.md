@@ -47,6 +47,7 @@ SnatchPark_Mainboard_Config_Generator/
   - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
   - Targets: Android APK, Linux, Windows (user decision 2026-12-02). No macOS, iOS or web.
   - All jobs on self-hosted runners; GitHub billing does not block them.
+    User rule (2026-12-03): never use GitHub-hosted runners. Ask the user first if one is needed.
     Linux Runner 1–3: one Debian 13 VM (no sudo), jobs in `ubuntu:22.04` containers (root, glibc 2.35).
     Windows Runner 1–2: one Windows PC (12 cores, VS Community 2026). First step "Windows tools on PATH"
     adds Git Bash, 7-Zip and GitHub CLI (the runner `.path` file has the old PATH; `bash` there is WSL).
