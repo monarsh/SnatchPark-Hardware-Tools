@@ -618,7 +618,8 @@ jobs:
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
       - name: Upload
-        if: "!startsWith(github.ref, 'refs/tags/v') || matrix.app != 'config_generator'"
+        # Tag build: no artifact (quota). The Flutter Flasher is not in the release until phase 7.
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
           retention-days: 3
