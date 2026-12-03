@@ -46,7 +46,7 @@ SnatchPark_Mainboard_Config_Generator/
   Linux runner VM (container volume `/ci-artifacts`, newest 10 runs per branch, owner uid 1000).
   Windows jobs are on another network: they upload to the private draft release `ci-windows-relay`
   (asset prefix <run id>--); job `relay-windows` downloads them into the same VM folder and deletes
-  them from the draft. Secret CI_ARTIFACTS_SSH_KEY (and ~/.snatchpark/ci-ssh/) is unused.
+  them from the draft. (The SSH key and secret CI_ARTIFACTS_SSH_KEY were deleted 2026-12-03.)
   No GitHub artifacts are used now.
 - Release files:
   - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
