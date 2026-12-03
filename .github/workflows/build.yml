@@ -199,25 +199,21 @@ jobs:
           chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
           ls -l "$D"
 
-      # Windows runners: copy the packages over SSH to the same folder on the Linux runner VM
-      # (local network; the Windows PC makes the connection). Key: secret CI_ARTIFACTS_SSH_KEY.
-      - name: Save to the runner folder (SSH)
+      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
+      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
+      - name: Save to the runner folder (relay)
         if: runner.os == 'Windows'
         env:
-          SSH_KEY: ${{ secrets.CI_ARTIFACTS_SSH_KEY }}
-          HOST: user@192.168.70.246
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           shopt -s nullglob
           FILES=(package/*.zip package/*.tar.gz)
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          [ -n "$SSH_KEY" ] || { echo "::error::Secret CI_ARTIFACTS_SSH_KEY is not set."; exit 1; }
-          K="$RUNNER_TEMP/ci_key"; printf '%s\n' "$SSH_KEY" > "$K"; chmod 600 "$K"
-          trap 'rm -f "$K"' EXIT
-          O=(-i "$K" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts")
-          D="/home/user/ci-artifacts/$GITHUB_REF_NAME/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          ssh "${O[@]}" "$HOST" "mkdir -p '$D'"
-          scp "${O[@]}" "${FILES[@]}" "$HOST:$D/"
-          ssh "${O[@]}" "$HOST" "ls -l '$D'"
+          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
+          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
+          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
+          rm -rf "$T"
 
   flasher:
     name: Flasher (${{ matrix.label }})
@@ -396,25 +392,21 @@ jobs:
           chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
           ls -l "$D"
 
-      # Windows runners: copy the packages over SSH to the same folder on the Linux runner VM
-      # (local network; the Windows PC makes the connection). Key: secret CI_ARTIFACTS_SSH_KEY.
-      - name: Save to the runner folder (SSH)
+      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
+      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
+      - name: Save to the runner folder (relay)
         if: runner.os == 'Windows'
         env:
-          SSH_KEY: ${{ secrets.CI_ARTIFACTS_SSH_KEY }}
-          HOST: user@192.168.70.246
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           shopt -s nullglob
           FILES=(package/*.zip package/*.tar.gz)
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          [ -n "$SSH_KEY" ] || { echo "::error::Secret CI_ARTIFACTS_SSH_KEY is not set."; exit 1; }
-          K="$RUNNER_TEMP/ci_key"; printf '%s\n' "$SSH_KEY" > "$K"; chmod 600 "$K"
-          trap 'rm -f "$K"' EXIT
-          O=(-i "$K" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts")
-          D="/home/user/ci-artifacts/$GITHUB_REF_NAME/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          ssh "${O[@]}" "$HOST" "mkdir -p '$D'"
-          scp "${O[@]}" "${FILES[@]}" "$HOST:$D/"
-          ssh "${O[@]}" "$HOST" "ls -l '$D'"
+          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
+          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
+          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
+          rm -rf "$T"
 
   # ---------------- Flutter (see PLAN_Flutter.md) ----------------
   flutter-test:
@@ -680,25 +672,65 @@ jobs:
           chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
           ls -l "$D"
 
-      # Windows runners: copy the packages over SSH to the same folder on the Linux runner VM
-      # (local network; the Windows PC makes the connection). Key: secret CI_ARTIFACTS_SSH_KEY.
-      - name: Save to the runner folder (SSH)
+      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
+      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
+      - name: Save to the runner folder (relay)
         if: runner.os == 'Windows'
         env:
-          SSH_KEY: ${{ secrets.CI_ARTIFACTS_SSH_KEY }}
-          HOST: user@192.168.70.246
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           shopt -s nullglob
           FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          [ -n "$SSH_KEY" ] || { echo "::error::Secret CI_ARTIFACTS_SSH_KEY is not set."; exit 1; }
-          K="$RUNNER_TEMP/ci_key"; printf '%s\n' "$SSH_KEY" > "$K"; chmod 600 "$K"
-          trap 'rm -f "$K"' EXIT
-          O=(-i "$K" -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$RUNNER_TEMP/known_hosts")
-          D="/home/user/ci-artifacts/$GITHUB_REF_NAME/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          ssh "${O[@]}" "$HOST" "mkdir -p '$D'"
-          scp "${O[@]}" "${FILES[@]}" "$HOST:$D/"
-          ssh "${O[@]}" "$HOST" "ls -l '$D'"
+          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
+          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
+          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
+          rm -rf "$T"
+
+  # Move the Windows packages from the draft "ci-windows-relay" to /home/user/ci-artifacts on the VM.
+  relay-windows:
+    name: Windows packages to the runner folder
+    needs: [build, flasher, flutter-build]
+    if: ${{ !cancelled() }}
+    runs-on: [self-hosted, Linux, X64]
+    container:
+      image: ubuntu:22.04
+      volumes: ["/home/user/ci-artifacts:/ci-artifacts"]
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Container setup
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
+
+      - name: Move files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          P="$GITHUB_RUN_ID--"
+          mapfile -t A < <(gh release view ci-windows-relay --json assets -q ".assets[].name | select(startswith(\"$P\"))")
+          [ ${#A[@]} -gt 0 ] || { echo "No Windows files for this run."; exit 0; }
+          B="/ci-artifacts/$GITHUB_REF_NAME"
+          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          mkdir -p "$D"
+          for a in "${A[@]}"; do
+            gh release download ci-windows-relay -p "$a" -D "$D" --clobber
+            mv "$D/$a" "$D/${a#"$P"}"
+            gh release delete-asset ci-windows-relay "$a" --yes
+          done
+          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
+          chown -R 1000:1000 /ci-artifacts
+          ls -l "$D"
 
   release:
     name: Publish GitHub Release

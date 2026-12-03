@@ -44,9 +44,9 @@ SnatchPark_Mainboard_Config_Generator/
   at 4.3 GB). Job `release` publishes the draft only when all builds pass; else it stays a draft.
   Linux jobs also save every package to `/home/user/ci-artifacts/<branch|tag>/<run>-<sha7>/` on the
   Linux runner VM (container volume `/ci-artifacts`, newest 10 runs per branch, owner uid 1000).
-  Windows jobs copy to the same folder with ssh/scp (Git for Windows) to user@192.168.70.246
-  (local network). Private key: secret CI_ARTIFACTS_SSH_KEY; backup in ~/.snatchpark/ci-ssh/ on the
-  dev PC; public key in /home/user/.ssh/authorized_keys on the VM. The VM IP must stay fixed.
+  Windows jobs are on another network: they upload to the private draft release `ci-windows-relay`
+  (asset prefix <run id>--); job `relay-windows` downloads them into the same VM folder and deletes
+  them from the draft. Secret CI_ARTIFACTS_SSH_KEY (and ~/.snatchpark/ci-ssh/) is unused.
   No GitHub artifacts are used now.
 - Release files:
   - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
