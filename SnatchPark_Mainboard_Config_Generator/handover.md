@@ -42,7 +42,9 @@ SnatchPark_Mainboard_Config_Generator/
 - Tag build (2026-12-03): job `draft` makes a draft release first. Each build job uploads its package
   to it with `gh release upload` (release files do not use the Actions artifact quota, which was full
   at 4.3 GB). Job `release` publishes the draft only when all builds pass; else it stays a draft.
-  Builds without a tag upload artifacts kept 3 days.
+  Linux jobs also save every package to `/home/user/ci-artifacts/<branch|tag>/<run>-<sha7>/` on the
+  Linux runner VM (container volume `/ci-artifacts`, newest 10 runs per branch, owner uid 1000).
+  Windows jobs: GitHub artifacts (3 days) until a share from the Windows PC to the VM is ready.
 - Release files:
   - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
   - Targets: Android APK, Linux, Windows (user decision 2026-12-02). No macOS, iOS or web.

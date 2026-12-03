@@ -65,7 +65,7 @@ jobs:
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
+          - { os: [self-hosted, Linux, X64], label: Linux, container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
           - { os: [self-hosted, Windows, X64], label: Windows }
     defaults:
       run:
@@ -184,8 +184,23 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
+      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
+      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
+      - name: Save to the runner folder
+        if: runner.os == 'Linux'
+        run: |
+          shopt -s nullglob
+          FILES=(package/*.zip package/*.tar.gz)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          B="/ci-artifacts/$GITHUB_REF_NAME"
+          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
+          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
+          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
+          ls -l "$D"
+
       - name: Upload
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && runner.os == 'Windows' }}
         uses: actions/upload-artifact@v4
         with:
           retention-days: 3
@@ -209,7 +224,7 @@ jobs:
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: [self-hosted, Linux, X64], label: Linux, container: "ubuntu:22.04" }
+          - { os: [self-hosted, Linux, X64], label: Linux, container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
           - { os: [self-hosted, Windows, X64], label: Windows }
     defaults:
       run:
@@ -357,8 +372,23 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
+      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
+      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
+      - name: Save to the runner folder
+        if: runner.os == 'Linux'
+        run: |
+          shopt -s nullglob
+          FILES=(package/*.zip package/*.tar.gz)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          B="/ci-artifacts/$GITHUB_REF_NAME"
+          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
+          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
+          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
+          ls -l "$D"
+
       - name: Upload
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && runner.os == 'Windows' }}
         uses: actions/upload-artifact@v4
         with:
           retention-days: 3
@@ -459,11 +489,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
-          - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
+          - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
           - { app: config_generator, target: windows, os: [self-hosted, Windows, X64] }
-          - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
-          - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: "ubuntu:22.04" }
+          - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
+          - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
           - { app: flasher, target: windows, os: [self-hosted, Windows, X64] }
     defaults:
       run:
@@ -617,9 +647,24 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
+      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
+      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
+      - name: Save to the runner folder
+        if: runner.os == 'Linux'
+        run: |
+          shopt -s nullglob
+          FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          B="/ci-artifacts/$GITHUB_REF_NAME"
+          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
+          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
+          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
+          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
+          ls -l "$D"
+
       - name: Upload
-        # Tag build: no artifact (quota). The Flutter Flasher is not in the release until phase 7.
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        # Windows only (Linux saves to the runner folder). Tag build: no artifact (quota).
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && runner.os == 'Windows' }}
         uses: actions/upload-artifact@v4
         with:
           retention-days: 3
