@@ -13,8 +13,51 @@ env:
   FLUTTER_VERSION: "3.50.1"
 
 jobs:
+  # Tag build: make the draft release first. The build jobs upload their packages to it.
+  draft:
+    name: Draft GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, Linux, X64]
+    container: ubuntu:22.04
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Container setup
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends git curl ca-certificates >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
+          git config --global --add safe.directory '*'
+
+      - uses: actions/checkout@v4
+
+      - name: Create draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          sed "s/{TAG}/$GITHUB_REF_NAME/g" .github/release_notes.md > "$RUNNER_TEMP/notes.md"
+          # A tag with "-" (for example v1.0.0-rc1) makes a pre-release.
+          PRE=; [[ "$GITHUB_REF_NAME" == *-* ]] && PRE=--prerelease
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME exists (rerun). Keep it."
+          else
+            gh release create "$GITHUB_REF_NAME" --draft --verify-tag $PRE \
+              --title "SnatchPark Hardware Tools $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
+
   build:
     name: Config Generator (${{ matrix.label }})
+    needs: [draft]
+    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
+    permissions:
+      contents: write
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     strategy:
@@ -66,6 +109,9 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
           git config --global --add safe.directory '*'
 
       - uses: actions/checkout@v4
@@ -125,9 +171,24 @@ jobs:
           fi
           ls -l
 
+      # Tag build: upload to the draft release (release files do not use the artifact quota).
+      # Other builds: artifact, kept 3 days.
+      - name: Upload to the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          FILES=(package/*.zip package/*.tar.gz)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
+
       - name: Upload
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: SnatchPark_Mainboard_Config_Generator-${{ matrix.label }}
           path: |
             SnatchPark_Mainboard_Config_Generator/package/*.zip
@@ -136,6 +197,8 @@ jobs:
 
   flasher:
     name: Flasher (${{ matrix.label }})
+    needs: [draft]
+    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     # The CLI bundles are in a draft release. Only a token with push access can read a draft.
@@ -281,9 +344,24 @@ jobs:
           fi
           ls -l
 
+      # Tag build: upload to the draft release (release files do not use the artifact quota).
+      # Other builds: artifact, kept 3 days.
+      - name: Upload to the draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          FILES=(package/*.zip package/*.tar.gz)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
+
       - name: Upload
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
         uses: actions/upload-artifact@v4
         with:
+          retention-days: 3
           name: SnatchPark_Mainboard_Flasher-${{ matrix.label }}
           path: |
             SnatchPark_Mainboard_Flasher/package/*.zip
@@ -293,6 +371,8 @@ jobs:
   # ---------------- Flutter (see PLAN_Flutter.md) ----------------
   flutter-test:
     name: Flutter tests and fixtures
+    needs: [draft]
+    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
     runs-on: [self-hosted, Linux, X64]
     container: ubuntu:22.04
     defaults:
@@ -337,6 +417,9 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
           git config --global --add safe.directory '*'
 
       - uses: actions/checkout@v4
@@ -365,7 +448,10 @@ jobs:
 
   flutter-build:
     name: Flutter ${{ matrix.app }} (${{ matrix.target }})
-    needs: flutter-test
+    needs: [draft, flutter-test]
+    if: ${{ !cancelled() && needs.draft.result != 'failure' && needs.flutter-test.result == 'success' }}
+    permissions:
+      contents: write
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     # The flasher has no iOS and no web build (no ST-LINK USB access there).
@@ -421,6 +507,9 @@ jobs:
           export DEBIAN_FRONTEND=noninteractive
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
+          apt-get update -qq && apt-get install -y -qq gh >/dev/null
           git config --global --add safe.directory '*'
 
       - uses: actions/checkout@v4
@@ -515,18 +604,33 @@ jobs:
           esac
           ls -l "$OUT"
 
+      # Tag build: upload to the draft release (release files do not use the artifact quota).
+      # Other builds: artifact, kept 3 days.
+      - name: Upload to the draft release
+        if: startsWith(github.ref, 'refs/tags/v') && matrix.app == 'config_generator'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          shopt -s nullglob
+          FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
+          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
+          for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
+
       - name: Upload
+        if: "!startsWith(github.ref, 'refs/tags/v') || matrix.app != 'config_generator'"
         uses: actions/upload-artifact@v4
         with:
-          # The release takes Flutter-config_generator-*. The Flutter Flasher waits for phase 7.
+          retention-days: 3
+          # The release has only the Flutter Config Generator. The Flutter Flasher waits for phase 7.
           name: Flutter-${{ matrix.app }}-${{ matrix.target }}
           path: flutter-package/*
           if-no-files-found: error
 
   release:
-    name: GitHub Release
+    name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, flasher, flutter-test, flutter-build]
+    needs: [draft, build, flasher, flutter-test, flutter-build]
     runs-on: [self-hosted, Linux, X64]
     container: ubuntu:22.04
     permissions:
@@ -578,31 +682,11 @@ jobs:
           apt-get update -qq && apt-get install -y -qq gh >/dev/null
           git config --global --add safe.directory '*'
 
-      - uses: actions/checkout@v4
-
-      # PySide6 packages: Config Generator (Fallback) and Flasher.
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-          pattern: SnatchPark_Mainboard_*
-          merge-multiple: true
-
-      # Flutter Config Generator: Android, Linux, Windows.
-      - uses: actions/download-artifact@v4
-        with:
-          path: assets
-          pattern: Flutter-config_generator-*
-          merge-multiple: true
-
-      - name: Create release
+      # All builds passed: publish the draft. A failed build leaves the release as a draft.
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          ls -l assets
-          sed "s/{TAG}/$GITHUB_REF_NAME/g" .github/release_notes.md > "$RUNNER_TEMP/notes.md"
-          # A tag with "-" (for example v1.0.0-rc1) makes a pre-release.
-          PRE=; [[ "$GITHUB_REF_NAME" == *-* ]] && PRE=--prerelease
-          gh release create "$GITHUB_REF_NAME" assets/* $PRE \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "SnatchPark Hardware Tools $GITHUB_REF_NAME" \
-            --notes-file "$RUNNER_TEMP/notes.md"
+          gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name'
+          gh release edit "$GITHUB_REF_NAME" --draft=false
