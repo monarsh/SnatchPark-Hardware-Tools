@@ -91,12 +91,34 @@ class FileError(Exception):
 
 # Boards: name in the GUI -> (file name part, device ID, uses Internal Config, server display type).
 # The 10 Inch LCD Version reads its config from the SD card, so it has no Internal Config.
-# File names: V<version>_<Region>_<file name part>.hex or .bin (see HexBinFiles).
+# File names: V<version>_<Region>_<file name part>.hex or .bin (see FirmwareFiles).
 BOARDS = {
     "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413, True, "4 Inch LCD"),
     "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419, False, "10 Inch LCD"),
 }
-FIRMWARE_DIR = "HexBinFiles"
+FIRMWARE_DIR = "FirmwareFiles"
+OLD_FIRMWARE_DIR = "HexBinFiles"          # name before v1.1: renamed at start
+CONFIG_DIR = "InternalConfigs"            # FirmwareFiles/InternalConfigs: InternalConfig-<ID>.hex
+
+
+def firmware_dir(base):
+    """FirmwareFiles in base. An old HexBinFiles folder there is renamed to FirmwareFiles."""
+    new, old = Path(base) / FIRMWARE_DIR, Path(base) / OLD_FIRMWARE_DIR
+    if not new.exists() and old.is_dir():
+        try:
+            old.rename(new)
+        except OSError:
+            return old
+    return new
+
+
+def config_files(folder):
+    """Internal config files in folder (InternalConfig-<ID>.hex and config-<ID>.txt), by name."""
+    folder = Path(folder)
+    if not folder.is_dir():
+        return []
+    return sorted((f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in (".hex", ".txt")),
+                  key=lambda f: f.name.lower())
 
 
 VERSION_RE = re.compile(r"(?<![0-9A-Za-z.])[vV]?(\d+(?:\.\d+){1,3})(?![0-9.])")
@@ -455,7 +477,7 @@ def read_metadata(sector):
 def app_dir():
     """Program folder. For a macOS .app it is the folder that holds the .app.
 
-    HexBinFiles, STM32CubeProgrammer and Backups are next to the .app, not in it.
+    FirmwareFiles, STM32CubeProgrammer and Backups are next to the .app, not in it.
     """
     if not getattr(sys, "frozen", False):
         return Path(__file__).parent
@@ -470,7 +492,7 @@ def is_translocated():
     """True when macOS runs the .app from a random read-only copy (App Translocation).
 
     It happens when the downloaded folder still has the quarantine flag. The program
-    then cannot find HexBinFiles or STM32CubeProgrammer next to the .app.
+    then cannot find FirmwareFiles or STM32CubeProgrammer next to the .app.
     """
     return sys.platform == "darwin" and "/AppTranslocation/" in str(Path(sys.executable).resolve())
 

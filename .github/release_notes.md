@@ -7,8 +7,8 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 | Windows | `-Windows.zip` | Unzip. Run `SnatchPark_Config_Generator.exe`. |
 | Linux | `-Linux.tar.gz` | Untar. Run `./SnatchPark_Config_Generator`. Needs GTK 3. |
 
-- Windows and Linux: the work folder holds `list.csv` and `Config_Files`. Change it with the folder button.
-- Phone: the files stay in the app. Use the ZIP button to get `list.csv` and `Config_Files`.
+- Windows and Linux: `list.csv` and `Config_Files` are in the program folder. Load another CSV with Load CSV. Change the folder with the folder button.
+- Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
 ## Config Generator Fallback (PySide6 + bash scripts)
 Files: `SnatchPark_Mainboard_Config_Generator-Fallback-{TAG}-<platform>`
@@ -23,3 +23,4 @@ Files: `SnatchPark_Mainboard_Flasher-{TAG}-<platform>`
 Each package has the flasher and STM32_Programmer_CLI. You do not need to install STM32CubeProgrammer.
 - Windows: unzip. Run the .exe.
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. See README.txt for the ST-LINK udev rule.
+- `FirmwareFiles` is empty. Click "Download Firmwares" first: it gets the firmwares and the internal config HEX files from the OTA server (API key needed).

@@ -10,15 +10,35 @@ const _folderKey = 'workFolder';
 
 bool get _desktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
+/// Desktop default: the program folder (list.csv and Config_Files next to the program).
+/// If that folder is not writable: Documents/SnatchPark Config Generator.
+Future<String> _defaultFolder() async {
+  if (_desktop) {
+    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    if (await _writable(exeDir)) return exeDir;
+    return '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}SnatchPark Config Generator';
+  }
+  return (await getApplicationDocumentsDirectory()).path;
+}
+
+/// True if the app can create the folder and write a file in it.
+Future<bool> _writable(String folder) async {
+  try {
+    await Directory(folder).create(recursive: true);
+    final f = File('$folder${Platform.pathSeparator}.snatchpark_write_test');
+    await f.writeAsString('ok', flush: true);
+    await f.delete();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 Future<Store> createStore() async {
   final prefs = await SharedPreferences.getInstance();
-  String folder;
-  if (_desktop) {
-    folder =
-        prefs.getString(_folderKey) ??
-        '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}SnatchPark Config Generator';
-  } else {
-    folder = (await getApplicationDocumentsDirectory()).path;
+  var folder = prefs.getString(_folderKey);
+  if (folder == null || !await _writable(folder)) {
+    folder = await _defaultFolder();
   }
   return IoStore(prefs, folder);
 }
@@ -37,8 +57,9 @@ class IoStore implements Store {
   @override
   String get location => _folder;
 
+  /// Desktop and Android: the user can select the folder for list.csv and Config_Files.
   @override
-  bool get canChooseFolder => _desktop;
+  bool get canChooseFolder => _desktop || Platform.isAndroid;
 
   @override
   Future<String?> readListCsv() async {
@@ -60,7 +81,11 @@ class IoStore implements Store {
         await _outDir.list().where((e) => e is File).cast<File>().toList()
           ..sort((a, b) => a.path.compareTo(b.path));
     for (final f in files) {
-      out[f.uri.pathSegments.last] = await f.readAsBytes();
+      try {
+        out[f.uri.pathSegments.last] = await f.readAsBytes();
+      } catch (_) {
+        // Android: a file from another app (or an old install) cannot be read.
+      }
     }
     return out;
   }
@@ -79,12 +104,29 @@ class IoStore implements Store {
 
   @override
   Future<bool> chooseFolder() async {
-    if (!_desktop) return false;
-    final uri = await FilePicker.pickDirectory(
-      dialogTitle: 'Work folder (list.csv and Config_Files)',
-    );
-    if (uri == null || uri.scheme != 'file') return false;
-    _folder = uri.toFilePath();
+    String? path;
+    if (_desktop) {
+      final uri = await FilePicker.pickDirectory(
+        dialogTitle: 'Work folder (list.csv and Config_Files)',
+      );
+      if (uri == null || uri.scheme != 'file') return false;
+      path = uri.toFilePath();
+    } else if (Platform.isAndroid) {
+      // Android: a file path (not the content:// URI), so dart:io can write there.
+      // Android 11+ lets the app write in Documents and Download.
+      // ignore: deprecated_member_use
+      path = await FilePicker.getDirectoryPath(
+        dialogTitle: 'Save folder (list.csv and Config_Files)',
+      );
+    }
+    if (path == null || path.isEmpty) return false;
+    if (!await _writable(path)) {
+      throw FileSystemException(
+        'The app cannot write in this folder. Select a folder in Documents or Download.',
+        path,
+      );
+    }
+    _folder = path;
     await _prefs.setString(_folderKey, _folder);
     return true;
   }

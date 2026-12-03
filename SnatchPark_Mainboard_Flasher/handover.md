@@ -13,7 +13,7 @@ SnatchPark_Mainboard_Flasher/
 ├── flasher_core.py                    flash map, HEX/BIN checks, CLI arguments
 ├── SnatchPark_Mainboard_Flasher.spec  PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png                 same as the Config Generator
-├── HexBinFiles/                       firmware V<ver>_<Region>_<Board>.hex/.bin (from the user, 12 files)
+├── FirmwareFiles/                       firmware V<ver>_<Region>_<Board>.hex/.bin (from the user, 12 files)
 ├── firmware_download.py               download all firmware from the OTA server (flasher API)
 ├── tools/download_firmware.py         same download from the command line (SNATCHPARK_FLASHER_KEY)
 ├── tools/make_cli_bundle.sh           makes the STM32_Programmer_CLI bundle zip
@@ -34,7 +34,7 @@ SnatchPark_Mainboard_Flasher/
 - Rules: start = sector start, Bootloader < 0x08004000, Update >= 0x08008000, Application > Update.
 - Addresses are saved with QSettings. "Default Setting" sets the default addresses, ticks
   Bootloader/Update/Application and unticks Internal Config.
-- All 12 files in `HexBinFiles` match the defaults (HEX ranges and BIN reset vectors checked).
+- All 12 files in `FirmwareFiles` match the defaults (HEX ranges and BIN reset vectors checked).
   Versions: Bootloader and Update V2.0.0, Application V7.1.2.
 - The old ANPR scatter files use Application 0x08080000. The new files use 0x08060000.
 
@@ -81,7 +81,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `-e <region sectors> -w <file> [addr for .bin] -v` for each region, then `-rst`.
 - File check: `.hex` data must be inside the region. `.bin` must fit, written at the region start.
 - Firmware group: Board + Format (HEX/BIN). No folder field: files always come from
-  `<app dir>/HexBinFiles` (or `<cwd>/HexBinFiles`). No files at start. Detect Board sets Board
+  `<app dir>/FirmwareFiles` (or `<cwd>/FirmwareFiles`). No files at start. Detect Board sets Board
   from the device ID and selects the files (`detected` flag). After that, a Board or Format
   change selects the files again. File paths and ticks are not saved.
   Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413, Internal Config),
@@ -107,11 +107,11 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - API: `SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md`. Base `https://fware.snatchpark.com/firmware`
   (env `SNATCHPARK_FIRMWARE_URL` changes it). `GET /api/flasher/firmwares`, `GET .../<id>/file`,
   header `Authorization: Bearer spf_...`.
-- "Download Firmware" button (background `QThread`, `DownloadWorker`). Key asked one time and saved
+- "Download Firmwares" button (background `QThread`, `DownloadWorker`). Key asked one time and saved
   in QSettings `server/key` (plain text). Config > Server Settings dialog: server URL (QSettings `server/url`, Default button, http(s) only) and API key (shown as spf_…XXXX, empty = keep, must start with spf_), Clear Key. 401 clears the key.
 - `download_all`: server `file_name` kept; same name = overwrite (`.part` then `os.replace`); other
   files stay; same SHA-256 = no download; checks SHA-256 (header and list) and CRC16.
-- `HexBinFiles/firmware_index.json`: server data per file name (kind, version, display_type, system,
+- `FirmwareFiles/firmware_index.json`: server data per file name (kind, version, display_type, system,
   sha256, ...). `firmware_files`, `file_version` and `file_device_id` use it when the file name has
   no region/board/version. display_type "4 Inch LCD" = F407, "10 Inch LCD" = F427.
 - Tested against the real server code on this PC (OTA back-end test harness + werkzeug):
@@ -179,7 +179,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   The Windows job needs `gh` on the Windows runner PC to download the bundle. It downloads the bundle
   `STM32CubeProgrammer-CLI-<matrix.label>.zip` and checks its version.
 - The PySide6 Flasher keeps its package name until the Flutter Flasher release (phase 7, then `-Fallback`).
-- Package: program + `README.txt` + `HexBinFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).
+- Package: program + `README.txt` + `FirmwareFiles/` + `STM32CubeProgrammer/` (Linux ~108 MB, Windows ~92 MB).
 - The package is in release v1.0.0 with the Config Generator.
 
 ## Tests done
@@ -190,7 +190,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Application CRC16: HEX and BIN give the same value (F407 0xD6BB, F427 0xCCBA).
 - Bundled CLI finds the ST-LINK/V2 (`-l st-link`).
 - PyInstaller test: CLI fails with the PyInstaller `LD_LIBRARY_PATH`, runs with `cli_environment()`.
-- CI package (Linux): CLI 2.24.0 runs from the package, `HexBinFiles` has 12 files.
+- CI package (Linux): CLI 2.24.0 runs from the package, `FirmwareFiles` has 12 files.
 
 ## Open problems
 - Sector 1 layout not checked against the firmware source (it is not on this PC).
@@ -199,3 +199,14 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Windows Flasher `.exe` not tested on a real Windows PC.
 - Windows needs the ST-LINK USB driver (STSW-LINK009) if the PC does not have it. Linux needs the udev rules.
 - Windows CLI DLL list is not checked. The script copies all `bin/*.dll`.
+
+## Changes 2026-12-03 (user test of v0.3.0-rc4)
+- `HexBinFiles` renamed to `FirmwareFiles` (code, CI, docs). `core.firmware_dir()` renames an old
+  `HexBinFiles` folder at start.
+- Button "Download Firmwares" moved before the Board label. It also downloads the internal configs
+  (`fwdl.download_configs`, HEX only, `GET /api/flasher/configs` + `/configs/<pole_id>/hex`,
+  `X-Config-CRC16` checked) into `FirmwareFiles/InternalConfigs`.
+- Internal Config row: `FileCombo` drop-down list of `FirmwareFiles/InternalConfigs` (nothing selected
+  at start), plus Browse....
+- The release package has an empty `FirmwareFiles/InternalConfigs` folder (CI: `mkdir`, no copy). The
+  repo `FirmwareFiles` keeps the 12 test files for development only.

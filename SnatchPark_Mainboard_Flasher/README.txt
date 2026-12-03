@@ -47,7 +47,7 @@ macOS:   double-click SnatchPark_Mainboard_Flasher.app
 1. Connect the ST-LINK to the mainboard SWD port. Power the board.
 2. Click "Detect Board". When the flasher starts, no files are selected.
    Detect Board sets Board from the MCU and selects the files from the
-   HexBinFiles folder next to the program:
+   FirmwareFiles folder next to the program:
      V<version>_Bootloader_<file name part>.<hex|bin>
      V<version>_Update_<file name part>.<hex|bin>
      V<version>_Application_<file name part>.<hex|bin>
@@ -58,27 +58,35 @@ macOS:   double-click SnatchPark_Mainboard_Flasher.app
 3. Select Format (HEX or BIN). The files change to the new format.
    You can also select other files with "Browse...".
 4. Untick the regions that you do not want to flash.
-   Internal Config: select config-<ID>.txt or InternalConfig-<ID>.hex
-   (from the Config Generator).
+   Internal Config: select InternalConfig-<ID>.hex in the drop-down list.
+   The list shows the files in FirmwareFiles/InternalConfigs (from
+   "Download Firmwares"). Nothing is selected at start. "Browse..." selects
+   another config-<ID>.txt or InternalConfig-<ID>.hex (from the Config Generator).
    Application: the version comes from the file name (V7.1.2_... -> 7.1.2).
    The flasher always writes the CRC16, size and version at 0x08005000 with
    the Application. A file name with no version cannot be flashed.
 5. Click "Flash Selected Regions".
 
-Download Firmware: downloads all firmware files from the SnatchPark server
-(https://fware.snatchpark.com/firmware) into the HexBinFiles folder. The first
+The release package has an empty FirmwareFiles folder. Click
+"Download Firmwares" first (it needs the flasher API key).
+
+Download Firmwares: downloads all firmware files from the SnatchPark server
+(https://fware.snatchpark.com/firmware) into the FirmwareFiles folder, and the
+internal config of every pole (InternalConfig-<ID>.hex only, no .txt) into
+FirmwareFiles/InternalConfigs. Each config is checked with its CRC16. The first
 time, it asks for the flasher API key (spf_...). An admin makes the key in
 Mainboard OTA Update: Settings > Mainboard flasher > New flasher key. Change the server URL
 or the key with Config > Server Settings. The Default button sets the URL above
 again. Clear Key deletes the saved key.
   - Files keep the server file name. A file with the same name is overwritten.
-  - Other files in HexBinFiles stay.
+  - Other files in FirmwareFiles stay.
   - A file that is already the same (SHA-256) is not downloaded again.
   - Each file is checked with its SHA-256 and CRC16 before it is saved.
   - The server data of each file (type, version, display) goes into
-    HexBinFiles/firmware_index.json. So a server file with any name shows in
+    FirmwareFiles/firmware_index.json. So a server file with any name shows in
     the correct list, with its version.
   - After Detect Board, the lists show the new files.
+  - An old HexBinFiles folder (before v1.1) is renamed to FirmwareFiles at start.
 
 Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,
 Application). Sector 1 is read to the Backups folder first. The board does not
@@ -97,7 +105,7 @@ Boards:
   10 Inch LCD Version   STM32F427IGT (ID 0x419)   file name part STM32F427IGT_10InchLCD
 
 Keep the STM32CubeProgrammer folder next to the program.
-macOS: HexBinFiles, STM32CubeProgrammer and Backups are next to the .app.
+macOS: FirmwareFiles, STM32CubeProgrammer and Backups are next to the .app.
 
 
 macOS first start (one time)

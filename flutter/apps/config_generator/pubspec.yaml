@@ -66,6 +66,8 @@ flutter:
   uses-material-design: true
   assets:
     - assets/icon.png
+    # Default pole list. Copied to the work folder at the first start (if it has no list.csv).
+    - assets/list.csv
 
   # To add assets to your application, add an assets section, like this:
   # assets:
