@@ -50,7 +50,8 @@ SnatchPark_Mainboard_Config_Generator/
     Linux Runner 1–3: one Debian 13 VM (no sudo), jobs in `ubuntu:22.04` containers (root, glibc 2.35).
     Windows Runner 1–2: one Windows PC (12 cores, VS Community 2026). First step "Windows tools on PATH"
     adds Git Bash, 7-Zip and GitHub CLI (the runner `.path` file has the old PATH; `bash` there is WSL).
-  - `v0.3.0-rc1` test release (Linux + Android, pre-release) passed 2026-12-02.
+  - `v0.3.0-rc4` pre-release (7 files: Android, Linux, Windows) passed 2026-12-03, run 47026174333.
+    rc1–rc3 were deleted. Old artifacts (4.3 GB) were deleted 2026-12-03 (quota was full).
   - This PySide6 tool as fallback: `SnatchPark_Mainboard_Config_Generator-Fallback-<tag>-<label>`.
   - PySide6 Flasher: `SnatchPark_Mainboard_Flasher-<tag>-<label>`.
 - Phase 3 release is not tested yet (Actions blocked by GitHub billing, 2026-12-02).

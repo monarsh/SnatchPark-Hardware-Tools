@@ -1,6 +1,6 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-02. Status: phases 0–2 done, phase 3 in test.
+Date: 2026-12-02. Status: phases 0–3 done (v0.3.0-rc4 pre-release passed 2026-12-03).
 
 ## Phase 3 status (2026-12-02)
 - Release job (tag `v*`) takes the PySide6 packages and the `Flutter-config_generator-*` artifacts.
