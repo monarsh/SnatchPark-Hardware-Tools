@@ -210,3 +210,19 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   at start), plus Browse....
 - The release package has an empty `FirmwareFiles/InternalConfigs` folder (CI: `mkdir`, no copy). The
   repo `FirmwareFiles` keeps the 12 test files for development only.
+
+## Dart flasher core (Flutter phase 4, 2026-12-03)
+Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/snatchpark_core`:
+- `lib/src/flasher/flash_map.dart`: sectors, `Region`, `makeRegions`, `parseFlashAddress`, `boards`.
+- `lib/src/flasher/firmware_file.dart`: Intel HEX reader, `checkFile`, versions, `firmwareFiles` (names +
+  `firmware_index.json`), `fileDeviceId`. Pure Dart: the app reads the files and passes the bytes.
+- `lib/src/flasher/sector1.dart`: `configArea`, `configBlob`, `configInfo`, `appImage`, `appMetadata`,
+  `buildSector1`, `readMetadata`.
+- `lib/src/flasher/cli_args.dart`: STM32_Programmer_CLI arguments, `parseDeviceId`.
+- `lib/src/flasher/firmware_download.dart`: `downloadAll`, `downloadConfigs` with `HttpTransport` and
+  `FileStore`; `lib/flasher_io.dart` has the dart:io versions (not for the web).
+- Fixtures: `tools/flasher_fixtures.py` (called by `make_fixtures.py`) writes `tests/fixtures/flasher`
+  (input files + `expected.json` from the Python core). `test/flasher_fixtures_test.dart` must give the
+  same results. `test/firmware_download_test.dart`: download rules with a fake server.
+- When `flasher_core.py` changes: change the Dart file too, then run `python3 tools/make_fixtures.py`.
+- Python fix: a server `file_name` or `pole_id` that is null is now "" (was the text "None").

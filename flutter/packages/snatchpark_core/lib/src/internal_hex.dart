@@ -123,7 +123,10 @@ String intelHex(List<int> data, int base) {
 }
 
 /// Make the Internal Config HEX from the bytes of a `config-<ID>.txt` file.
-InternalHex makeInternalHex(List<int> fileBytes, {int base = defaultInternalConfigAddress}) {
+InternalHex makeInternalHex(
+  List<int> fileBytes, {
+  int base = defaultInternalConfigAddress,
+}) {
   final payload = internalPayload(fileBytes);
   final n = payload.length;
   if (n > 65535 || base < 0 || base + n + 4 > 0x100000000) {
@@ -132,7 +135,13 @@ InternalHex makeInternalHex(List<int> fileBytes, {int base = defaultInternalConf
   final id = internalConfigId(fileBytes);
   final crc = crc16Modbus(payload);
   final data = [crc & 0xFF, crc >> 8, n & 0xFF, n >> 8, ...payload];
-  return InternalHex(id.isEmpty ? '0000' : id, safeFileId(id), payload, crc, intelHex(data, base));
+  return InternalHex(
+    id.isEmpty ? '0000' : id,
+    safeFileId(id),
+    payload,
+    crc,
+    intelHex(data, base),
+  );
 }
 
 /// Parse a hex address like "0x08004000" or "08004000". Throws FormatException.
