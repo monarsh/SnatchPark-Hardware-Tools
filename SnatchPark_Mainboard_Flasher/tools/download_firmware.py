@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Download all firmware files from the SnatchPark OTA server into HexBinFiles.
+"""Download all firmware files and internal config HEX files from the OTA server into FirmwareFiles.
 
 Usage:
   SNATCHPARK_FLASHER_KEY=spf_... python3 tools/download_firmware.py [FOLDER]
-  FOLDER default: HexBinFiles next to this tools folder.
+  FOLDER default: FirmwareFiles next to this tools folder.
   SNATCHPARK_FIRMWARE_URL changes the server (default https://fware.snatchpark.com/firmware).
 
-Same rules as the "Download Firmware" button: the server file name is kept, a
+Same rules as the "Download Firmwares" button: the server file name is kept, a
 file with the same name is overwritten, other files stay.
 """
 import os
@@ -22,15 +22,17 @@ def main():
     if not key:
         print("Set SNATCHPARK_FLASHER_KEY=spf_... first.")
         return 2
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "HexBinFiles"
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "FirmwareFiles"
     print(f"Download from {fwdl.BASE_URL} to {folder}")
     try:
         got, same, failed = fwdl.download_all(key, folder)
+        print(f"Firmwares: {got} new or changed, {same} same, {failed} failed.")
+        cgot, csame, cfailed = fwdl.download_configs(key, folder / fwdl.CONFIG_DIR)
+        print(f"Internal configs: {cgot} new or changed, {csame} same, {cfailed} failed.")
     except fwdl.DownloadError as e:
         print(f"FAIL  {e}")
         return 1
-    print(f"Done: {got} new or changed, {same} same, {failed} failed.")
-    return 1 if failed else 0
+    return 1 if failed or cfailed else 0
 
 
 if __name__ == "__main__":

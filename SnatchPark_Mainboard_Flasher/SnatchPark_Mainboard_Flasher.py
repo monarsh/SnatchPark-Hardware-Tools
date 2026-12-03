@@ -53,7 +53,13 @@ class DownloadWorker(QObject):
             got, same, failed = fwdl.download_all(
                 self.key, self.folder, self.base, log=self.line.emit,
                 progress=lambda n, t: self.step.emit(n, t), should_stop=lambda: self.stop)
-            self.line.emit(f"Download done: {got} new or changed, {same} same, {failed} failed.")
+            self.line.emit(f"Firmwares: {got} new or changed, {same} same, {failed} failed.")
+            # Internal configs: HEX files only, into FirmwareFiles/InternalConfigs.
+            cgot, csame, cfailed = fwdl.download_configs(
+                self.key, Path(self.folder) / fwdl.CONFIG_DIR, self.base, log=self.line.emit,
+                progress=lambda n, t: self.step.emit(n, t), should_stop=lambda: self.stop)
+            self.line.emit(f"Internal configs: {cgot} new or changed, {csame} same, {cfailed} failed.")
+            failed += cfailed
             self.done.emit("" if not failed else f"{failed} file(s) failed", 0)
         except fwdl.DownloadError as e:
             self.done.emit(str(e), e.status or 0)
@@ -70,13 +76,14 @@ class FileCombo(QComboBox):
         self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.setMinimumContentsLength(30)
 
-    def set_files(self, files):
+    def set_files(self, files, select_first=True, keep=""):
         self.blockSignals(True)
         self.clear()
         for f in files:
             self.addItem(Path(f).name, str(f))
             self.setItemData(self.count() - 1, str(f), Qt.ToolTipRole)
-        self.setCurrentIndex(0 if files else -1)
+        i = self.findData(str(keep)) if keep else -1
+        self.setCurrentIndex(i if i >= 0 else (0 if files and select_first else -1))
         self.blockSignals(False)
         self.setToolTip(self.text())
 
@@ -164,28 +171,29 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.device_label, 1)
         layout.addWidget(conn)
 
-        # Firmware: files come from the HexBinFiles folder next to the program.
+        # Firmware: files come from the FirmwareFiles folder next to the program.
         # No files at start. "Detect Board" sets Board and fills the files.
         fw = QGroupBox("Firmware")
         fl = QHBoxLayout(fw)
-        self.fw_dir = core.app_dir() / core.FIRMWARE_DIR
+        self.fw_dir = core.firmware_dir(core.app_dir())
         if not self.fw_dir.is_dir():
-            self.fw_dir = Path.cwd() / core.FIRMWARE_DIR
+            self.fw_dir = core.firmware_dir(Path.cwd())
         self.detected = False
         self.board = QComboBox()
         self.board.addItems(list(core.BOARDS))
         self.fmt = QComboBox()
         self.fmt.addItems(["HEX", "BIN"])
         self.fmt.setCurrentText(self.settings.value("fw/format", "HEX"))
+        self.download_btn = QPushButton("Download Firmwares")
+        self.download_btn.setToolTip(f"Download all firmware files and internal config HEX files from the server "
+                                     f"(Config > Server Settings) into {core.FIRMWARE_DIR}")
+        self.download_btn.clicked.connect(self.download_firmware)
+        fl.addWidget(self.download_btn)
+        fl.addSpacing(16)
         fl.addWidget(QLabel("Board:"))
         fl.addWidget(self.board)
         fl.addWidget(QLabel("Format:"))
         fl.addWidget(self.fmt)
-        self.download_btn = QPushButton("Download Firmware")
-        self.download_btn.setToolTip(f"Download all firmware files from the server (Config > Server Settings) "
-                                     f"into {core.FIRMWARE_DIR}")
-        self.download_btn.clicked.connect(self.download_firmware)
-        fl.addWidget(self.download_btn)
         fw_note = QLabel(f"Files from {core.FIRMWARE_DIR}. Click \"Detect Board\" to select them.")
         fw_note.setStyleSheet("color: #666;")
         fl.addSpacing(16)
@@ -229,8 +237,8 @@ class MainWindow(QMainWindow):
         # Internal Config row: sector 1, fixed address. Written with read-modify-write.
         r = 2
         self.cfg_enable = QCheckBox()
-        self.cfg_path = QLineEdit("")
-        self.cfg_path.setPlaceholderText("Select config-<ID>.txt or InternalConfig-<ID>.hex...")
+        # Drop-down list: files in FirmwareFiles/InternalConfigs (from "Download Firmwares"), or Browse...
+        self.cfg_path = FileCombo("Select InternalConfig-<ID>.hex, or Browse...")
         cfg_browse = self.cfg_browse = QPushButton("Browse...")
         self.cfg_check = QLabel("")
         self.cfg_check.setWordWrap(True)
@@ -246,7 +254,8 @@ class MainWindow(QMainWindow):
         grid.addWidget(cfg_browse, r, 6)
         grid.addWidget(self.cfg_check, r, 7)
         cfg_browse.clicked.connect(self.browse_config)
-        self.cfg_path.editingFinished.connect(self.check_config)
+        self.cfg_path.currentIndexChanged.connect(self.config_selected)
+        self.load_configs()
         self.cfg_addr.editingFinished.connect(self.check_config)
 
         # Application metadata in sector 1 (0x08005000): CRC16, size, version.
@@ -322,7 +331,7 @@ class MainWindow(QMainWindow):
         exit_action.triggered.connect(self.close)
         menu.addAction(exit_action)
 
-        # Config menu: the server API key for "Download Firmware".
+        # Config menu: the server API key for "Download Firmwares".
         config_menu = self.menuBar().addMenu("Config")
         key_action = QAction("Server Settings...", self)
         key_action.setMenuRole(QAction.NoRole)   # macOS: keep it in the Config menu
@@ -407,7 +416,7 @@ class MainWindow(QMainWindow):
         return (self.settings.value("server/url", "") or fwdl.BASE_URL).rstrip("/")
 
     def api_key_dialog(self):
-        """Config > Server Settings: server URL and API key for "Download Firmware"."""
+        """Config > Server Settings: server URL and API key for "Download Firmwares"."""
         saved = self.settings.value("server/key", "")
         dlg = QDialog(self)
         dlg.setWindowTitle("Server Settings")
@@ -474,7 +483,7 @@ class MainWindow(QMainWindow):
         if not key:
             return
         self.log.appendPlainText("")
-        self.log.appendPlainText(f"Download firmware from {self.server_url()} to {self.fw_dir}")
+        self.log.appendPlainText(f"Download firmwares and internal configs from {self.server_url()} to {self.fw_dir}")
         self.progress.setMaximum(1)
         self.progress.setValue(0)
         self.busy(True)
@@ -502,8 +511,9 @@ class MainWindow(QMainWindow):
             self.status.showMessage("Download failed")
         else:
             self.status.showMessage("Download complete")
-        # Show the new files in the lists (after Detect Board).
+        # Show the new files in the lists (after Detect Board) and the new internal configs.
         self.reload_firmware()
+        self.load_configs()
 
     # ---- Firmware folder ----
     def reload_firmware(self):
@@ -575,8 +585,23 @@ class MainWindow(QMainWindow):
             self.cfg_enable.setChecked(False)
         self.check_config()
 
+    def load_configs(self):
+        """Fill the Internal Config list from FirmwareFiles/InternalConfigs. Nothing is selected at start."""
+        keep = self.cfg_path.text()
+        files = core.config_files(self.fw_dir / core.CONFIG_DIR)
+        self.cfg_path.set_files(files, select_first=False, keep=keep)
+        if keep and self.cfg_path.text() != keep:
+            self.cfg_path.setText(keep)          # a Browse... file stays selected
+        self.check_config()
+
+    def config_selected(self, _index=0):
+        if self.cfg_path.text():
+            self.cfg_enable.setChecked(True)
+        self.cfg_path.setToolTip(self.cfg_path.text())
+        self.check_config()
+
     def browse_config(self):
-        start = self.cfg_path.text() or str(Path.cwd())
+        start = self.cfg_path.text() or str(self.fw_dir / core.CONFIG_DIR)
         path, _ = QFileDialog.getOpenFileName(
             self, "Select Internal Config file", start,
             "Internal Config (config-*.txt InternalConfig-*.hex *.txt *.hex);;All Files (*)")
@@ -745,7 +770,7 @@ class MainWindow(QMainWindow):
                 self.board.blockSignals(False)
                 self.update_board_ui()
                 self.log.appendPlainText(f"Board set to {board} from the device ID.")
-            # Select the files from HexBinFiles for this board.
+            # Select the files from FirmwareFiles for this board.
             self.detected = True
             self.load_firmware()
             self.log.appendPlainText(self.status.currentMessage())

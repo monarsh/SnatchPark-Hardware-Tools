@@ -340,7 +340,8 @@ jobs:
             exit 1
           fi
 
-      # One package: flasher program + HexBinFiles + STM32CubeProgrammer CLI + README.
+      # One package: flasher program + empty FirmwareFiles + STM32CubeProgrammer CLI + README.
+      # FirmwareFiles is empty in the package: the user clicks "Download Firmwares".
       - name: Package
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
@@ -351,7 +352,7 @@ jobs:
           else
             cp dist/* README.txt "package/$PKG/"
           fi
-          cp -r HexBinFiles "package/$PKG/"
+          mkdir -p "package/$PKG/FirmwareFiles/InternalConfigs"
           [ -d cli/STM32CubeProgrammer ] && cp -r cli/STM32CubeProgrammer "package/$PKG/"
           cd package
           if [ "$RUNNER_OS" == "Windows" ]; then
@@ -636,9 +637,12 @@ jobs:
               ditto -c -k --keepParent "$APP" "$OUT/$P-macOS.zip" ;;
             windows)
               mkdir -p pkg && cp -R build/windows/x64/runner/Release "pkg/$P-Windows"
+              # Config Generator: default list.csv next to the program (work folder).
+              if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Windows/"; fi
               (cd pkg && 7z a -tzip "$OUT/$P-Windows.zip" "$P-Windows" >/dev/null) ;;
             linux)
               mkdir -p pkg && cp -R build/linux/x64/release/bundle "pkg/$P-Linux"
+              if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Linux/"; fi
               tar -czf "$OUT/$P-Linux.tar.gz" -C pkg "$P-Linux" ;;
             web) (cd build/web && zip -qr "$OUT/$P-Web.zip" .) ;;
           esac

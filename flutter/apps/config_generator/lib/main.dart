@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'internal_tab.dart';
@@ -14,7 +15,11 @@ String get versionLabel =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final ws = Workspace(await createStore());
+  String? defaultCsv;
+  try {
+    defaultCsv = await rootBundle.loadString('assets/list.csv');
+  } catch (_) {}
+  final ws = Workspace(await createStore(), defaultCsv: defaultCsv);
   await ws.load();
   runApp(App(ws));
 }
@@ -25,11 +30,24 @@ class App extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    ThemeData theme(Brightness b) => ThemeData(
-      colorSchemeSeed: const Color(0xFF1565C0),
-      brightness: b,
-      useMaterial3: true,
-    );
+    ThemeData theme(Brightness b) {
+      final scheme = ColorScheme.fromSeed(
+        seedColor: const Color(0xFF1565C0),
+        brightness: b,
+      );
+      return ThemeData(
+        colorScheme: scheme,
+        useMaterial3: true,
+        // Selected row: dark blue with white text (easy to see).
+        listTileTheme: ListTileThemeData(
+          selectedTileColor: b == Brightness.light
+              ? const Color(0xFF0D47A1)
+              : const Color(0xFF1565C0),
+          selectedColor: Colors.white,
+        ),
+      );
+    }
+
     return MaterialApp(
       title: appTitle,
       theme: theme(Brightness.light),
@@ -84,8 +102,12 @@ class _HomePageState extends State<HomePage>
   }
 
   Future<void> _chooseFolder(BuildContext context) async {
-    if (await ws.chooseFolder() && context.mounted) {
-      showMessage(context, 'Work folder: ${ws.store.location}');
+    try {
+      if (await ws.chooseFolder() && context.mounted) {
+        showMessage(context, 'Save folder: ${ws.store.location}');
+      }
+    } catch (e) {
+      if (context.mounted) showMessage(context, '$e');
     }
   }
 
@@ -105,8 +127,12 @@ class _HomePageState extends State<HomePage>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    narrow ? 'Config Generator' : appTitle,
+                    appTitle,
+                    maxLines: narrow ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
+                    style: narrow
+                        ? Theme.of(context).textTheme.titleSmall
+                        : null,
                   ),
                   Text(
                     versionLabel,
@@ -120,7 +146,7 @@ class _HomePageState extends State<HomePage>
         actions: [
           if (ws.store.canChooseFolder)
             IconButton(
-              tooltip: 'Work folder',
+              tooltip: 'Save folder (list.csv and Config_Files)',
               icon: const Icon(Icons.folder_open),
               onPressed: () => _chooseFolder(context),
             ),

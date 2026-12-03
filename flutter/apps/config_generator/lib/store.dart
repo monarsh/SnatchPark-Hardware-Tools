@@ -1,8 +1,10 @@
 /// Where the app keeps list.csv and the Config_Files folder.
 ///
-/// Desktop: a work folder (default Documents/SnatchPark Config Generator, user can change it).
-///   The layout is the same as the PySide6 tool: list.csv + Config_Files/.
-/// Android, iOS: the app documents folder (iOS shows it in the Files app).
+/// Desktop: the program folder (if not writable: Documents/SnatchPark Config Generator).
+///   The user can select another folder. Layout as the PySide6 tool: list.csv + Config_Files/.
+/// Android: the app documents folder, or a folder the user selects (Documents, Download).
+/// iOS: the app documents folder (shown in the Files app).
+/// At the first start, the default list.csv (app asset) is written to the folder.
 /// Web: browser memory. list.csv is kept in the browser storage. Use Export ZIP to save files.
 library;
 

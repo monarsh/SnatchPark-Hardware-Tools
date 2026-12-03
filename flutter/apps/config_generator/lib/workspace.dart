@@ -27,9 +27,12 @@ class Report {
 }
 
 class Workspace extends ChangeNotifier {
-  Workspace(this.store);
+  Workspace(this.store, {this.defaultCsv});
 
   final Store store;
+
+  /// Default pole list (app asset). Written to the work folder when it has no list.csv.
+  final String? defaultCsv;
 
   /// SD Card tab rows. Rows with no Pole ID stay in the table but get no file.
   final List<Pole> poles = [];
@@ -43,7 +46,15 @@ class Workspace extends ChangeNotifier {
   String address = '0x08004000';
 
   Future<void> load() async {
-    final csv = await store.readListCsv();
+    var csv = await store.readListCsv();
+    if (csv == null && defaultCsv != null) {
+      csv = defaultCsv;
+      try {
+        await store.writeListCsv(csv!);
+      } catch (_) {
+        // Folder not writable: the table still shows the default list.
+      }
+    }
     if (csv != null) _setPoles(csv);
     await reloadConfigFiles();
   }

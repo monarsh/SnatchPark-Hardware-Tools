@@ -1,4 +1,4 @@
-"""Download all firmware files from the SnatchPark OTA server into HexBinFiles.
+"""Download all firmware files from the SnatchPark OTA server into FirmwareFiles.
 
 API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
   GET <base>/api/flasher/firmwares            list of all files, newest first
@@ -7,8 +7,12 @@ Every request sends "Authorization: Bearer spf_...".
 
 Files keep the server file name. A file with the same name is overwritten.
 Other files in the folder stay. The server data of each file (kind, version,
-display type, ...) goes into HexBinFiles/firmware_index.json, so the flasher
+display type, ...) goes into FirmwareFiles/firmware_index.json, so the flasher
 can list a file with any name under the correct region and board.
+
+Internal configs (HEX only): GET <base>/api/flasher/configs lists the pole configs,
+GET <base>/api/flasher/configs/<pole_id>/hex gives InternalConfig-<pole_id>.hex
+(X-Config-CRC16 header). They go into FirmwareFiles/InternalConfigs.
 """
 import hashlib
 import json
@@ -21,6 +25,7 @@ from pathlib import Path
 
 BASE_URL = os.environ.get("SNATCHPARK_FIRMWARE_URL", "https://fware.snatchpark.com/firmware")
 INDEX_NAME = "firmware_index.json"
+CONFIG_DIR = "InternalConfigs"
 USER_AGENT = "SnatchPark-Mainboard-Flasher"
 INDEX_KEYS = ("id", "kind", "version", "format", "file_size", "crc16", "sha256",
               "system", "display_type", "ota", "uploaded_at")
@@ -172,6 +177,68 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
             failed += 1
             log(f"FAIL  {name}: {e}")
     _save_index(folder, index)
+    if progress:
+        progress(len(items), len(items))
+    return downloaded, same, failed
+
+
+def list_configs(key, base=BASE_URL):
+    body, _ = _get(f"{base.rstrip('/')}/api/flasher/configs", key)
+    try:
+        items = json.loads(body)
+    except ValueError:
+        raise DownloadError("the server answer is not JSON") from None
+    if not isinstance(items, list):
+        raise DownloadError("the server answer is not a list")
+    return items
+
+
+def download_configs(key, folder, base=BASE_URL, log=print, progress=None, should_stop=None):
+    """Download the internal config HEX of every pole into folder. Returns (downloaded, same, failed).
+
+    Only InternalConfig-<pole_id>.hex is downloaded (no config-<ID>.txt).
+    A file with the same bytes is not written again. Other files stay.
+    """
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    items = list_configs(key, base)
+    log(f"Server has {len(items)} internal config(s).")
+    downloaded = same = failed = 0
+    for n, cfg in enumerate(items, 1):
+        if should_stop and should_stop():
+            log("Stopped.")
+            break
+        if progress:
+            progress(n - 1, len(items))
+        pole = str(cfg.get("pole_id", "")).strip() if isinstance(cfg, dict) else ""
+        if not pole or safe_name(pole) != pole:
+            log(f"SKIP  config without a valid pole_id: {cfg!r}")
+            failed += 1
+            continue
+        name = f"InternalConfig-{pole}.hex"
+        target = folder / name
+        try:
+            body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{urllib.parse.quote(pole)}/hex", key)
+            crc = headers.get("X-Config-CRC16")
+            if crc and int(str(crc), 16) != crc16_modbus(body):
+                raise DownloadError("CRC16 does not match")
+            if target.is_file() and target.read_bytes() == body:
+                same += 1
+                log(f"SAME  {name}")
+                continue
+            tmp = target.with_name(target.name + ".part")
+            tmp.write_bytes(body)
+            os.replace(tmp, target)
+            downloaded += 1
+            log(f"OK    {name} ({len(body)} bytes)")
+        except DownloadError as e:
+            failed += 1
+            log(f"FAIL  {name}: {e}")
+            if e.status in (401, 429):
+                raise
+        except OSError as e:
+            failed += 1
+            log(f"FAIL  {name}: {e}")
     if progress:
         progress(len(items), len(items))
     return downloaded, same, failed

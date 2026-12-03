@@ -32,6 +32,7 @@ class MemoryStore implements Store {
 const csv = 'Pole ID,System\r\n2016,anpr\r\n2018,gated\r\n';
 
 void main() {
+  defaultCsvTests();
   test('generate config files, then HEX', () async {
     final store = MemoryStore()..csv = csv;
     final ws = Workspace(store);
@@ -92,4 +93,21 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+}
+
+void defaultCsvTests() {
+  test('default list.csv is written when the folder has none', () async {
+    final store = MemoryStore();
+    final ws = Workspace(store, defaultCsv: 'Pole ID,System\n2016,anpr\n');
+    await ws.load();
+    expect(ws.poles.length, 1);
+    expect(store.csv, isNotNull);
+  });
+
+  test('an existing list.csv is kept', () async {
+    final store = MemoryStore()..csv = 'Pole ID\n1\n2\n';
+    final ws = Workspace(store, defaultCsv: 'Pole ID\n9\n');
+    await ws.load();
+    expect(ws.poles.length, 2);
+  });
 }
