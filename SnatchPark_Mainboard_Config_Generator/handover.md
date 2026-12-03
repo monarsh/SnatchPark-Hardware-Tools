@@ -39,7 +39,11 @@ SnatchPark_Mainboard_Config_Generator/
   Windows: `.zip`. Linux: `.tar.gz` (keeps the run permission).
 - Release: push a tag `v*` (for example `git tag v1.0.1 && git push origin v1.0.1`).
   A tag with `-` (for example `v0.3.0-rc1`) makes a pre-release. Notes: `.github/release_notes.md`.
-- The `release` job (needs `build`, `flasher`, `flutter-test`, `flutter-build`) uploads:
+- Tag build (2026-12-03): job `draft` makes a draft release first. Each build job uploads its package
+  to it with `gh release upload` (release files do not use the Actions artifact quota, which was full
+  at 4.3 GB). Job `release` publishes the draft only when all builds pass; else it stays a draft.
+  Builds without a tag upload artifacts kept 3 days.
+- Release files:
   - Flutter Config Generator: `SnatchPark_Mainboard_Config_Generator-<tag>-<Android.apk|Linux.tar.gz>`.
   - Targets: Android APK, Linux, Windows (user decision 2026-12-02). No macOS, iOS or web.
   - All jobs on self-hosted runners; GitHub billing does not block them.
