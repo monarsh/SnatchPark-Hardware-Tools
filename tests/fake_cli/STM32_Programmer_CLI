@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Fake STM32_Programmer_CLI for flasher flow tests. No hardware.
+
+Each call appends one JSON line to $FAKE_CLI_LOG: {"args": [...], "writes": {path: sha256}}.
+Output: a connect block with Device ID $FAKE_CLI_DEVICE (default 0x413).
+-r ADDR SIZE FILE writes SIZE bytes to FILE: bytes (i * 7 + 11) & 0xFF (as the fixtures).
+$FAKE_CLI_FAIL=1: print "Error: fake failure" and exit 1. =write: only calls with -w fail.
+"""
+import hashlib
+import json
+import os
+import sys
+
+args = sys.argv[1:]
+writes = {}
+i = 0
+while i < len(args):
+    if args[i] == "-w" and i + 1 < len(args):
+        p = args[i + 1]
+        try:
+            writes[p] = hashlib.sha256(open(p, "rb").read()).hexdigest()
+        except OSError as e:
+            writes[p] = f"missing: {e.strerror}"
+    i += 1
+log = os.environ.get("FAKE_CLI_LOG")
+if log:
+    with open(log, "a") as f:
+        f.write(json.dumps({"args": args, "writes": writes}) + "\n")
+
+dev = os.environ.get("FAKE_CLI_DEVICE", "0x413")
+print("      -------------------------------------------------------------------")
+print("                        STM32CubeProgrammer v2.24.0 (fake)")
+print("ST-LINK SN  : FAKE0001")
+print("Voltage     : 3.27V")
+print(f"Device ID   : {dev}")
+print("Device name : STM32F405xx/F415xx/F407xx/F417xx" if dev == "0x413" else "Device name : STM32F42xxx/F43xxx")
+print("Flash size  : 1 MBytes")
+fail = os.environ.get("FAKE_CLI_FAIL", "0")
+if fail == "1" or (fail == "write" and "-w" in args):
+    print("Error: fake failure")
+    sys.exit(1)
+i = 0
+while i < len(args):
+    a = args[i]
+    if a == "-r":
+        size = int(args[i + 2], 16)
+        with open(args[i + 3], "wb") as f:
+            f.write(bytes((n * 7 + 11) & 0xFF for n in range(size)))
+        print("Reading data done")
+        i += 3
+    elif a == "-e":
+        print("Erasing internal memory sector")
+    elif a == "-w":
+        print("File download complete")
+    elif a == "-v":
+        print("Download verified successfully")
+    i += 1
+sys.exit(0)

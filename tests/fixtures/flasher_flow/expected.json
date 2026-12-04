@@ -1,0 +1,516 @@
+{
+ "detect": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "Board set to 4 Inch LCD Version from the device ID."
+  ],
+  "messages": []
+ },
+ "detect_other_mcu": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "FAIL  Device ID 0x410 is not a SnatchPark mainboard MCU."
+  ],
+  "messages": []
+ },
+ "detect_under_reset": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=1800",
+     "mode=UR"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "Board set to 4 Inch LCD Version from the device ID."
+  ],
+  "messages": []
+ },
+ "erase": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=480",
+     "mode=HOTPLUG",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/before-erase.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=480",
+     "mode=HOTPLUG",
+     "-e",
+     "all"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "Sector 1 backup: <backups>/before-erase.bin",
+   "OK    Chip erased."
+  ],
+  "messages": []
+ },
+ "erase_no_board": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/before-erase.bin"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "FAIL  STM32_Programmer_CLI reported an error. See the log. Nothing was erased."
+  ],
+  "messages": []
+ },
+ "flash_10inch_ignores_config": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "0",
+     "-w",
+     "files/V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "files/V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex": "f8e97ecf3445e131e77122f359e4be12365eec254b1c46219c94849c4faf54e8"
+    }
+   }
+  ],
+  "log": [
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_all_hex_with_config": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=1800",
+     "mode=UR",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=1800",
+     "mode=UR",
+     "-q",
+     "-e",
+     "0",
+     "-w",
+     "files/V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-e",
+     "[2",
+     "6]",
+     "-w",
+     "files/V4.1.0_Update_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-e",
+     "[7",
+     "11]",
+     "-w",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "fb7f3eabdaa8739c609375ba1f466c3afbacf85910702e3892d502ad4b5e3c56",
+     "files/V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex": "e491b1b9c9e1fb9dcbae0eb92c6bf9025e543f322498aa2f0dc5035f9648b79f",
+     "files/V4.1.0_Update_STM32F407ZGT_4InchLCD.hex": "584e6a5d2facd54243358623bfbb4c0428503776435fba1bcf4758046d625c7f",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.hex": "c2e43b5587ae500d4d5a7fc59e34af5dc358728e3e7997391ce1c8f5fce5f4f1"
+    }
+   }
+  ],
+  "log": [
+   "Sector 1 backup: <backups>/read.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x6978, size 700, version '7.1.2'",
+   "Internal config    : ID 2016, 48 bytes, CRC 0xD54E at 0x08004004",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_app_bin_no_verify_no_reset": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "[7",
+     "11]",
+     "-w",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+     "0x08060000",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000"
+    ],
+    "writes": {
+     "<backups>/write.bin": "6b08f45c0c1c773e9c40aeba4f05005a39464bc2330bf52e9745baa33be79e20",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin": "0b87299c127a49fca1c41b999e12d20b990207ffcaca34aff279f76948be42b1"
+    }
+   }
+  ],
+  "log": [
+   "Sector 1 backup: <backups>/read.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x497C, size 256, version '7.1.2'",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_app_no_version": {
+  "calls": [],
+  "log": [],
+  "messages": [
+   "Application metadata: no version in the file name (for example V7.1.2_Application_....bin)"
+  ]
+ },
+ "flash_bad_config_address": {
+  "calls": [],
+  "log": [],
+  "messages": [
+   "Check File: Internal Config: Internal Config 0x08004006 is not a multiple of 4"
+  ]
+ },
+ "flash_boot_update_only": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "0",
+     "-w",
+     "files/V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-e",
+     "[2",
+     "6]",
+     "-w",
+     "files/V4.1.0_Update_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "files/V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex": "e491b1b9c9e1fb9dcbae0eb92c6bf9025e543f322498aa2f0dc5035f9648b79f",
+     "files/V4.1.0_Update_STM32F407ZGT_4InchLCD.hex": "584e6a5d2facd54243358623bfbb4c0428503776435fba1bcf4758046d625c7f"
+    }
+   }
+  ],
+  "log": [
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_cli_error": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "FAIL  STM32_Programmer_CLI reported an error. See the log. Nothing was written."
+  ],
+  "messages": []
+ },
+ "flash_config_txt_only": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "271f82ce6a05714779b620c48c06d1dd7298790a52cc3e228410d28250b048f6"
+    }
+   }
+  ],
+  "log": [
+   "Sector 1 backup: <backups>/read.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "Internal config    : ID 2016, 48 bytes, CRC 0xD54E at 0x0800501C",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_custom_addresses": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "[4",
+     "7]",
+     "-w",
+     "files/V4.2.0_Update_STM32F407ZGT_4InchLCD.hex",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "files/V4.2.0_Update_STM32F407ZGT_4InchLCD.hex": "64f944efc590b74188a6e0cbea4571941bc91a0a50ee0a860b276011acafaf00"
+    }
+   }
+  ],
+  "log": [
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_file_outside_region": {
+  "calls": [],
+  "log": [],
+  "messages": [
+   "Check File: Bootloader: data 0x08003FF0-0x0800400F is outside the region 0x08000000-0x08003FFF"
+  ]
+ },
+ "flash_nothing": {
+  "calls": [],
+  "log": [],
+  "messages": [
+   "Flash: Select at least one region and its file."
+  ]
+ },
+ "flash_write_error": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "[7",
+     "11]",
+     "-w",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+     "0x08060000",
+     "-v",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "028a10cbd9e503a7af1b181af39c9a59837f0326fcc87765896009d996ba8ff5",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin": "0b87299c127a49fca1c41b999e12d20b990207ffcaca34aff279f76948be42b1"
+    }
+   }
+  ],
+  "log": [
+   "Sector 1 backup: <backups>/read.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x497C, size 256, version '7.1.2'",
+   "Internal config    : ID 2016, 48 bytes, CRC 0xD54E at 0x08004004",
+   "FAIL  Flash failed. See the log.",
+   "      If sector 1 is empty now, flash the backup: <backups>/read.bin at 0x08004000"
+  ],
+  "messages": []
+ },
+ "flash_wrong_board_file": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "FAIL  Application: V8.0.0_Application_STM32F427IGT_10InchLCD.bin is for device 0x419, the board is 0x413. Nothing was written."
+  ],
+  "messages": []
+ },
+ "flash_wrong_mcu": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "FAIL  Application: V7.1.2_Application_STM32F407ZGT_4InchLCD.bin is for device 0x413, the board is 0x419. Nothing was written."
+  ],
+  "messages": []
+ }
+}

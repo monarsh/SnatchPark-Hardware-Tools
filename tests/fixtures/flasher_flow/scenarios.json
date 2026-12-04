@@ -1,0 +1,140 @@
+[
+ {
+  "name": "detect",
+  "action": "detect"
+ },
+ {
+  "name": "detect_under_reset",
+  "action": "detect",
+  "mode": "Under Reset",
+  "freq": 1800
+ },
+ {
+  "name": "detect_other_mcu",
+  "action": "detect",
+  "device": "0x410"
+ },
+ {
+  "name": "flash_all_hex_with_config",
+  "action": "flash",
+  "mode": "Under Reset",
+  "freq": 1800,
+  "files": {
+   "Bootloader": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "Update": "V4.1.0_Update_STM32F407ZGT_4InchLCD.hex",
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex"
+  },
+  "config": "InternalConfig-2016.hex"
+ },
+ {
+  "name": "flash_app_bin_no_verify_no_reset",
+  "action": "flash",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  },
+  "verify": false,
+  "reset": false
+ },
+ {
+  "name": "flash_config_txt_only",
+  "action": "flash",
+  "config": "config-2016.txt",
+  "config_addr": "0x0800501C"
+ },
+ {
+  "name": "flash_boot_update_only",
+  "action": "flash",
+  "files": {
+   "Bootloader": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "Update": "V4.1.0_Update_STM32F407ZGT_4InchLCD.hex"
+  }
+ },
+ {
+  "name": "flash_custom_addresses",
+  "action": "flash",
+  "starts": {
+   "Update": "0x08010000",
+   "Application": "0x08080000"
+  },
+  "files": {
+   "Update": "V4.2.0_Update_STM32F407ZGT_4InchLCD.hex"
+  }
+ },
+ {
+  "name": "flash_wrong_board_file",
+  "action": "flash",
+  "files": {
+   "Application": "V8.0.0_Application_STM32F427IGT_10InchLCD.bin"
+  }
+ },
+ {
+  "name": "flash_wrong_mcu",
+  "action": "flash",
+  "device": "0x419",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  }
+ },
+ {
+  "name": "flash_cli_error",
+  "action": "flash",
+  "fail": true,
+  "files": {
+   "Bootloader": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex"
+  }
+ },
+ {
+  "name": "flash_write_error",
+  "action": "flash",
+  "fail": "write",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  },
+  "config": "InternalConfig-2016.hex"
+ },
+ {
+  "name": "flash_file_outside_region",
+  "action": "flash",
+  "files": {
+   "Bootloader": "boot_into_config.hex"
+  }
+ },
+ {
+  "name": "flash_app_no_version",
+  "action": "flash",
+  "files": {
+   "Application": "Application_noversion.bin"
+  }
+ },
+ {
+  "name": "flash_nothing",
+  "action": "flash"
+ },
+ {
+  "name": "flash_10inch_ignores_config",
+  "action": "flash",
+  "board": "10 Inch LCD Version",
+  "device": "0x419",
+  "config": "InternalConfig-2016.hex",
+  "files": {
+   "Bootloader": "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex"
+  }
+ },
+ {
+  "name": "flash_bad_config_address",
+  "action": "flash",
+  "config": "InternalConfig-2016.hex",
+  "config_addr": "0x08004006"
+ },
+ {
+  "name": "erase",
+  "action": "erase",
+  "mode": "Hot Plug",
+  "freq": 480
+ },
+ {
+  "name": "erase_no_board",
+  "action": "erase",
+  "fail": true
+ }
+]

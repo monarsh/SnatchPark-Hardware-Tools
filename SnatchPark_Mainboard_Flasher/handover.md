@@ -226,3 +226,21 @@ Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/s
   same results. `test/firmware_download_test.dart`: download rules with a fake server.
 - When `flasher_core.py` changes: change the Dart file too, then run `python3 tools/make_fixtures.py`.
 - Python fix: a server `file_name` or `pole_id` that is null is now "" (was the text "None").
+
+## Flutter Flasher desktop (Flutter phase 5, 2026-12-04)
+- `snatchpark_core/lib/src/flasher/flash_flow.dart`: `Programmer` interface, `prepareFlash` (the checks and
+  message texts before Flash), `runDetect`, `runFlash`, `runErase` (same steps and log lines as PySide6).
+- `snatchpark_core/lib/flasher_io.dart`: `CliProgrammer` (runs STM32_Programmer_CLI, Backups files
+  `sector1-<time>-read/write/before-erase.bin`), `findCli` (same search order as PySide6), `appDir`.
+- `flutter/apps/flasher/lib/flasher_state.dart` + `main.dart`: the desktop screen (Connection, Firmware with
+  Download Firmwares, Regions, Internal Config drop-down, Verify/Reset, log, Server Settings). Phones show
+  "not ready yet" (USB flash is phase 6). Program file: `SnatchPark_Mainboard_Flasher`.
+- Flow test: `tests/fake_cli/STM32_Programmer_CLI` (python3) logs the arguments and the bytes it must write.
+  `tools/make_flow_fixture.py` (needs PySide6, not in CI) runs the PySide6 Flasher offscreen with the fake
+  CLI and writes `tests/fixtures/flasher_flow`. `snatchpark_core/test/flash_flow_test.dart` must give the
+  same CLI calls, written bytes, message boxes and result log lines (19 scenarios, Linux and macOS only).
+- When the PySide6 flow or its texts change: change `flash_flow.dart` too, then run
+  `python3 tools/make_flow_fixture.py`.
+- PySide6 fix: a CLI error with a known MCU now says "STM32_Programmer_CLI reported an error. See the log."
+  (was "Device ID 0x413 is not a SnatchPark mainboard MCU.").
+- Still to do: one real board flash with the Flutter Flasher (Linux or Windows).

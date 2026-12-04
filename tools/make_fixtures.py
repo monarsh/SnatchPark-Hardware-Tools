@@ -133,8 +133,12 @@ def build(dest):
     flasher_fixtures.build(dest)
 
 
+# Made by tools/make_flow_fixture.py (needs PySide6): not built or checked here.
+OWN_TOOL = ["flasher_flow"]
+
+
 def same_tree(a, b):
-    c = filecmp.dircmp(a, b)
+    c = filecmp.dircmp(a, b, ignore=OWN_TOOL)
     # Git does not store empty folders (for example expected/ of a refused input).
     def real(base, names):
         return [n for n in names if not ((base / n).is_dir() and not any((base / n).rglob("*")))]
@@ -157,7 +161,10 @@ def main():
                 sys.exit(1)
         print("fixtures OK")
         return
-    shutil.rmtree(OUT, ignore_errors=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    for old in OUT.iterdir():
+        if old.name not in OWN_TOOL:
+            shutil.rmtree(old) if old.is_dir() else old.unlink()
     build(OUT)
     n = sum(1 for _ in OUT.rglob("*") if _.is_file())
     print(f"wrote {n} files to {OUT.relative_to(ROOT)}")
