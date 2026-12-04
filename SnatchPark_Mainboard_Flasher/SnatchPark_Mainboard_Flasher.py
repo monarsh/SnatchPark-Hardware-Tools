@@ -737,7 +737,7 @@ class MainWindow(QMainWindow):
     def erase_checked(self, ok, text):
         dev_id = self.show_device(text)
         if not ok or dev_id not in core.DEVICE_IDS:
-            msg = "No board found." if dev_id is None else f"Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU."
+            msg = core.check_failed_message(dev_id)
             self.log.appendPlainText("FAIL  " + msg + " Nothing was erased.")
             self.status.showMessage("Erase failed")
             return
@@ -775,7 +775,7 @@ class MainWindow(QMainWindow):
             self.load_firmware()
             self.log.appendPlainText(self.status.currentMessage())
         elif dev_id is not None:
-            self.log.appendPlainText(f"FAIL  Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU.")
+            self.log.appendPlainText("FAIL  " + core.check_failed_message(dev_id))
         else:
             self.log.appendPlainText("FAIL  No board. Check the ST-LINK cable, board power, or try mode Under Reset.")
 
@@ -843,7 +843,7 @@ class MainWindow(QMainWindow):
     def flash_checked(self, ok, text):
         dev_id = self.show_device(text)
         if not ok or dev_id not in core.DEVICE_IDS:
-            msg = "No board found." if dev_id is None else f"Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU."
+            msg = core.check_failed_message(dev_id)
             self.log.appendPlainText("FAIL  " + msg + " Nothing was written.")
             self.status.showMessage("Flash failed")
             return

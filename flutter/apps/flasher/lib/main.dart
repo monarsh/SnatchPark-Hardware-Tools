@@ -1,23 +1,731 @@
+import 'dart:io';
+import 'dart:ui';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snatchpark_core/snatchpark_core.dart';
+
+import 'flasher_state.dart';
 
 const appTitle = 'SnatchPark Mainboard Flasher';
 // CI sets the version: flutter build --dart-define=APP_VERSION=1.0.0
 const appVersion = String.fromEnvironment('APP_VERSION', defaultValue: 'dev');
+String get versionLabel =>
+    RegExp(r'^\d').hasMatch(appVersion) ? 'v$appVersion' : appVersion;
 
-void main() => runApp(const App());
+const _green = Color(0xFF1A7F37);
+const _red = Color(0xFFC62828);
+const _grey = Color(0xFF666666);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+  final state = desktop
+      ? FlasherState(await SharedPreferences.getInstance())
+      : null;
+  runApp(App(state: state));
+}
 
 class App extends StatelessWidget {
-  const App({super.key});
+  const App({super.key, this.state});
+  final FlasherState? state;
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: appTitle,
-      theme: ThemeData(colorSchemeSeed: const Color(0xFF1565C0), useMaterial3: true),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('$appTitle $appVersion')),
-        body: const Center(child: Text('Phase 0: empty app.')),
+      theme: ThemeData(
+        colorSchemeSeed: const Color(0xFF1565C0),
+        useMaterial3: true,
+      ),
+      home: state == null ? const _NotYet() : HomePage(state!),
+    );
+  }
+}
+
+/// Android and iOS: flashing over USB comes in phase 6.
+class _NotYet extends StatelessWidget {
+  const _NotYet();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('$appTitle $appVersion')),
+    body: const Center(
+      child: Padding(
+        padding: EdgeInsets.all(24),
+        child: Text(
+          'Flashing from a phone (ST-LINK over USB OTG) is not ready yet.\n'
+          'Use the desktop Flasher.',
+          textAlign: TextAlign.center,
+        ),
+      ),
+    ),
+  );
+}
+
+class HomePage extends StatefulWidget {
+  const HomePage(this.s, {super.key});
+  final FlasherState s;
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  FlasherState get s => widget.s;
+  late final AppLifecycleListener _exit;
+  final _logScroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _exit = AppLifecycleListener(onExitRequested: _onExit);
+    s.addListener(_scrollLog);
+  }
+
+  @override
+  void dispose() {
+    _exit.dispose();
+    s.removeListener(_scrollLog);
+    super.dispose();
+  }
+
+  void _scrollLog() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_logScroll.hasClients) {
+        _logScroll.jumpTo(_logScroll.position.maxScrollExtent);
+      }
+    });
+  }
+
+  // ---- Dialogs ----
+  Future<bool> _ask(String title, String text) async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(title),
+          content: Text(text),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('No'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Yes'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  Future<void> _tell(String title, String text) => showDialog<void>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: Text(text),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+      ],
+    ),
+  );
+
+  /// Exit: stop a running flash only after a question. Ask before the Backups folder is deleted
+  /// when the last flash or erase failed (the backup can restore sector 1).
+  Future<AppExitResponse> _onExit() async {
+    if (s.busy) {
+      if (!await _ask('Exit', 'Flashing is running. Stop and exit?')) {
+        return AppExitResponse.cancel;
+      }
+      s.stop();
+    }
+    if (s.writeFailed && s.hasBackups) {
+      if (await _ask(
+        'Backups',
+        'The last flash or erase failed.\n\nKeep the sector 1 backup?\n${s.backupsDir}',
+      )) {
+        return AppExitResponse.exit;
+      }
+    }
+    s.removeBackups();
+    return AppExitResponse.exit;
+  }
+
+  Future<String?> _askKey() async {
+    final c = TextEditingController();
+    final key = await showDialog<String>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Server API Key'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Flasher API key (spf_...).\nMainboard OTA Update: Settings → Mainboard flasher → New flasher key.',
+            ),
+            TextField(controller: c, obscureText: true, autofocus: true),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(d),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, c.text.trim()),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+    if (key == null || key.isEmpty) return null;
+    if (!key.startsWith('spf_')) {
+      await _tell('Server API Key', 'A flasher API key starts with spf_.');
+      return null;
+    }
+    await s.setServer(s.prefs.getString('server/url') ?? '', key);
+    return key;
+  }
+
+  Future<void> _serverSettings() async {
+    final url = TextEditingController(
+      text: s.prefs.getString('server/url') ?? defaultFirmwareUrl,
+    );
+    final key = TextEditingController(text: s.apiKey);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Server Settings'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: url,
+                decoration: const InputDecoration(labelText: 'Server URL'),
+              ),
+              TextField(
+                controller: key,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Flasher API key (spf_...)',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => url.text = defaultFirmwareUrl,
+            child: const Text('Default'),
+          ),
+          TextButton(
+            onPressed: () => key.clear(),
+            child: const Text('Clear Key'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final k = key.text.trim();
+    if (k.isNotEmpty && !k.startsWith('spf_')) {
+      await _tell('Server Settings', 'A flasher API key starts with spf_.');
+      return;
+    }
+    await s.setServer(url.text, k);
+  }
+
+  // ---- Actions ----
+  Future<void> _download() async {
+    final key = s.apiKey.isNotEmpty ? s.apiKey : await _askKey();
+    if (key != null) await s.downloadFirmwares(key);
+  }
+
+  Future<void> _erase() async {
+    if (s.cli == null) return _tell('Error', 'STM32_Programmer_CLI not found.');
+    if (!await _ask(
+      'Erase Chip',
+      'Erase the full chip?\n\nAll regions are erased: Bootloader, Internal Config,\n'
+          'application metadata, Update and Application.\n'
+          'The board does not start until you flash it again.\n\n'
+          'Sector 1 (config and metadata) is read to the Backups folder first.\n'
+          'The Backups folder is deleted when you exit the flasher.',
+    )) {
+      return;
+    }
+    await s.eraseChip();
+  }
+
+  Future<void> _flash() async {
+    if (s.cli == null) return _tell('Error', 'STM32_Programmer_CLI not found.');
+    final FlashPlan plan;
+    try {
+      plan = s.prepare();
+    } on FlowWarning catch (w) {
+      return _tell(w.title, w.text);
+    }
+    if (!await _ask(
+      'Flash',
+      'Flash these regions?\n\n${plan.summary.join('\n')}',
+    )) {
+      return;
+    }
+    s.saveConnection();
+    await s.flash(plan);
+  }
+
+  Future<void> _browse(RegionRow row) async {
+    final f = await FilePicker.pickFiles(
+      dialogTitle: 'Select ${row.name} file',
+      type: FileType.custom,
+      allowedExtensions: ['hex', 'bin'],
+      initialDirectory: s.fwDir,
+    );
+    final path = f.isEmpty ? null : f.first.path;
+    if (path != null) s.selectFile(row, path, fromBrowse: true);
+  }
+
+  Future<void> _browseConfig() async {
+    final f = await FilePicker.pickFiles(
+      dialogTitle: 'Select Internal Config file',
+      type: FileType.custom,
+      allowedExtensions: ['txt', 'hex'],
+      initialDirectory: s.configDir,
+    );
+    final path = f.isEmpty ? null : f.first.path;
+    if (path != null) s.selectConfig(path, fromBrowse: true);
+  }
+
+  // ---- UI ----
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 72,
+          title: Row(
+            children: [
+              Image.asset('assets/icon.png', height: 48),
+              const SizedBox(width: 12),
+              const Text(appTitle),
+              const SizedBox(width: 12),
+              Text(versionLabel, style: Theme.of(context).textTheme.bodySmall),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Server Settings',
+              icon: const Icon(Icons.settings),
+              onPressed: s.busy ? null : _serverSettings,
+            ),
+          ],
+        ),
+        body: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _connection(),
+              _firmware(),
+              _regions(),
+              Row(
+                children: [
+                  _check(
+                    'Verify after write',
+                    s.verify,
+                    (v) => s.set(() => s.verify = v),
+                  ),
+                  _check(
+                    'Reset board after flash',
+                    s.reset,
+                    (v) => s.set(() => s.reset = v),
+                  ),
+                ],
+              ),
+              SizedBox(
+                height: 44,
+                child: FilledButton(
+                  onPressed: s.busy ? null : _flash,
+                  child: const Text('Flash Selected Regions'),
+                ),
+              ),
+              const SizedBox(height: 8),
+              LinearProgressIndicator(value: s.progress, minHeight: 8),
+              const SizedBox(height: 8),
+              const Text('Log:'),
+              Expanded(child: _log()),
+              const SizedBox(height: 4),
+              Text(
+                s.status,
+                style: Theme.of(context).textTheme.bodySmall,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
+
+  Widget _group(String title, Widget child) => Card(
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 6),
+          child,
+        ],
+      ),
+    ),
+  );
+
+  Widget _check(String label, bool value, void Function(bool) changed) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Checkbox(
+        value: value,
+        onChanged: s.busy ? null : (v) => changed(v ?? false),
+      ),
+      Text(label),
+      const SizedBox(width: 16),
+    ],
+  );
+
+  Widget _drop<T>(
+    T value,
+    List<T> items,
+    void Function(T) changed, {
+    String Function(T)? label,
+  }) => DropdownButton<T>(
+    value: value,
+    items: [
+      for (final i in items)
+        DropdownMenuItem(value: i, child: Text(label?.call(i) ?? '$i')),
+    ],
+    onChanged: s.busy ? null : (v) => v == null ? null : changed(v),
+  );
+
+  Widget _connection() => _group(
+    'Connection',
+    Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        const Text('Mode:'),
+        _drop(s.mode, modes, (v) => s.set(() => s.mode = v)),
+        const Text('Frequency (kHz):'),
+        _drop(s.freq, freqs, (v) => s.set(() => s.freq = v)),
+        OutlinedButton(
+          onPressed: s.busy ? null : s.detect,
+          child: const Text('Detect Board'),
+        ),
+        OutlinedButton(
+          onPressed: s.busy ? null : _erase,
+          child: const Text('Erase Chip', style: TextStyle(color: _red)),
+        ),
+        Text(s.deviceLabel),
+      ],
+    ),
+  );
+
+  Widget _firmware() => _group(
+    'Firmware',
+    Wrap(
+      spacing: 12,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Tooltip(
+          message:
+              'Download all firmware files and internal config HEX files from the server '
+              '(Server Settings) into $firmwareDirName',
+          child: OutlinedButton(
+            onPressed: s.busy ? null : _download,
+            child: const Text('Download Firmwares'),
+          ),
+        ),
+        const SizedBox(width: 4),
+        const Text('Board:'),
+        _drop(s.board, boards.keys.toList(), s.setBoard),
+        const Text('Format:'),
+        _drop(s.format, const ['HEX', 'BIN'], s.setFormat),
+        const Text(
+          'Files from $firmwareDirName. Click "Detect Board" to select them.',
+          style: TextStyle(color: _grey),
+        ),
+      ],
+    ),
+  );
+
+  Widget _checkText(Check c) => Text(
+    c.text,
+    style: TextStyle(color: c.note ? _grey : (c.ok == true ? _green : _red)),
+    maxLines: 3,
+    overflow: TextOverflow.ellipsis,
+  );
+
+  Widget _fileDrop(
+    List<String> files,
+    String value,
+    void Function(String) changed,
+    String hint,
+    bool enabled,
+  ) => DropdownButton<String>(
+    isExpanded: true,
+    value: files.contains(value) ? value : null,
+    hint: Text(hint, overflow: TextOverflow.ellipsis),
+    items: [
+      for (final f in files)
+        DropdownMenuItem(
+          value: f,
+          child: Tooltip(
+            message: f,
+            child: Text(baseName(f), overflow: TextOverflow.ellipsis),
+          ),
+        ),
+    ],
+    onChanged: s.busy || !enabled ? null : (v) => v == null ? null : changed(v),
+  );
+
+  TableRow _regionRow(RegionRow r) {
+    final reg = r.region;
+    final sec = reg?.sectorIndexes ?? const [];
+    return TableRow(
+      children: [
+        Checkbox(
+          value: r.enabled,
+          onChanged: s.busy ? null : (v) => s.set(() => r.enabled = v ?? false),
+        ),
+        Text(r.name),
+        _AddressField(
+          r.address,
+          enabled: !s.busy,
+          onDone: (t) {
+            r.address = t;
+            s.updateRegions();
+          },
+        ),
+        Text(reg == null ? '-' : '${reg.size ~/ 1024} KB'),
+        Text(
+          sec.isEmpty
+              ? '-'
+              : (sec.length == 1 ? '${sec.first}' : '${sec.first}-${sec.last}'),
+        ),
+        _fileDrop(
+          r.files,
+          r.path,
+          (v) => s.selectFile(r, v),
+          'Click Detect Board, or Browse...',
+          true,
+        ),
+        TextButton(
+          onPressed: s.busy ? null : () => _browse(r),
+          child: const Text('Browse...'),
+        ),
+        _checkText(r.check),
+      ],
+    );
+  }
+
+  TableRow _configRow() {
+    final uses = boardUsesConfig(s.board);
+    return TableRow(
+      children: [
+        Checkbox(
+          value: s.configEnabled,
+          onChanged: s.busy || !uses
+              ? null
+              : (v) => s.set(() => s.configEnabled = v ?? false),
+        ),
+        const Text('Internal Config'),
+        _AddressField(
+          s.configAddress,
+          enabled: !s.busy && uses,
+          onDone: (t) {
+            s.configAddress = t;
+            s.checkConfig();
+          },
+        ),
+        Text(s.configSize),
+        const Text('1'),
+        _fileDrop(
+          s.configFiles,
+          s.configPath,
+          s.selectConfig,
+          'Select InternalConfig-<ID>.hex, or Browse...',
+          uses,
+        ),
+        TextButton(
+          onPressed: s.busy || !uses ? null : _browseConfig,
+          child: const Text('Browse...'),
+        ),
+        _checkText(s.configCheck),
+      ],
+    );
+  }
+
+  Widget _regions() {
+    const bold = TextStyle(fontWeight: FontWeight.bold);
+    final rows = s.rows;
+    return _group(
+      'Regions',
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Table(
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            columnWidths: const {
+              0: FixedColumnWidth(48),
+              1: FixedColumnWidth(120),
+              2: FixedColumnWidth(130),
+              3: FixedColumnWidth(70),
+              4: FixedColumnWidth(70),
+              5: FlexColumnWidth(3),
+              6: FixedColumnWidth(100),
+              7: FlexColumnWidth(2),
+            },
+            children: [
+              const TableRow(
+                children: [
+                  Text('Flash', style: bold),
+                  Text('Region', style: bold),
+                  Text('Address', style: bold),
+                  Text('Size', style: bold),
+                  Text('Sectors', style: bold),
+                  Text('File', style: bold),
+                  SizedBox(),
+                  Text('Check', style: bold),
+                ],
+              ),
+              // Flash address order: Bootloader, Internal Config, Update, Application.
+              _regionRow(rows[0]),
+              _configRow(),
+              _regionRow(rows[1]),
+              _regionRow(rows[2]),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 12,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Text('Application version:'),
+              SizedBox(
+                width: 120,
+                child: Text(
+                  s.version.isEmpty ? 'from file name' : s.version,
+                  style: TextStyle(color: s.version.isEmpty ? _grey : null),
+                ),
+              ),
+              if (s.versionNote.isNotEmpty)
+                Text(s.versionNote, style: const TextStyle(color: _red)),
+              Text(
+                'With Application, the CRC16, size and version are written at ${hex8(metaAddr)}.',
+                style: const TextStyle(color: _grey),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  s.regionError != null
+                      ? '❌ ${s.regionError}'
+                      : 'Each region ends where the next one starts. Sector 1 (${hex8(configRegion.start)}) is '
+                            'read, changed and written back, so the config and the metadata stay.',
+                  style: TextStyle(color: s.regionError != null ? _red : _grey),
+                ),
+              ),
+              OutlinedButton(
+                onPressed: s.busy ? null : s.defaultSetting,
+                child: const Text('Default Setting'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _log() => Container(
+    decoration: BoxDecoration(
+      border: Border.all(color: Colors.black26),
+      borderRadius: BorderRadius.circular(4),
+    ),
+    child: SelectionArea(
+      child: ListView.builder(
+        controller: _logScroll,
+        padding: const EdgeInsets.all(8),
+        itemCount: s.logLines.length,
+        itemBuilder: (_, i) => Text(
+          s.logLines[i],
+          style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Address field: the value is used when the field loses focus or Enter is pressed.
+class _AddressField extends StatefulWidget {
+  const _AddressField(this.value, {required this.onDone, this.enabled = true});
+  final String value;
+  final void Function(String) onDone;
+  final bool enabled;
+  @override
+  State<_AddressField> createState() => _AddressFieldState();
+}
+
+class _AddressFieldState extends State<_AddressField> {
+  late final c = TextEditingController(text: widget.value);
+  final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(() {
+      if (!focus.hasFocus && c.text != widget.value) widget.onDone(c.text);
+    });
+  }
+
+  @override
+  void didUpdateWidget(_AddressField old) {
+    super.didUpdateWidget(old);
+    if (!focus.hasFocus && c.text != widget.value) c.text = widget.value;
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 8),
+    child: TextField(
+      controller: c,
+      focusNode: focus,
+      enabled: widget.enabled,
+      style: const TextStyle(fontFamily: 'monospace'),
+      decoration: const InputDecoration(isDense: true),
+      onSubmitted: widget.onDone,
+    ),
+  );
 }

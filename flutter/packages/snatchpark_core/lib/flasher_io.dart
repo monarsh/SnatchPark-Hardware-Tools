@@ -3,10 +3,14 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'src/flasher/cli_args.dart';
 import 'src/flasher/firmware_download.dart';
+import 'src/flasher/flash_flow.dart';
+import 'src/flasher/flash_map.dart';
 
 class IoHttpTransport implements HttpTransport {
   IoHttpTransport({this.timeout = const Duration(seconds: 120)});
@@ -68,5 +72,169 @@ class DirectoryStore implements FileStore {
     } on FileSystemException catch (e) {
       throw FileStoreError('${e.message}: ${e.path}');
     }
+  }
+}
+
+/// Program folder (the folder of the executable).
+String appDir() => File(Platform.resolvedExecutable).parent.path;
+
+String get cliExeName =>
+    Platform.isWindows ? 'STM32_Programmer_CLI.exe' : 'STM32_Programmer_CLI';
+
+/// Find STM32_Programmer_CLI. Order as the PySide6 Flasher: $STM32_PROGRAMMER_CLI, the bundled
+/// copy (`<app>/STM32CubeProgrammer/bin`), PATH, the default install folder.
+String? findCli(String appFolder, {Map<String, String>? environment}) {
+  final env = environment ?? Platform.environment;
+  final sep = Platform.pathSeparator;
+  final exe = cliExeName;
+  final candidates = <String>[
+    if ((env['STM32_PROGRAMMER_CLI'] ?? '').isNotEmpty)
+      env['STM32_PROGRAMMER_CLI']!,
+    '$appFolder${sep}STM32CubeProgrammer${sep}bin$sep$exe',
+    for (final d in (env['PATH'] ?? '').split(Platform.isWindows ? ';' : ':'))
+      if (d.isNotEmpty) '$d$sep$exe',
+  ];
+  if (Platform.isWindows) {
+    for (final base in [
+      env['ProgramFiles'] ?? r'C:\Program Files',
+      env['ProgramFiles(x86)'] ?? r'C:\Program Files (x86)',
+    ]) {
+      candidates.add(
+        '$base\\STMicroelectronics\\STM32Cube\\STM32CubeProgrammer\\bin\\$exe',
+      );
+    }
+  } else if (Platform.isMacOS) {
+    candidates.add(
+      '/Applications/STMicroelectronics/STM32Cube/STM32CubeProgrammer/'
+      'STM32CubeProgrammer.app/Contents/MacOs/bin/$exe',
+    );
+  } else {
+    candidates.add(
+      '${env['HOME'] ?? ''}/STMicroelectronics/STM32Cube/STM32CubeProgrammer/bin/$exe',
+    );
+  }
+  for (final c in candidates) {
+    if (File(c).existsSync()) return c;
+  }
+  return null;
+}
+
+final _ansi = RegExp(r'\x1b\[[0-9;]*[A-Za-z]');
+final _errorLine = RegExp(r'^\s*Error:', multiLine: true);
+
+/// Programmer that runs STM32_Programmer_CLI (desktop). Same arguments as the PySide6 Flasher.
+class CliProgrammer implements Programmer {
+  CliProgrammer(
+    this.cli,
+    this.backupsDir, {
+    this.onCommand,
+    this.onOutput,
+    this.environment,
+  });
+
+  final String cli;
+
+  /// Folder for the sector 1 copies (sector1-<time>-read.bin, -write.bin, -before-erase.bin).
+  final String backupsDir;
+
+  /// Called with the arguments of each CLI run (for the log).
+  final void Function(List<String> args)? onCommand;
+
+  /// Called with each piece of CLI output (ANSI codes removed).
+  final void Function(String text)? onOutput;
+
+  /// Extra environment for the CLI (tests).
+  final Map<String, String>? environment;
+
+  String _stamp = '';
+  Process? _running;
+
+  /// Stop the running CLI (app exit).
+  void kill() => _running?.kill();
+
+  static String _timeStamp() {
+    final t = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${t.year}${two(t.month)}${two(t.day)}-${two(t.hour)}${two(t.minute)}${two(t.second)}-'
+        '${t.millisecond.toString().padLeft(3, '0')}';
+  }
+
+  String _backup(String tag) =>
+      '$backupsDir${Platform.pathSeparator}sector1-$_stamp-$tag.bin';
+
+  Future<StepResult> run(List<String> args) async {
+    onCommand?.call(args);
+    final out = StringBuffer();
+    try {
+      final p = await Process.start(cli, args, environment: environment);
+      _running = p;
+      final done = <Future<void>>[
+        for (final stream in [p.stdout, p.stderr])
+          stream.transform(const Utf8Decoder(allowMalformed: true)).forEach((
+            t,
+          ) {
+            final clean = t.replaceAll(_ansi, '');
+            out.write(clean);
+            onOutput?.call(clean);
+          }),
+      ];
+      final code = await p.exitCode;
+      await Future.wait(done);
+      final text = out.toString();
+      return StepResult(code == 0 && !_errorLine.hasMatch(text), text);
+    } on ProcessException catch (e) {
+      onOutput?.call('FAIL  Cannot start $cli: ${e.message}\n');
+      return StepResult(false, out.toString());
+    } finally {
+      _running = null;
+    }
+  }
+
+  @override
+  Future<StepResult> connect(Connection c) =>
+      run(connectArgs(c.mode, c.freqKhz));
+
+  @override
+  Future<Sector1Read> readSector1(Connection c, String tag) async {
+    await Directory(backupsDir).create(recursive: true);
+    _stamp = _timeStamp();
+    final path = _backup(tag);
+    final r = await run(readSector1Args(c.mode, c.freqKhz, path));
+    Uint8List? data;
+    try {
+      if (r.ok) data = await File(path).readAsBytes();
+    } on FileSystemException {
+      data = null;
+    }
+    return Sector1Read(r, data, path);
+  }
+
+  @override
+  Future<StepResult> eraseAll(Connection c) =>
+      run(eraseChipArgs(c.mode, c.freqKhz));
+
+  @override
+  Future<StepResult> flash(
+    Connection c,
+    List<(Region, String)> jobs, {
+    Uint8List? sector1,
+    bool verify = true,
+    bool reset = true,
+  }) async {
+    String? s1;
+    if (sector1 != null) {
+      s1 = _backup('write');
+      await File(s1).writeAsBytes(sector1, flush: true);
+    }
+    return run(
+      flashArgs(
+        jobs,
+        mode: c.mode,
+        freqKhz: c.freqKhz,
+        verify: verify,
+        reset: reset,
+        sector1File: s1,
+      ),
+    );
   }
 }

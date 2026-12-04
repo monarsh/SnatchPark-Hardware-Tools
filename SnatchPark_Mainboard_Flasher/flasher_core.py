@@ -584,6 +584,15 @@ def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True, sect
     return args
 
 
+def check_failed_message(dev_id):
+    """Reason when the connect step (Detect, or step 1 of Flash or Erase) does not pass."""
+    if dev_id is None:
+        return "No board found."
+    if dev_id not in DEVICE_IDS:
+        return f"Device ID 0x{dev_id:03X} is not a SnatchPark mainboard MCU."
+    return "STM32_Programmer_CLI reported an error. See the log."
+
+
 def parse_device_id(text):
     m = re.search(r"Device ID\s*:\s*0x([0-9A-Fa-f]+)", text)
     return int(m.group(1), 16) if m else None
