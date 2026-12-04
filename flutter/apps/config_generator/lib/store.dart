@@ -1,6 +1,6 @@
 /// Where the app keeps list.csv and the Config_Files folder.
 ///
-/// Desktop: the program folder (if not writable: Documents/SnatchPark Config Generator).
+/// Desktop: the program folder (if not writable: Documents/SnatchPark Mainboard Config Generator).
 ///   The user can select another folder. Layout as the PySide6 tool: list.csv + Config_Files/.
 /// Android: the app documents folder, or a folder the user selects (Documents, Download).
 /// iOS: the app documents folder (shown in the Files app).

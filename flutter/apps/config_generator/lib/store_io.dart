@@ -11,12 +11,12 @@ const _folderKey = 'workFolder';
 bool get _desktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
 /// Desktop default: the program folder (list.csv and Config_Files next to the program).
-/// If that folder is not writable: Documents/SnatchPark Config Generator.
+/// If that folder is not writable: Documents/SnatchPark Mainboard Config Generator.
 Future<String> _defaultFolder() async {
   if (_desktop) {
     final exeDir = File(Platform.resolvedExecutable).parent.path;
     if (await _writable(exeDir)) return exeDir;
-    return '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}SnatchPark Config Generator';
+    return '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}SnatchPark Mainboard Config Generator';
   }
   return (await getApplicationDocumentsDirectory()).path;
 }
