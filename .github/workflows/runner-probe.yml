@@ -31,7 +31,6 @@ jobs:
           [ "$free_gb" -ge 30 ] && echo "OK      disk ${free_gb} GB free" || { echo "LOW     disk ${free_gb} GB free (want 30+)"; miss=1; }
           echo "cores=$(nproc)"; free -h | sed -n 2p
           exit $miss
-      - name: Tools on the host (info)
       - name: Probe
         run: |
           set +e
