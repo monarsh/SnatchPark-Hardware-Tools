@@ -603,6 +603,17 @@ jobs:
       - name: Build
         run: |
           ARGS="--release --build-name=$BUILD_NAME --build-number=$GITHUB_RUN_NUMBER --dart-define=APP_VERSION=$APP_VERSION"
+          if [ "$RUNNER_OS" == "Windows" ]; then
+            # MSBuild (Visual Studio 18) fails when its paths pass 260 characters. The runner folder is
+            # long, so build from a short drive letter (W: or X:, one per runner) that points to the repo.
+            # The files are the same folder, so the Package step does not change.
+            case "${RUNNER_NAME##* }" in 1) L=W ;; 2) L=X ;; *) L=Y ;; esac
+            export MSYS2_ARG_CONV_EXCL='*'
+            subst "$L:" /D >/dev/null 2>&1 || true
+            subst "$L:" "$(cygpath -w "$GITHUB_WORKSPACE")"
+            cd "/${L,,}/flutter/apps/${{ matrix.app }}"
+            echo "Build folder: $(pwd -W)"
+          fi
           case "${{ matrix.target }}" in
             android) flutter build apk $ARGS ;;
             ios) flutter build ios $ARGS --no-codesign ;;
