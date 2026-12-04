@@ -60,8 +60,11 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
   https://github.com/monarsh/SnatchPark-Hardware-Tools/actions/runs/47339121487
   It checks docker, `ubuntu:22.04` pull, `/home/user/ci-artifacts` (exists, writable from a container),
   network (GitHub, pub.dev, Google, Maven, Gradle, Ubuntu, PyPI), disk 30 GB+, an apt install in the
-  container, and `make_fixtures.py --check`. Report MISSING / LOW lines per runner to the user.
-  Merge or delete the branch after (ask the user).
+  container, and `make_fixtures.py --check`.
+  Result (2026-12-04): all checks OK on `RnD-PC Linux Runner 2` (host SNATCHPRND-PC, Ubuntu 22.04,
+  12 cores, 11 GB RAM, 824 GB free, user in the `docker` group, no passwordless sudo: not needed).
+  All 4 Linux probe jobs ran on Runner 2 (Runner 1 was busy). Runner 1 runs real build jobs, but run
+  the probe again when it is free to test it fully. Merge or delete the branch after (ask the user).
 - Main build with phase 5 + the Windows fix: run 47328874434 (was running at handover).
 - Tag builds: job `draft` makes the draft release; builds upload with `gh release upload`; job
   `release` publishes only when all jobs pass. No GitHub artifacts (quota).
@@ -86,6 +89,6 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
 ## Open items
 1. rc7 decision (above), then the Windows zip check: `SnatchPark_Mainboard_Config_Generator.exe` +
    `list.csv`.
-2. Runner probe result for the 2 new Linux runners.
+2. Runner probe on `RnD-PC Linux Runner 1` (Runner 2 passed).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
