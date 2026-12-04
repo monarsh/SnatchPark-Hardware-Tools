@@ -44,6 +44,7 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
   - The 2 Flutter Windows jobs fail: Visual Studio 18 on the RnD-PC gives MSBuild `MSB6003`
     (`.tlog` folder not found, path about 244 characters).
   - Fix on main: commit `5e61efd` builds from a short `subst` drive (W: or X:, one per runner).
+    The main build 47328874434 proves the fix: both Flutter Windows jobs pass.
   - A rerun of rc6 uses the old commit, so it cannot get the fix. Proposed to the user: tag
     `v0.3.0-rc7` after the main build passes on Windows. Not answered yet. Ask first.
   - Then delete the rc6 draft and tag (ask the user first).
@@ -65,7 +66,8 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
   12 cores, 11 GB RAM, 824 GB free, user in the `docker` group, no passwordless sudo: not needed).
   All 4 Linux probe jobs ran on Runner 2 (Runner 1 was busy). Runner 1 runs real build jobs, but run
   the probe again when it is free to test it fully. Merge or delete the branch after (ask the user).
-- Main build with phase 5 + the Windows fix: run 47328874434 (was running at handover).
+- Main build 47328874434 (phase 5 + the Windows fix): all jobs passed (2026-12-04). The Windows Flutter
+  builds ran from `W:` and `X:`. Runner 1 ran the Flutter tests (fake CLI) and the Android build: OK.
 - Tag builds: job `draft` makes the draft release; builds upload with `gh release upload`; job
   `release` publishes only when all jobs pass. No GitHub artifacts (quota).
 - Builds without a tag: Linux jobs save to `/ci-artifacts/<ref>/<run_number>-<sha7>` (newest 10 kept).
@@ -89,6 +91,6 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
 ## Open items
 1. rc7 decision (above), then the Windows zip check: `SnatchPark_Mainboard_Config_Generator.exe` +
    `list.csv`.
-2. Runner probe on `RnD-PC Linux Runner 1` (Runner 2 passed).
+2. Optional: runner probe on `RnD-PC Linux Runner 1` (it already passed real build jobs).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
