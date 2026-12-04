@@ -4,7 +4,7 @@ project(configgenerator LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "SnatchPark_Config_Generator")
+set(BINARY_NAME "SnatchPark_Mainboard_Config_Generator")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.

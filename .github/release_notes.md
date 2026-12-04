@@ -4,8 +4,8 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 | Platform | File | Install |
 |---|---|---|
 | Android | `-Android.apk` | Open the APK on the phone. Allow "Install unknown apps" for your browser or file manager. |
-| Windows | `-Windows.zip` | Unzip. Run `SnatchPark_Config_Generator.exe`. |
-| Linux | `-Linux.tar.gz` | Untar. Run `./SnatchPark_Config_Generator`. Needs GTK 3. |
+| Windows | `-Windows.zip` | Unzip. Run `SnatchPark_Mainboard_Config_Generator.exe`. |
+| Linux | `-Linux.tar.gz` | Untar. Run `./SnatchPark_Mainboard_Config_Generator`. Needs GTK 3. |
 
 - Windows and Linux: `list.csv` and `Config_Files` are in the program folder. Load another CSV with Load CSV. Change the folder with the folder button.
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
