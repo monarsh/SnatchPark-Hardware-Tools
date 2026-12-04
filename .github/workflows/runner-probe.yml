@@ -2,9 +2,36 @@
 name: Runner probe
 on: workflow_dispatch
 jobs:
+  # Two jobs at the same time, so each Linux runner gets one.
   probe:
+    name: Linux host ${{ matrix.n }}
     runs-on: [self-hosted, Linux, X64]
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
     steps:
+      - name: Runner
+        run: echo "runner=$RUNNER_NAME host=$(hostname) work=$GITHUB_WORKSPACE"
+      - name: What the build needs
+        run: |
+          set +e; miss=0
+          need() { if eval "$2" >/dev/null 2>&1; then echo "OK      $1"; else echo "MISSING $1"; miss=1; fi; }
+          need "docker (jobs run in ubuntu:22.04 containers)" "docker info"
+          need "docker pull ubuntu:22.04" "docker pull -q ubuntu:22.04"
+          need "/home/user/ci-artifacts exists" "test -d /home/user/ci-artifacts"
+          need "/home/user/ci-artifacts writable from a container" \
+            "docker run --rm -v /home/user/ci-artifacts:/ci-artifacts ubuntu:22.04 sh -c 'touch /ci-artifacts/.probe && rm /ci-artifacts/.probe'"
+          for u in https://github.com https://api.github.com https://pub.dev https://storage.googleapis.com \
+                   https://dl.google.com https://repo.maven.apache.org https://services.gradle.org \
+                   http://archive.ubuntu.com https://pypi.org; do
+            need "network $u" "curl -sS -m 20 -o /dev/null $u"
+          done
+          free_gb=$(df -BG --output=avail "$GITHUB_WORKSPACE" | tail -1 | tr -dc 0-9)
+          [ "$free_gb" -ge 30 ] && echo "OK      disk ${free_gb} GB free" || { echo "LOW     disk ${free_gb} GB free (want 30+)"; miss=1; }
+          echo "cores=$(nproc)"; free -h | sed -n 2p
+          exit $miss
+      - name: Tools on the host (info)
       - name: Probe
         run: |
           set +e
@@ -16,6 +43,28 @@ jobs:
           pkg-config --modversion gtk+-3.0 2>&1
           nproc; free -h | head -2; df -h "$GITHUB_WORKSPACE" | tail -1
           echo "tool cache: $RUNNER_TOOL_CACHE"; ls "$RUNNER_TOOL_CACHE" 2>&1
+
+  # Same container and volume as the build jobs.
+  container:
+    name: Linux container ${{ matrix.n }}
+    runs-on: [self-hosted, Linux, X64]
+    container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] }
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2]
+    steps:
+      - name: Packages
+        run: |
+          echo "runner=$RUNNER_NAME"
+          apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+            git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential >/dev/null
+          echo "apt install OK"
+      - uses: actions/checkout@v4
+      - name: Folder and tools
+        run: |
+          touch /ci-artifacts/.probe && rm /ci-artifacts/.probe && echo "ci-artifacts writable OK"
+          python3 tools/make_fixtures.py --check
 
   probe-windows:
     runs-on: [self-hosted, Windows, X64]
