@@ -57,9 +57,9 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v0.3.0-rc7` (2026-12-08), tag on commit "Release v0.3.0-rc7". Check that its run passed
-  and the release is published (not a draft). Then check the Windows zip:
-  `SnatchPark_Mainboard_Config_Generator.exe` + `list.csv`.
+- Latest: `v0.3.0-rc7` (2026-12-08), tag on commit "Release v0.3.0-rc7". Run 48041785723: all jobs
+  passed. Release published 2026-12-08 12:49 UTC (pre-release, 7 files). Windows Config Generator zip
+  checked: `SnatchPark_Mainboard_Config_Generator.exe` + `list.csv`. The user must test rc7.
 - `v0.3.0-rc6`: draft only, never published (Windows Flutter builds failed before fix `5e61efd`).
   The draft release and tag still exist. Ask the user before you delete them.
 - Last tested by the user: `v0.3.0-rc5`.
@@ -105,7 +105,7 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Open items
 0. Bitbucket mirror done 2026-12-08: `main` (165bbd4) and all 7 tags. Keep it in step (rule 6a).
-1. rc7: check the run, the published release and the Windows zip (see Releases).
+1. rc7 is published and checked by Claude. Test by the user (Config Generator rename) still to do.
 2. Optional: runner probe on `RnD-PC Linux Runner 1` (it already passed real build jobs).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
