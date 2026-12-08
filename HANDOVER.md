@@ -7,7 +7,8 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
 1. Reply in English, in Simplified Technical English: answer first, then reason, then steps. Max 15
    lines. One idea per sentence, max 20 words. Active voice, steps as commands. One word for one
    meaning. No intro, no proverbs, no empty sentences. Do not repeat the user's question.
-2. CI uses the self-hosted runners first. A GitHub-hosted runner is allowed when needed (2026-12-08).
+2. Runners (2026-12-08): public repo = GitHub-hosted runners; private repo = self-hosted runners.
+   This repo is PRIVATE, so all jobs stay on the self-hosted runners. Check: `gh repo view --json visibility`.
 2a. After EVERY fix or change (2026-12-08):
    - Publish a new version by semantic versioning (now `v0.3.0-rcN`; next is `v0.3.0-rc8`).
    - Add a section `## <tag> (<date>)` to `releases.md`. CI puts it in the release notes.
