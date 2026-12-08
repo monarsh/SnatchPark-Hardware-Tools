@@ -42,7 +42,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          sed "s/{TAG}/$GITHUB_REF_NAME/g" .github/release_notes.md > "$RUNNER_TEMP/notes.md"
+          # Notes: the section "## <tag>" of releases.md, then the install notes.
+          awk -v t="## $GITHUB_REF_NAME" 'index($0, t)==1 {on=1; print "## Changes"; next} /^## /{on=0} on' \
+            releases.md > "$RUNNER_TEMP/changes.md"
+          if ! tail -n +2 "$RUNNER_TEMP/changes.md" | grep -q "[^[:space:]]"; then
+            echo "::error::releases.md has no section for $GITHUB_REF_NAME. Add it, then tag again."
+            exit 1
+          fi
+          { cat "$RUNNER_TEMP/changes.md"; echo; sed "s/{TAG}/$GITHUB_REF_NAME/g" .github/release_notes.md; } \
+            > "$RUNNER_TEMP/notes.md"
           # A tag with "-" (for example v1.0.0-rc1) makes a pre-release.
           PRE=; [[ "$GITHUB_REF_NAME" == *-* ]] && PRE=--prerelease
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

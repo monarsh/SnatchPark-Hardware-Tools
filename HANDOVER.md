@@ -1,18 +1,26 @@
 # HANDOVER — SnatchPark Hardware Tools
 
-Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
+Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
 `SnatchPark_Mainboard_Flasher/handover.md`, `SnatchPark_Mainboard_Config_Generator/handover.md`.
 
 ## Rules from the user (must follow)
-1. Reply style: Simplified Technical English. Answer first. Max 15 lines. Max 20 words per sentence.
-   Active voice. No intro.
-2. CI uses only the user's self-hosted runners. Ask the user before you use a GitHub-hosted runner.
+1. Reply in English, in Simplified Technical English: answer first, then reason, then steps. Max 15
+   lines. One idea per sentence, max 20 words. Active voice, steps as commands. One word for one
+   meaning. No intro, no proverbs, no empty sentences. Do not repeat the user's question.
+2. CI uses the self-hosted runners first. A GitHub-hosted runner is allowed when needed (2026-12-08).
+2a. After EVERY fix or change (2026-12-08):
+   - Publish a new version by semantic versioning (now `v0.3.0-rcN`; next is `v0.3.0-rc8`).
+   - Add a section `## <tag> (<date>)` to `releases.md`. CI puts it in the release notes.
+     The draft job fails if the tag has no section.
+   - Push a tag. The CI jobs `draft` and `release` make the GitHub release.
+   - Update this file. Commit and push to main.
 3. No Mac. Claude builds all STM32CubeProgrammer CLI bundles in CI (`cli-bundle.yml`) from the ST
    installers that the user downloads. The bundles are in the draft release `stm32cubeprog-cli`.
-4. Commit or push only when the user asks. Ask before a hard-to-undo action (delete a tag or release,
+4. Ask before a hard-to-undo action (delete a tag or release,
    force push, delete artifacts).
 5. Commit messages end with the `Co-Authored-By` / `Claude-Session` lines of the session.
-6. Do not push to `main` while a tag build runs: both builds use the same few runners.
+6. Push main and the tag together. Then cancel the main-branch run of the same commit: the tag run
+   builds the same code, and the runners are few.
 
 ## Repo layout
 | Folder | What |
@@ -37,17 +45,13 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Next: phase 6a (Android `UsbProgrammer`, ST-LINK/V2 over USB OTG, go/no-go). See `PLAN_Flutter.md`.
 
 ## Releases
-- Last published pre-release: `v0.3.0-rc5` (user tested it).
-- `v0.3.0-rc6` (commit `e9b8d87`, Config Generator program file renamed to
-  `SnatchPark_Mainboard_Config_Generator`): still a DRAFT.
-  - 13 of 15 jobs pass. The Linux tar is correct (program file + `list.csv`).
-  - The 2 Flutter Windows jobs fail: Visual Studio 18 on the RnD-PC gives MSBuild `MSB6003`
-    (`.tlog` folder not found, path about 244 characters).
-  - Fix on main: commit `5e61efd` builds from a short `subst` drive (W: or X:, one per runner).
-    The main build 47328874434 proves the fix: both Flutter Windows jobs pass.
-  - A rerun of rc6 uses the old commit, so it cannot get the fix. Proposed to the user: tag
-    `v0.3.0-rc7` after the main build passes on Windows. Not answered yet. Ask first.
-  - Then delete the rc6 draft and tag (ask the user first).
+- History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
+- Latest: `v0.3.0-rc7` (2026-12-08), tag on commit "Release v0.3.0-rc7". Check that its run passed
+  and the release is published (not a draft). Then check the Windows zip:
+  `SnatchPark_Mainboard_Config_Generator.exe` + `list.csv`.
+- `v0.3.0-rc6`: draft only, never published (Windows Flutter builds failed before fix `5e61efd`).
+  The draft release and tag still exist. Ask the user before you delete them.
+- Last tested by the user: `v0.3.0-rc5`.
 
 ## CI and runners
 - Runners (2026-12-04):
@@ -89,8 +93,7 @@ Date: 2026-12-04. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - The user's PC has no CMake: Linux/Windows desktop builds are tested only in CI.
 
 ## Open items
-1. rc7 decision (above), then the Windows zip check: `SnatchPark_Mainboard_Config_Generator.exe` +
-   `list.csv`.
+1. rc7: check the run, the published release and the Windows zip (see Releases).
 2. Optional: runner probe on `RnD-PC Linux Runner 1` (it already passed real build jobs).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
