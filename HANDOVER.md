@@ -20,6 +20,16 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
 4. Ask before a hard-to-undo action (delete a tag or release,
    force push, delete artifacts).
 5. Commit messages end with the `Co-Authored-By` / `Claude-Session` lines of the session.
+6a. Mirror to Bitbucket (2026-12-08): after each push to GitHub, push `main` and the tags also to
+   `https://bitbucket.org/bayzlinkapplication/hardwaretools.git` (remote `bitbucket`, private, empty
+   before 2026-12-08). Auth: a network secret for `bitbucket.org` on the Default environment
+   (Basic, user `x-token-auth`, a repository access token). Git needs a dummy password, the proxy puts in
+   the real one. Commands (a new session must add the remote and helper first):
+   `git remote add bitbucket https://bitbucket.org/bayzlinkapplication/hardwaretools.git`
+   `git config credential.https://bitbucket.org.helper '!f(){ echo username=x-token-auth; echo password=proxy-injected; }; f'`
+   `git -c push.negotiate=false push bitbucket origin/main:refs/heads/main --tags`
+   Use `push.negotiate=false` (the global gitconfig sets it true; Bitbucket then skips objects).
+   Never push from a shallow clone: run `git fetch --unshallow origin` first.
 6. Push main and the tag together. Then cancel the main-branch run of the same commit: the tag run
    builds the same code, and the runners are few.
 
@@ -94,6 +104,7 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - The user's PC has no CMake: Linux/Windows desktop builds are tested only in CI.
 
 ## Open items
+0. Bitbucket mirror done 2026-12-08: `main` (165bbd4) and all 7 tags. Keep it in step (rule 6a).
 1. rc7: check the run, the published release and the Windows zip (see Releases).
 2. Optional: runner probe on `RnD-PC Linux Runner 1` (it already passed real build jobs).
 3. Real board flash with the Flutter Flasher (user).
