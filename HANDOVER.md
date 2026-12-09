@@ -14,7 +14,8 @@ Date: 2026-12-08. Read this first in a new session. Then read `PLAN_Flutter.md` 
    - Add a section `## <tag> (<date>)` to `releases.md`. CI puts it in the release notes.
      The draft job fails if the tag has no section.
    - Push a tag. The CI jobs `draft` and `release` make the GitHub release.
-   - Update this file. Commit and push to main.
+   - Update this file. Commit and push `main` and the tag to GitHub (`origin`) AND Bitbucket (`bitbucket`),
+     every time (user rule 2026-12-09). See 6a. Check after: `git ls-remote origin main` = `git ls-remote bitbucket main`.
 3. No Mac. Claude builds all STM32CubeProgrammer CLI bundles in CI (`cli-bundle.yml`) from the ST
    installers that the user downloads. The bundles are in the draft release `stm32cubeprog-cli`.
 4. Ask before a hard-to-undo action (delete a tag or release,
