@@ -64,6 +64,9 @@ Date: 2026-12-10. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v0.3.0-rc8` (2026-12-10), tag on commit "Release v0.3.0-rc8": Flasher for all platforms
   (PySide6: Linux, Windows, macOS x2; Flutter desktop test build: Linux, Windows, macOS x2).
   Expected 15 files. Check that the tag run passed and the release is published.
+  2026-12-10: GitHub refused the tag push from the Claude session (HTTP 403; `main` push works).
+  The safety check also blocked tag creation by the REST API. The tag `v0.3.0-rc8` (on 7c7bf50) is on
+  Bitbucket only. The user must push it to GitHub (or allow Claude to). Then the tag run makes the release.
 - `v0.3.0-rc7` (2026-12-08): published, 7 files, checked by Claude. Not tested by the user.
 - `v0.3.0-rc6`: draft only, never published (Windows Flutter builds failed before fix `5e61efd`).
   The draft release and tag still exist. Ask the user before you delete them.
