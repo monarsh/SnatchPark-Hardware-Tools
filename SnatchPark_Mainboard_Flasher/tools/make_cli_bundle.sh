@@ -53,9 +53,29 @@ elif [ $OS = macOS ]; then
 	# macOS: the CLI and its dylibs are in bin and lib. Keep the same layout,
 	# so the @executable_path/@rpath links of the CLI still work.
 	cp -a "$SRC/bin/STM32_Programmer_CLI" "$B/bin/"
-	find "$SRC/bin" -maxdepth 1 -name '*.dylib' -exec cp -a {} "$B/bin/" \;
+	find "$SRC/bin" -maxdepth 1 \( -name '*.dylib' -o -name '*.framework' \) -exec cp -a {} "$B/bin/" \;
 	if [ -d "$SRC/lib" ]; then cp -a "$SRC/lib/." "$B/lib/"; else rmdir "$B/lib"; fi
 	[ -d "$SRC/Frameworks" ] && cp -a "$SRC/Frameworks" "$B/"
+	# 2.24.0: the CLI rpath is "@executable_path/." (bin), but the Qt frameworks are elsewhere in the
+	# .app. Copy each missing @rpath library (and the libraries it needs) into bin.
+	APP_ROOT="$SRC/../../.."   # the install folder that holds the .app
+	for pass in 1 2 3 4; do
+		missing=0
+		for f in "$B/bin/STM32_Programmer_CLI" "$B"/bin/*.dylib "$B"/bin/*.framework/Versions/A/*; do
+			[ -f "$f" ] || continue
+			for rel in $(otool -L "$f" 2>/dev/null | awk '$1 ~ /^@rpath\// {sub("@rpath/", "", $1); print $1}'); do
+				[ -e "$B/bin/$rel" ] && continue
+				top=${rel%%/*}   # X.framework or libX.dylib
+				hit=$(find "$APP_ROOT" -path "*/$rel" -not -path "$B/*" 2>/dev/null | head -n 1)
+				[ -n "$hit" ] || { echo "Not found in the install: $rel"; continue; }
+				src_top=${hit%/"$rel"}/$top
+				echo "Add to bin: $top (from ${src_top#"$APP_ROOT/"})"
+				cp -a "$src_top" "$B/bin/"
+				missing=1
+			done
+		done
+		[ $missing = 0 ] && break
+	done
 	lipo -archs "$B/bin/STM32_Programmer_CLI" > "$B/ARCH.txt" 2>/dev/null || echo unknown > "$B/ARCH.txt"
 	echo "CLI architectures: $(cat "$B/ARCH.txt")"
 else
