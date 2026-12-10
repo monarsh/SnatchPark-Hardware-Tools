@@ -138,8 +138,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          # uv venv has no pip: use "uv pip" there.
-          PIP="pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
+          # uv venv has no pip: use "uv pip" there. Linux container: the setup-python launchers point to
+          # the host tool cache path, so run pip with "python -m".
+          PIP="python -m pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
           $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
           if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
@@ -151,7 +152,7 @@ jobs:
           cat _version.py
 
       - name: Build
-        run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
+        run: python -m PyInstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
 
       # One package: GUI binary + bash scripts + .bat + list.csv + README.
       - name: Package
@@ -281,8 +282,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          # uv venv has no pip: use "uv pip" there.
-          PIP="pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
+          # uv venv has no pip: use "uv pip" there. Linux container: the setup-python launchers point to
+          # the host tool cache path, so run pip with "python -m".
+          PIP="python -m pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
           $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
           if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
@@ -294,7 +296,7 @@ jobs:
           cat _version.py
 
       - name: Build
-        run: pyinstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
+        run: python -m PyInstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
 
       # The STM32_Programmer_CLI bundle comes from the draft release "stm32cubeprog-cli".
       # The workflow cli-bundle.yml makes it (one bundle per build label).
