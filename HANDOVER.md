@@ -63,10 +63,12 @@ Date: 2026-12-10. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
 - Latest: `v0.3.0-rc8` (2026-12-10), tag on commit "Release v0.3.0-rc8": Flasher for all platforms
   (PySide6: Linux, Windows, macOS x2; Flutter desktop test build: Linux, Windows, macOS x2).
-  Expected 15 files. Check that the tag run passed and the release is published.
-  2026-12-10: GitHub refused the tag push from the Claude session (HTTP 403; `main` push works).
-  The safety check also blocked tag creation by the REST API. The tag `v0.3.0-rc8` (on 7c7bf50) is on
-  Bitbucket only. The user must push it to GitHub (or allow Claude to). Then the tag run makes the release.
+  Tag run 48508044132: all 17 jobs passed. Published 2026-12-10 08:55 UTC (pre-release, 13 files:
+  5 Config Generator, 4 PySide6 Flasher, 4 Flutter Flasher). macOS zips checked: app + STM32CubeProgrammer
+  (CLI 2.24.0) + FirmwareFiles. Not tested on a Mac or a real board yet.
+- Tag pushes: GitHub refuses tag pushes from the Claude session (HTTP 403, also the git tag API).
+  The user pushed `v0.3.0-rc8` from their PC. For the next tag: commit "Release vX" on main, push the tag
+  to Bitbucket, then ask the user to push the same tag to GitHub (`git tag -a vX <sha> -m vX`, `git push origin vX`).
 - `v0.3.0-rc7` (2026-12-08): published, 7 files, checked by Claude. Not tested by the user.
 - `v0.3.0-rc6`: draft only, never published (Windows Flutter builds failed before fix `5e61efd`).
   The draft release and tag still exist. Ask the user before you delete them.
@@ -105,7 +107,7 @@ Date: 2026-12-10. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Open items
 0. Bitbucket mirror done 2026-12-08: `main` (165bbd4) and all 7 tags. Keep it in step (rule 6a).
-1. rc8: check the tag run and the 15 release files. Then the user tests rc8 (macOS on a real Mac).
+1. rc8 is published and checked by Claude. The user tests rc8 (macOS on a real Mac, Flutter Flasher on a board).
 2. User: remove the self-hosted runners from the GitHub repo settings (security, public repo).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
