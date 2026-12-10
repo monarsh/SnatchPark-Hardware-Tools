@@ -160,7 +160,12 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `permissions: contents: write`, because only a token with push access can read a draft.
   A missing bundle fails the job (no package without the CLI).
 
-## macOS (2026-12-02: removed from CI by user decision; code kept, not tested on a Mac)
+## macOS (back in CI 2026-12-10, released in v0.3.0-rc8; not tested on a real Mac)
+- 2026-12-10: the repo is public, so the macOS jobs run on GitHub-hosted runners. Both macOS CLI bundles
+  are in `stm32cubeprog-cli` (made by `cli-bundle.yml`). The CLI loads Qt frameworks with rpath
+  `@executable_path/.`: `make_cli_bundle.sh` copies `bin/*.framework` and any missing `@rpath` library.
+
+### Old notes (2026-12-02)
 - Two builds: Apple Silicon (`macos-15`) and Intel (`macos-15-intel`). ST has one installer per
   architecture, so each build has its own CLI bundle (`-macOS-AppleSilicon`, `-macOS-Intel`).
 - `make_cli_bundle.sh` on macOS: default source `.../STM32CubeProgrammer.app/Contents/Resources`. It copies
