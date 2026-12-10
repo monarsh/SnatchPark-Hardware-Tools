@@ -1,6 +1,7 @@
-name: Build Linux, Windows and Android
-# Targets (user decision 2026-12-02): Android APK, Linux, Windows (self-hosted). No macOS, iOS or web.
-# The macOS/iOS/web branches in the steps stay for a later return; no matrix entry uses them.
+name: Build Linux, Windows, macOS and Android
+# Runners (2026-12-10): the repo is public, so all jobs run on GitHub-hosted runners.
+# Targets: Config Generator = Android APK, Linux, Windows. Flasher (PySide6 and Flutter desktop) =
+# Linux, Windows, macOS Apple Silicon, macOS Intel. No iOS or web (the iOS/web branches stay).
 
 on:
   push:
@@ -17,7 +18,7 @@ jobs:
   draft:
     name: Draft GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     container: ubuntu:22.04
     permissions:
       contents: write
@@ -73,17 +74,16 @@ jobs:
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: [self-hosted, Linux, X64], label: Linux, container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { os: [self-hosted, Windows, X64], label: Windows }
+          - { os: ubuntu-latest, label: Linux, container: "ubuntu:22.04" }
+          - { os: windows-latest, label: Windows }
     defaults:
       run:
         shell: bash
         working-directory: SnatchPark_Mainboard_Config_Generator
     steps:
-      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
-      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
-      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
-      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
+      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
+      # be WSL), and add jq and an unzip shim for flutter-action.
       - name: Windows tools on PATH
         if: runner.os == 'Windows'
         shell: powershell
@@ -129,8 +129,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Self-hosted Windows: the setup-python installer fails there (Python already on the PC).
-      # uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
+      # Windows: uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
       - uses: astral-sh/setup-uv@v6
         if: runner.os == 'Windows'
         with:
@@ -180,7 +179,7 @@ jobs:
           ls -l
 
       # Tag build: upload to the draft release (release files do not use the artifact quota).
-      # Other builds: artifact, kept 3 days.
+      # Other builds: see "Upload artifact".
       - name: Upload to the draft release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -192,36 +191,15 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
-      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
-      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
-      - name: Save to the runner folder
-        if: runner.os == 'Linux'
-        run: |
-          shopt -s nullglob
-          FILES=(package/*.zip package/*.tar.gz)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          B="/ci-artifacts/$GITHUB_REF_NAME"
-          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
-          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
-          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
-          ls -l "$D"
-
-      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
-      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
-      - name: Save to the runner folder (relay)
-        if: runner.os == 'Windows'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          shopt -s nullglob
-          FILES=(package/*.zip package/*.tar.gz)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
-          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
-          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
-          rm -rf "$T"
+      # Builds without a tag: GitHub artifact, kept 7 days (public repo: no storage cost).
+      - name: Upload artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.job }}-${{ strategy.job-index }}
+          path: SnatchPark_Mainboard_${{ github.job == 'build' && 'Config_Generator' || 'Flasher' }}/package/*.*
+          retention-days: 7
+          if-no-files-found: error
 
   flasher:
     name: Flasher (${{ matrix.label }})
@@ -237,17 +215,18 @@ jobs:
       matrix:
         # label = package name suffix. macOS: one build per CPU (no universal2 build).
         include:
-          - { os: [self-hosted, Linux, X64], label: Linux, container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { os: [self-hosted, Windows, X64], label: Windows }
+          - { os: ubuntu-latest, label: Linux, container: "ubuntu:22.04" }
+          - { os: windows-latest, label: Windows }
+          - { os: macos-15, label: macOS-AppleSilicon }
+          - { os: macos-15-intel, label: macOS-Intel }
     defaults:
       run:
         shell: bash
         working-directory: SnatchPark_Mainboard_Flasher
     steps:
-      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
-      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
-      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
-      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
+      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
+      # be WSL), and add jq and an unzip shim for flutter-action.
       - name: Windows tools on PATH
         if: runner.os == 'Windows'
         shell: powershell
@@ -293,8 +272,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      # Self-hosted Windows: the setup-python installer fails there (Python already on the PC).
-      # uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
+      # Windows: uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
       - uses: astral-sh/setup-uv@v6
         if: runner.os == 'Windows'
         with:
@@ -374,7 +352,7 @@ jobs:
           ls -l
 
       # Tag build: upload to the draft release (release files do not use the artifact quota).
-      # Other builds: artifact, kept 3 days.
+      # Other builds: see "Upload artifact".
       - name: Upload to the draft release
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -386,53 +364,31 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
-      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
-      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
-      - name: Save to the runner folder
-        if: runner.os == 'Linux'
-        run: |
-          shopt -s nullglob
-          FILES=(package/*.zip package/*.tar.gz)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          B="/ci-artifacts/$GITHUB_REF_NAME"
-          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
-          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
-          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
-          ls -l "$D"
-
-      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
-      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
-      - name: Save to the runner folder (relay)
-        if: runner.os == 'Windows'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          shopt -s nullglob
-          FILES=(package/*.zip package/*.tar.gz)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
-          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
-          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
-          rm -rf "$T"
+      # Builds without a tag: GitHub artifact, kept 7 days (public repo: no storage cost).
+      - name: Upload artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.job }}-${{ strategy.job-index }}
+          path: SnatchPark_Mainboard_${{ github.job == 'build' && 'Config_Generator' || 'Flasher' }}/package/*.*
+          retention-days: 7
+          if-no-files-found: error
 
   # ---------------- Flutter (see PLAN_Flutter.md) ----------------
   flutter-test:
     name: Flutter tests and fixtures
     needs: [draft]
     if: ${{ !cancelled() && needs.draft.result != 'failure' }}
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     container: ubuntu:22.04
     defaults:
       run:
         # Container jobs use sh by default. The steps need bash ([[ ]]).
         shell: bash
     steps:
-      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
-      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
-      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
-      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
+      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
+      # be WSL), and add jq and an unzip shim for flutter-action.
       - name: Windows tools on PATH
         if: runner.os == 'Windows'
         shell: powershell
@@ -496,7 +452,7 @@ jobs:
           (cd apps/flasher && flutter test)
 
   flutter-build:
-    name: Flutter ${{ matrix.app }} (${{ matrix.target }})
+    name: Flutter ${{ matrix.app }} (${{ matrix.cli || matrix.target }})
     needs: [draft, flutter-test]
     if: ${{ !cancelled() && needs.draft.result != 'failure' && needs.flutter-test.result == 'success' }}
     permissions:
@@ -504,25 +460,29 @@ jobs:
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
     # The flasher has no iOS and no web build (no ST-LINK USB access there).
+    # The CLI bundles are in a draft release. Only a token with push access can read a draft.
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { app: config_generator, target: android, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { app: config_generator, target: linux, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { app: config_generator, target: windows, os: [self-hosted, Windows, X64] }
-          - { app: flasher, target: android, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { app: flasher, target: linux, os: [self-hosted, Linux, X64], container: { image: "ubuntu:22.04", volumes: ["/home/user/ci-artifacts:/ci-artifacts"] } }
-          - { app: flasher, target: windows, os: [self-hosted, Windows, X64] }
+          - { app: config_generator, target: android, os: ubuntu-latest }
+          - { app: config_generator, target: linux, os: ubuntu-latest, container: "ubuntu:22.04" }
+          - { app: config_generator, target: windows, os: windows-latest }
+          - { app: flasher, target: android, os: ubuntu-latest }
+          # cli = STM32_Programmer_CLI bundle and package name suffix. The Flutter macOS app is universal,
+          # but ST has one CLI per CPU: one macOS package per CPU.
+          - { app: flasher, target: linux, cli: Linux, os: ubuntu-latest, container: "ubuntu:22.04" }
+          - { app: flasher, target: windows, cli: Windows, os: windows-latest }
+          - { app: flasher, target: macos, cli: macOS-AppleSilicon, os: macos-15 }
+          - { app: flasher, target: macos, cli: macOS-Intel, os: macos-15 }
     defaults:
       run:
         shell: bash
         working-directory: flutter/apps/${{ matrix.app }}
     steps:
-      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
-      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
-      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
-      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
+      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
+      # be WSL), and add jq and an unzip shim for flutter-action.
       - name: Windows tools on PATH
         if: runner.os == 'Windows'
         shell: powershell
@@ -639,6 +599,26 @@ jobs:
           echo "APK cert $HAVE"
           [ "$HAVE" == "$WANT" ] || { echo "::error::APK is not signed with the SnatchPark release key."; exit 1; }
 
+      # Flasher: the same STM32_Programmer_CLI bundle as the PySide6 Flasher (draft "stm32cubeprog-cli").
+      - name: Get STM32_Programmer_CLI bundle
+        if: matrix.app == 'flasher' && matrix.cli
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLI_LABEL: ${{ matrix.cli }}
+        run: |
+          C=$GITHUB_WORKSPACE/cli; mkdir -p "$C"
+          gh release download stm32cubeprog-cli --repo "$GITHUB_REPOSITORY" \
+            -p "STM32CubeProgrammer-CLI-$CLI_LABEL.zip" -D "$C" \
+            || { echo "::error::No STM32_Programmer_CLI bundle for $CLI_LABEL in the draft release stm32cubeprog-cli."; exit 1; }
+          if [ "$RUNNER_OS" == "macOS" ]; then ditto -x -k "$C/STM32CubeProgrammer-CLI-$CLI_LABEL.zip" "$C/"
+          else python3 -m zipfile -e "$C/STM32CubeProgrammer-CLI-$CLI_LABEL.zip" "$C/" 2>/dev/null \
+               || python -m zipfile -e "$C/STM32CubeProgrammer-CLI-$CLI_LABEL.zip" "$C/"; fi
+          chmod +x "$C"/STM32CubeProgrammer/bin/STM32_Programmer_CLI* || true
+          WANT=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/SnatchPark_Mainboard_Flasher/tools/CLI_VERSION")
+          HAVE=$(tr -d '[:space:]' < "$C/STM32CubeProgrammer/CLI_VERSION.txt")
+          [ "$HAVE" == "$WANT" ] || { echo "::error::$CLI_LABEL CLI bundle is $HAVE, tools/CLI_VERSION is $WANT."; exit 1; }
+          echo "STM32_Programmer_CLI $HAVE"
+
       - name: Package
         run: |
           OUT=$GITHUB_WORKSPACE/flutter-package
@@ -653,24 +633,40 @@ jobs:
             macos)
               # Flutter macOS apps are universal (Apple Silicon + Intel).
               APP=$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)
-              ditto -c -k --keepParent "$APP" "$OUT/$P-macOS.zip" ;;
+              if [ "${{ matrix.app }}" = flasher ]; then
+                # Folder: the .app + STM32CubeProgrammer + FirmwareFiles (next to the .app, as the PySide6 Flasher).
+                mkdir -p "pkg/$P-${{ matrix.cli }}/FirmwareFiles/InternalConfigs" && cp -R "$APP" "pkg/$P-${{ matrix.cli }}/"
+                ditto "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-${{ matrix.cli }}/STM32CubeProgrammer"
+                (cd pkg && ditto -c -k --keepParent "$P-${{ matrix.cli }}" "$OUT/$P-${{ matrix.cli }}.zip")
+              else
+                ditto -c -k --keepParent "$APP" "$OUT/$P-macOS.zip"
+              fi ;;
             windows)
               mkdir -p pkg && cp -R build/windows/x64/runner/Release "pkg/$P-Windows"
               # Config Generator: default list.csv next to the program (work folder).
               if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Windows/"; fi
+              if [ "${{ matrix.app }}" = flasher ]; then
+                mkdir -p "pkg/$P-Windows/FirmwareFiles/InternalConfigs"
+                cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-Windows/"
+              fi
               (cd pkg && 7z a -tzip "$OUT/$P-Windows.zip" "$P-Windows" >/dev/null) ;;
             linux)
               mkdir -p pkg && cp -R build/linux/x64/release/bundle "pkg/$P-Linux"
               if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Linux/"; fi
+              if [ "${{ matrix.app }}" = flasher ]; then
+                mkdir -p "pkg/$P-Linux/FirmwareFiles/InternalConfigs"
+                cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-Linux/"
+              fi
               tar -czf "$OUT/$P-Linux.tar.gz" -C pkg "$P-Linux" ;;
             web) (cd build/web && zip -qr "$OUT/$P-Web.zip" .) ;;
           esac
           ls -l "$OUT"
 
       # Tag build: upload to the draft release (release files do not use the artifact quota).
-      # Other builds: artifact, kept 3 days.
+      # Other builds: see "Upload artifact".
       - name: Upload to the draft release
-        if: startsWith(github.ref, 'refs/tags/v') && matrix.app == 'config_generator'
+        # The Flutter Flasher for Android cannot flash yet (phase 6a): no release file.
+        if: startsWith(github.ref, 'refs/tags/v') && !(matrix.app == 'flasher' && matrix.target == 'android')
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -680,86 +676,21 @@ jobs:
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
 
-      # Linux runners: keep the packages in /home/user/ci-artifacts on the runner VM (mounted at
-      # /ci-artifacts). Folder: <branch or tag>/<run number>-<commit>. Newest 10 runs per branch stay.
-      - name: Save to the runner folder
-        if: runner.os == 'Linux'
-        run: |
-          shopt -s nullglob
-          FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          B="/ci-artifacts/$GITHUB_REF_NAME"
-          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          mkdir -p "$D" && cp "${FILES[@]}" "$D/"
-          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
-          chown -R 1000:1000 /ci-artifacts   # the VM user "user" (uid 1000) can read and delete
-          ls -l "$D"
-
-      # Windows runners are not on the Linux runner VM's network. Upload to the private draft
-      # release "ci-windows-relay"; job relay-windows moves the files to the VM folder.
-      - name: Save to the runner folder (relay)
-        if: runner.os == 'Windows'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          shopt -s nullglob
-          FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          T="$RUNNER_TEMP/relay"; rm -rf "$T"; mkdir -p "$T"
-          for f in "${FILES[@]}"; do cp "$f" "$T/$GITHUB_RUN_ID--$(basename "$f")"; done
-          for i in 1 2 3; do gh release upload ci-windows-relay "$T"/* --clobber && break; sleep 15; done
-          rm -rf "$T"
-
-  # Move the Windows packages from the draft "ci-windows-relay" to /home/user/ci-artifacts on the VM.
-  relay-windows:
-    name: Windows packages to the runner folder
-    needs: [build, flasher, flutter-build]
-    if: ${{ !cancelled() }}
-    runs-on: [self-hosted, Linux, X64]
-    container:
-      image: ubuntu:22.04
-      volumes: ["/home/user/ci-artifacts:/ci-artifacts"]
-    permissions:
-      contents: write
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Container setup
-        run: |
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends curl ca-certificates >/dev/null
-          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
-          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
-          apt-get update -qq && apt-get install -y -qq gh >/dev/null
-
-      - name: Move files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          P="$GITHUB_RUN_ID--"
-          mapfile -t A < <(gh release view ci-windows-relay --json assets -q ".assets[].name | select(startswith(\"$P\"))")
-          [ ${#A[@]} -gt 0 ] || { echo "No Windows files for this run."; exit 0; }
-          B="/ci-artifacts/$GITHUB_REF_NAME"
-          D="$B/$GITHUB_RUN_NUMBER-${GITHUB_SHA::7}"
-          mkdir -p "$D"
-          for a in "${A[@]}"; do
-            gh release download ci-windows-relay -p "$a" -D "$D" --clobber
-            mv "$D/$a" "$D/${a#"$P"}"
-            gh release delete-asset ci-windows-relay "$a" --yes
-          done
-          ls -1dt "$B"/*/ | tail -n +11 | xargs -r rm -rf
-          chown -R 1000:1000 /ci-artifacts
-          ls -l "$D"
+      # Builds without a tag: GitHub artifact, kept 7 days (public repo: no storage cost).
+      - name: Upload artifact
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ github.job }}-${{ strategy.job-index }}
+          path: ${{ github.workspace }}/flutter-package/*
+          retention-days: 7
+          if-no-files-found: error
 
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [draft, build, flasher, flutter-test, flutter-build]
-    runs-on: [self-hosted, Linux, X64]
+    runs-on: ubuntu-latest
     container: ubuntu:22.04
     permissions:
       contents: write
@@ -768,10 +699,9 @@ jobs:
         # Container jobs use sh by default. The steps need bash ([[ ]]).
         shell: bash
     steps:
-      # Self-hosted runner (Debian 13, no sudo): Linux jobs run in an ubuntu:22.04 container
-      # (root, and glibc 2.35 so the Linux packages run on older Linux PCs).
-      # Windows runners: the service PATH (runner .path file) may miss the tools, and "bash" may be
-      # WSL. Put Git Bash, 7-Zip and the GitHub CLI first on the job PATH.
+      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
+      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
+      # be WSL), and add jq and an unzip shim for flutter-action.
       - name: Windows tools on PATH
         if: runner.os == 'Windows'
         shell: powershell

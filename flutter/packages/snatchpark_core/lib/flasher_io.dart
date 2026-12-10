@@ -75,8 +75,27 @@ class DirectoryStore implements FileStore {
   }
 }
 
-/// Program folder (the folder of the executable).
-String appDir() => File(Platform.resolvedExecutable).parent.path;
+/// Program folder: the folder of the executable, or the folder that holds the macOS .app.
+String appDir() =>
+    appDirFor(Platform.resolvedExecutable, macOS: Platform.isMacOS);
+
+/// Program folder for [exe]. For a macOS .app (`X.app/Contents/MacOS/X`) it is the folder that
+/// holds the .app, as in the PySide6 Flasher: FirmwareFiles, STM32CubeProgrammer and Backups are
+/// next to the .app, not in it.
+String appDirFor(String exe, {required bool macOS}) {
+  final bin = File(exe).parent.path;
+  if (macOS) {
+    final parts = bin.split('/');
+    final n = parts.length;
+    if (n >= 4 &&
+        parts[n - 1] == 'MacOS' &&
+        parts[n - 2] == 'Contents' &&
+        parts[n - 3].endsWith('.app')) {
+      return parts.sublist(0, n - 3).join('/');
+    }
+  }
+  return bin;
+}
 
 String get cliExeName =>
     Platform.isWindows ? 'STM32_Programmer_CLI.exe' : 'STM32_Programmer_CLI';
