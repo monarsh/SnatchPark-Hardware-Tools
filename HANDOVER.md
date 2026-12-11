@@ -1,6 +1,6 @@
 # HANDOVER — SnatchPark Hardware Tools
 
-Date: 2026-12-10. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
+Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
 `SnatchPark_Mainboard_Flasher/handover.md`, `SnatchPark_Mainboard_Config_Generator/handover.md`.
 
 ## Rules from the user (must follow)
@@ -10,13 +10,25 @@ Date: 2026-12-10. Read this first in a new session. Then read `PLAN_Flutter.md` 
 2. Runners (2026-12-08): public repo = GitHub-hosted runners; private repo = self-hosted runners.
    Since 2026-12-10 this repo is PUBLIC, so all jobs run on GitHub-hosted runners (ubuntu-latest,
    windows-latest, macos-15, macos-15-intel). Check: `gh api repos/monarsh/snatchpark-hardware-tools --jq .visibility`.
-2a. After EVERY fix or change (2026-12-08):
-   - Publish a new version by semantic versioning (now `v0.3.0-rcN`; next is `v0.3.0-rc9`).
+2a. After EVERY fix or change (rules 2026-12-11):
+   - Publish a PRE-RELEASE version by semantic versioning, always with a tag
+     (next is `v1.1.0-rc1`). A tag with "-" makes a GitHub pre-release.
+     Version fix 2026-12-11: `v1.0.0` (2026-12-01) is the last production release. The `v0.3.0-rcN`
+     numbers (rc4..rc8) sort below it, so the pre-release line moves to `v1.1.0-rcN` (new functions).
    - Add a section `## <tag> (<date>)` to `releases.md`. CI puts it in the release notes.
      The draft job fails if the tag has no section.
    - Push a tag. The CI jobs `draft` and `release` make the GitHub release.
    - Update this file. Commit and push `main` and the tag to GitHub (`origin`) AND Bitbucket (`bitbucket`),
      every time (user rule 2026-12-09). See 6a. Check after: `git ls-remote origin main` = `git ls-remote bitbucket main`.
+   - GitHub refuses tag pushes from the Claude session: ask the user to push the tag (see Releases).
+   - Changes to this file only (notes, no code): commit with `[skip ci]`, no new version.
+2b. Production release (rule 2026-12-11): ONLY when the user asks for it.
+   - Version: the pre-release number without the suffix (for example `v1.1.0-rc3` -> `v1.1.0`).
+   - It concludes all pre-releases since the last production version `v1.0.0`: `v0.3.0-rc4`..`rc8` and all `v1.1.0-rcN`.
+   - Add `## v1.1.0 (<date>)` to `releases.md` with ALL concluded changes of those pre-releases,
+     grouped by tool. Keep the rc sections below it.
+   - A tag without "-" makes a normal (latest) GitHub release. Then the next pre-release is `v1.1.1-rc1`
+     (fix) or `v1.2.0-rc1` (new function).
 3. No Mac. Claude builds the STM32CubeProgrammer CLI bundles in CI (`cli-bundle.yml`: Linux, macOS
    Apple Silicon, macOS Intel; the Windows bundle is hand-made) from the ST installers that the user downloads. The bundles are in the draft release `stm32cubeprog-cli`.
 4. Ask before a hard-to-undo action (delete a tag or release,
