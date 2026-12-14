@@ -78,7 +78,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc3` (2026-12-14): config CRC check of the sector 1 read in both Flashers.
+- Latest: `v1.1.0-rc4` (2026-12-14): encrypted firmware store in both Flashers, test firmware removed
+  from the repo and its history. Main build of 597928f (run 49272882665): all jobs passed, with the
+  secret FIRMWARE_STORE_KEY. Tag on commit "Release v1.1.0-rc4".
+- `v1.1.0-rc3` (2026-12-14): config CRC check of the sector 1 read in both Flashers.
   Main build of 76b923d (run 49264320756): all jobs passed. Tag on commit "Release v1.1.0-rc3" (2a6e77b), on GitHub (user) and Bitbucket.
   Tag run 49266701455: all jobs passed. Published 2026-12-14 (pre-release, 14 files).
   Open: the user decides on a tag workflow (GitHub Actions makes the tag after a "Release vX"
