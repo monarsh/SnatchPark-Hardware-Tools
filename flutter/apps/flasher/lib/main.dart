@@ -295,12 +295,16 @@ class _HomePageState extends State<HomePage> {
     await s.flash(plan);
   }
 
+  /// Folder for Browse...: the folder of the current file, but never the hidden store.
+  static String? _browseStart(String path) =>
+      path.isEmpty || isStoreFile(path) ? null : File(path).parent.path;
+
   Future<void> _browse(RegionRow row) async {
     final f = await FilePicker.pickFiles(
       dialogTitle: 'Select ${row.name} file',
       type: FileType.custom,
       allowedExtensions: ['hex', 'bin'],
-      initialDirectory: s.fwDir,
+      initialDirectory: _browseStart(row.path),
     );
     final path = f.isEmpty ? null : f.first.path;
     if (path != null) s.selectFile(row, path, fromBrowse: true);
@@ -311,7 +315,7 @@ class _HomePageState extends State<HomePage> {
       dialogTitle: 'Select Internal Config file',
       type: FileType.custom,
       allowedExtensions: ['txt', 'hex'],
-      initialDirectory: s.configDir,
+      initialDirectory: _browseStart(s.configPath),
     );
     final path = f.isEmpty ? null : f.first.path;
     if (path != null) s.selectConfig(path, fromBrowse: true);
@@ -464,7 +468,7 @@ class _HomePageState extends State<HomePage> {
         Tooltip(
           message:
               'Download all firmware files and internal config HEX files from the server '
-              '(Server Settings) into $firmwareDirName',
+              '(Server Settings) into the encrypted firmware store',
           child: OutlinedButton(
             onPressed: s.busy ? null : _download,
             child: const Text('Download Firmwares'),
@@ -476,7 +480,7 @@ class _HomePageState extends State<HomePage> {
         const Text('Format:'),
         _drop(s.format, const ['HEX', 'BIN'], s.setFormat),
         const Text(
-          'Files from $firmwareDirName. Click "Detect Board" to select them.',
+          'Downloaded files. Click "Detect Board" to select them.',
           style: TextStyle(color: _grey),
         ),
       ],

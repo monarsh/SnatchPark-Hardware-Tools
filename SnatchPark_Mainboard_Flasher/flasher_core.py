@@ -15,6 +15,8 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
+import firmware_store as store
+
 # STM32F4 1 MB sectors: (index, start, size).
 SECTORS = (
     [(i, 0x08000000 + i * 0x4000, 0x4000) for i in range(4)]
@@ -117,8 +119,9 @@ def config_files(folder):
     folder = Path(folder)
     if not folder.is_dir():
         return []
-    return sorted((f for f in folder.iterdir() if f.is_file() and f.suffix.lower() in (".hex", ".txt")),
-                  key=lambda f: f.name.lower())
+    return sorted((f for f in folder.iterdir()
+                   if f.is_file() and store.plain_path(f).suffix.lower() in (".hex", ".txt")),
+                  key=lambda f: store.plain_name(f).lower())
 
 
 VERSION_RE = re.compile(r"(?<![0-9A-Za-z.])[vV]?(\d+(?:\.\d+){1,3})(?![0-9.])")
@@ -129,7 +132,7 @@ def version_from_name(path):
 
     The last "1.2", "1.2.3" or "1.2.3.4" (with or without "v") in the name is used.
     """
-    found = VERSION_RE.findall(Path(path).stem)
+    found = VERSION_RE.findall(store.plain_path(path).stem)
     if not found:
         raise FileError("no version in the file name (for example V7.1.2_Application_....bin)")
     return check_version(found[-1])
@@ -146,7 +149,9 @@ _index_cache = {}
 def file_index(path):
     """Server data of a file from firmware_index.json in its folder, or {}."""
     p = Path(path)
-    idx = p.parent / INDEX_NAME
+    idx = p.parent / (INDEX_NAME + store.EXT)      # store folder: encrypted index
+    if not idx.is_file():
+        idx = p.parent / INDEX_NAME
     try:
         mtime = idx.stat().st_mtime_ns
     except OSError:
@@ -154,12 +159,12 @@ def file_index(path):
     cached = _index_cache.get(str(idx))
     if not cached or cached[0] != mtime:
         try:
-            data = json.loads(idx.read_text())
+            data = json.loads(store.read_file(idx).decode("utf-8"))
         except (OSError, ValueError):
             data = {}
         cached = (mtime, data if isinstance(data, dict) else {})
         _index_cache[str(idx)] = cached
-    entry = cached[1].get(p.name)
+    entry = cached[1].get(store.plain_name(p))
     return entry if isinstance(entry, dict) else {}
 
 
@@ -186,10 +191,11 @@ def firmware_files(folder, region_name, board, ext):
     files = []
     if folder.is_dir():
         for f in sorted(folder.iterdir()):
-            if not f.is_file() or f.suffix.lower() != f".{ext}":
+            plain = store.plain_path(f)
+            if not f.is_file() or plain.suffix.lower() != f".{ext}":
                 continue
             info = file_index(f)
-            if key in f.stem.lower() or (
+            if key in plain.stem.lower() or (
                     str(info.get("kind", "")).lower() == region_name.lower()
                     and info.get("display_type") == BOARDS[board][3]):
                 files.append(f)
@@ -210,7 +216,7 @@ def firmware_file(folder, region_name, board, ext):
 
 def file_device_id(path):
     """Device ID that a file is built for, from its name (STM32F407 / STM32F427). None if unknown."""
-    name = Path(path).name.upper()
+    name = store.plain_name(path).upper()
     if "STM32F407" in name or "STM32F405" in name:
         return 0x413
     if "STM32F427" in name or "STM32F429" in name:
@@ -235,34 +241,34 @@ def hex_segments(path):
     upper = 0
     segs = []
     ended = False
-    with open(path, "r") as f:
-        for no, line in enumerate(f, 1):
-            line = line.strip()
-            if not line:
-                continue
-            if not line.startswith(":") or not re.fullmatch(r":[0-9A-Fa-f]+", line) or len(line) % 2 == 0:
-                raise FileError(f"line {no}: not an Intel HEX record")
-            raw = bytes.fromhex(line[1:])
-            n, addr, rtype = raw[0], (raw[1] << 8) | raw[2], raw[3]
-            if len(raw) != n + 5:
-                raise FileError(f"line {no}: bad record length")
-            if sum(raw) & 0xFF:
-                raise FileError(f"line {no}: bad checksum")
-            data = raw[4:4 + n]
-            if rtype == 0x00:
-                if n:
-                    segs.append((upper + addr, data))
-            elif rtype == 0x01:
-                ended = True
-                break
-            elif rtype == 0x02:
-                upper = int.from_bytes(data, "big") << 4
-            elif rtype == 0x04:
-                upper = int.from_bytes(data, "big") << 16
-            elif rtype in (0x03, 0x05):
-                pass
-            else:
-                raise FileError(f"line {no}: unknown record type {rtype:02X}")
+    text = store.read_file(path).decode("latin-1")
+    for no, line in enumerate(text.splitlines(), 1):
+        line = line.strip()
+        if not line:
+            continue
+        if not line.startswith(":") or not re.fullmatch(r":[0-9A-Fa-f]+", line) or len(line) % 2 == 0:
+            raise FileError(f"line {no}: not an Intel HEX record")
+        raw = bytes.fromhex(line[1:])
+        n, addr, rtype = raw[0], (raw[1] << 8) | raw[2], raw[3]
+        if len(raw) != n + 5:
+            raise FileError(f"line {no}: bad record length")
+        if sum(raw) & 0xFF:
+            raise FileError(f"line {no}: bad checksum")
+        data = raw[4:4 + n]
+        if rtype == 0x00:
+            if n:
+                segs.append((upper + addr, data))
+        elif rtype == 0x01:
+            ended = True
+            break
+        elif rtype == 0x02:
+            upper = int.from_bytes(data, "big") << 4
+        elif rtype == 0x04:
+            upper = int.from_bytes(data, "big") << 16
+        elif rtype in (0x03, 0x05):
+            pass
+        else:
+            raise FileError(f"line {no}: unknown record type {rtype:02X}")
     if not ended:
         raise FileError("no end-of-file record")
     if not segs:
@@ -295,6 +301,17 @@ def hex_image(path, start):
     return bytes(img)
 
 
+def _read(path):
+    """File bytes (store files decrypted). FileError if missing or not readable."""
+    p = Path(path)
+    if not p.is_file():
+        raise FileError("file not found")
+    try:
+        return store.read_file(p)
+    except OSError as e:
+        raise FileError(str(e)) from None
+
+
 def check_file(region, path):
     """Check that the file fits in the region. Returns a short description.
 
@@ -302,10 +319,9 @@ def check_file(region, path):
     .bin: written at the region start; size must fit.
     """
     p = Path(path)
-    if not p.is_file():
-        raise FileError("file not found")
-    ext = p.suffix.lower()
-    size = p.stat().st_size
+    data = _read(p)
+    ext = store.plain_path(p).suffix.lower()
+    size = len(data)
     if size == 0:
         raise FileError("file is empty")
     if ext == ".bin":
@@ -313,8 +329,7 @@ def check_file(region, path):
             raise FileError(f"{size} bytes is bigger than the region ({region.size} bytes)")
         # Vector table: word 1 is the reset handler. It must be inside the region,
         # else the file is built for another address.
-        with open(p, "rb") as f:
-            head = f.read(8)
+        head = data[:8]
         if len(head) == 8:
             reset = int.from_bytes(head[4:8], "little") & ~1
             if not region.start <= reset < region.end:
@@ -389,16 +404,16 @@ def config_blob(path, data_addr=CONFIG_ADDR):
     starts at 0x08004000, so it fits the default address 0x08004004).
     """
     p = Path(path)
-    if not p.is_file():
-        raise FileError("file not found")
-    if p.suffix.lower() == ".txt":
-        raw = p.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+    data = _read(p)
+    ext = store.plain_path(p).suffix.lower()
+    if ext == ".txt":
+        raw = data.replace(b"\r\n", b"\n").replace(b"\r", b"\n")
         if not raw.endswith(b"\n"):
             raw += b"\n"
         if any(b > 127 for b in raw):
             raise FileError("file contains non-ASCII characters")
         blob = crc16_modbus(raw).to_bytes(2, "little") + len(raw).to_bytes(2, "little") + raw
-    elif p.suffix.lower() in (".hex", ".ihex"):
+    elif ext in (".hex", ".ihex"):
         blob = hex_image(p, data_addr - 4)
         n = int.from_bytes(blob[2:4], "little")
         if len(blob) != n + 4 or crc16_modbus(blob[4:]) != int.from_bytes(blob[0:2], "little"):
@@ -431,8 +446,8 @@ def check_version(text):
 def app_image(region, path):
     """Application bytes as written to flash: the .bin, or the HEX data from the region start."""
     p = Path(path)
-    if p.suffix.lower() == ".bin":
-        return p.read_bytes()
+    if store.plain_path(p).suffix.lower() == ".bin":
+        return _read(p)
     return hex_image(p, region.start)
 
 
@@ -579,6 +594,30 @@ def read_sector1_args(mode, freq_khz, out_file):
     return connect_args(mode, freq_khz) + ["-r", f"0x{SECTOR1.start:08X}", f"0x{SECTOR1.size:X}", str(out_file)]
 
 
+def plain_jobs(jobs):
+    """(temp_folder, jobs) for the CLI: each store file (.spf) is decrypted into a new temporary
+    folder with its plain name. Other files stay. temp_folder is None if no file was a store file.
+    The caller deletes temp_folder after the flash.
+    """
+    import tempfile
+    tmp, out = None, []
+    try:
+        for region, path in jobs:
+            if store.is_encrypted(path):
+                if tmp is None:
+                    tmp = Path(tempfile.mkdtemp(prefix="spf-"))
+                plain = tmp / store.plain_name(path)
+                plain.write_bytes(_read(path))
+                out.append((region, plain))
+            else:
+                out.append((region, path))
+    except BaseException:
+        if tmp:
+            shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    return tmp, out
+
+
 def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True, sector1_file=None):
     """jobs: list of (Region, file path). Erase only the sectors of each region, then write.
 
@@ -591,7 +630,7 @@ def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True, sect
         # Sector range syntax of the CLI: -e [first last]
         args += ["-e", str(first)] if first == last else ["-e", f"[{first}", f"{last}]"]
         args += ["-w", str(path)]
-        if Path(path).suffix.lower() == ".bin":
+        if store.plain_path(path).suffix.lower() == ".bin":
             args.append(f"0x{region.start:08X}")
         if verify:
             args.append("-v")

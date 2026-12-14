@@ -6,6 +6,7 @@ export 'src/flasher/cli_args.dart';
 export 'src/flasher/flash_flow.dart';
 export 'src/flasher/firmware_download.dart';
 export 'src/flasher/firmware_file.dart';
+export 'src/flasher/firmware_store.dart';
 export 'src/flasher/flash_map.dart';
 export 'src/flasher/sector1.dart';
 export 'src/flasher/stlink.dart';

@@ -35,11 +35,15 @@ Map<String, Object?> indexEntry(FirmwareIndex index, String name) {
 }
 
 /// File name without the folder (both "/" and "\" are folder separators).
+/// A store file `<name>.spf` gives `<name>` (the name that the flasher shows and checks).
 String baseName(String path) {
   final parts = path
       .split(RegExp(r'[/\\]'))
       .where((p) => p.isNotEmpty && p != '.');
-  return parts.isEmpty ? '' : parts.last;
+  final n = parts.isEmpty ? '' : parts.last;
+  return n.toLowerCase().endsWith('.spf') && n.length > 4
+      ? n.substring(0, n.length - 4)
+      : n;
 }
 
 /// Extension with the dot, as Python `Path.suffix` (".hex"; "" for ".hex" or "name").

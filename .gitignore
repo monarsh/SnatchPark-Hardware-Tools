@@ -21,3 +21,4 @@ key.properties
 .packages
 .pub-cache/
 .pub/
+store_secret.py

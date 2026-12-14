@@ -9,6 +9,7 @@ resolution: workspace
 
 dependencies:
   crypto: ^3.0.6
+  pointycastle: ^4.0.0
 
 dev_dependencies:
   lints: ^6.0.0

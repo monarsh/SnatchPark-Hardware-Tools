@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 import firmware_download as fwdl
+import firmware_store as store
 import flasher_core as core
 
 # Version: CI writes _version.py from the git tag (v1.0.0 -> "1.0.0"). A local run shows "dev".
@@ -36,6 +37,16 @@ ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Output lines that close one step of the progress bar.
 STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
 
+
+
+def _tip(path):
+    """Tool tip: the full path, or only the name for a store file (the store folder stays hidden)."""
+    return store.plain_name(path) if store.is_encrypted(path) else str(path)
+
+
+def _browse_start(path):
+    """Folder for Browse...: the current file, but never the hidden store."""
+    return str(Path.home()) if not path or store.is_encrypted(path) else path
 
 class DownloadWorker(QObject):
     """Downloads all firmware files from the server in a background thread."""
@@ -80,12 +91,12 @@ class FileCombo(QComboBox):
         self.blockSignals(True)
         self.clear()
         for f in files:
-            self.addItem(Path(f).name, str(f))
-            self.setItemData(self.count() - 1, str(f), Qt.ToolTipRole)
+            self.addItem(store.plain_name(f), str(f))
+            self.setItemData(self.count() - 1, _tip(f), Qt.ToolTipRole)
         i = self.findData(str(keep)) if keep else -1
         self.setCurrentIndex(i if i >= 0 else (0 if files and select_first else -1))
         self.blockSignals(False)
-        self.setToolTip(self.text())
+        self.setToolTip(_tip(self.text()))
 
     def text(self):
         return self.currentData() or ""
@@ -98,11 +109,11 @@ class FileCombo(QComboBox):
             return
         i = self.findData(path)
         if i < 0:
-            self.insertItem(0, Path(path).name, path)
-            self.setItemData(0, path, Qt.ToolTipRole)
+            self.insertItem(0, store.plain_name(path), path)
+            self.setItemData(0, _tip(path), Qt.ToolTipRole)
             i = 0
         self.setCurrentIndex(i)
-        self.setToolTip(path)
+        self.setToolTip(_tip(path))
 
 
 class MainWindow(QMainWindow):
@@ -171,13 +182,12 @@ class MainWindow(QMainWindow):
         cl.addWidget(self.device_label, 1)
         layout.addWidget(conn)
 
-        # Firmware: files come from the FirmwareFiles folder next to the program.
-        # No files at start. "Detect Board" sets Board and fills the files.
+        # Firmware: files come from the hidden, encrypted firmware store ("Download Firmwares").
+        # No files at start. "Detect Board" sets Board and fills the files. Browse... adds any file.
         fw = QGroupBox("Firmware")
         fl = QHBoxLayout(fw)
-        self.fw_dir = core.firmware_dir(core.app_dir())
-        if not self.fw_dir.is_dir():
-            self.fw_dir = core.firmware_dir(Path.cwd())
+        self.fw_dir = store.store_dir()
+        self.flash_tmp = None
         self.detected = False
         self.board = QComboBox()
         self.board.addItems(list(core.BOARDS))
@@ -483,7 +493,7 @@ class MainWindow(QMainWindow):
         if not key:
             return
         self.log.appendPlainText("")
-        self.log.appendPlainText(f"Download firmwares and internal configs from {self.server_url()} to {self.fw_dir}")
+        self.log.appendPlainText(f"Download firmwares and internal configs from {self.server_url()} to the firmware store")
         self.progress.setMaximum(1)
         self.progress.setValue(0)
         self.busy(True)
@@ -536,7 +546,7 @@ class MainWindow(QMainWindow):
 
     # ---- Files ----
     def browse(self, row):
-        start = row["path"].text() or str(Path.cwd())
+        start = _browse_start(row["path"].text())
         path, _ = QFileDialog.getOpenFileName(
             self, f"Select {row['name']} file", start, "Firmware (*.hex *.bin);;All Files (*)")
         if path:
@@ -601,7 +611,7 @@ class MainWindow(QMainWindow):
         self.check_config()
 
     def browse_config(self):
-        start = self.cfg_path.text() or str(self.fw_dir / core.CONFIG_DIR)
+        start = _browse_start(self.cfg_path.text())
         path, _ = QFileDialog.getOpenFileName(
             self, "Select Internal Config file", start,
             "Internal Config (config-*.txt InternalConfig-*.hex *.txt *.hex);;All Files (*)")
@@ -921,11 +931,20 @@ class MainWindow(QMainWindow):
                 self.log.appendPlainText(
                     f"Internal config    : {core.config_info(self.config)} at 0x{self.config_addr:08X}")
             sector1_file = self.s1_write
-        args = core.flash_args(self.jobs, self.mode.currentText(), int(self.freq.currentText()),
+        # Store files are encrypted: the CLI gets plain copies in a temporary folder.
+        # flash_done deletes them.
+        try:
+            self.flash_tmp, jobs = core.plain_jobs(self.jobs)
+        except (core.FileError, OSError) as e:
+            self.log.appendPlainText(f"FAIL  {e}. Nothing was written.")
+            self.status.showMessage("Flash failed")
+            return
+        args = core.flash_args(jobs, self.mode.currentText(), int(self.freq.currentText()),
                                self.verify.isChecked(), self.reset.isChecked(), sector1_file)
         self.run_cli(args, self.flash_done)
 
     def flash_done(self, ok, _text):
+        self.remove_flash_tmp()
         self.write_failed = not ok
         if ok:
             self.progress.setValue(self.progress.maximum())
@@ -949,8 +968,14 @@ class MainWindow(QMainWindow):
                 return
             self.proc.kill()
         self.save_settings()
+        self.remove_flash_tmp()
         self.remove_backups()
         event.accept()
+
+    def remove_flash_tmp(self):
+        if self.flash_tmp:
+            shutil.rmtree(self.flash_tmp, ignore_errors=True)
+            self.flash_tmp = None
 
     def remove_backups(self):
         # Delete the Backups folder (sector 1 read/write images) at exit.

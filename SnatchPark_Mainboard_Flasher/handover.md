@@ -84,8 +84,8 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - Flash: step 1 connects and checks the device ID. Step 2 runs one CLI call:
   `-e <region sectors> -w <file> [addr for .bin] -v` for each region, then `-rst`.
 - File check: `.hex` data must be inside the region. `.bin` must fit, written at the region start.
-- Firmware group: Board + Format (HEX/BIN). No folder field: files always come from
-  `<app dir>/FirmwareFiles` (or `<cwd>/FirmwareFiles`). No files at start. Detect Board sets Board
+- Firmware group: Board + Format (HEX/BIN). No folder field: files always come from the
+  encrypted store (`firmware_store.py`, since v1.1.0-rc4, see "Firmware store"). No files at start. Detect Board sets Board
   from the device ID and selects the files (`detected` flag). After that, a Board or Format
   change selects the files again. File paths and ticks are not saved.
   Boards: "4 Inch LCD Version" = `STM32F407ZGT_4InchLCD` (0x413, Internal Config),
@@ -115,7 +115,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   in QSettings `server/key` (plain text). Config > Server Settings dialog: server URL (QSettings `server/url`, Default button, http(s) only) and API key (shown as spf_…XXXX, empty = keep, must start with spf_), Clear Key. 401 clears the key.
 - `download_all`: server `file_name` kept; same name = overwrite (`.part` then `os.replace`); other
   files stay; same SHA-256 = no download; checks SHA-256 (header and list) and CRC16.
-- `FirmwareFiles/firmware_index.json`: server data per file name (kind, version, display_type, system,
+- `firmware_index.json(.spf)`: server data per file name (kind, version, display_type, system,
   sha256, ...). `firmware_files`, `file_version` and `file_device_id` use it when the file name has
   no region/board/version. display_type "4 Inch LCD" = F407, "10 Inch LCD" = F427.
 - Tested against the real server code on this PC (OTA back-end test harness + werkzeug):
@@ -253,3 +253,18 @@ Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/s
 - PySide6 fix: a CLI error with a known MCU now says "STM32_Programmer_CLI reported an error. See the log."
   (was "Device ID 0x413 is not a SnatchPark mainboard MCU.").
 - Still to do: one real board flash with the Flutter Flasher (Linux or Windows).
+
+## Firmware store (v1.1.0-rc4, user decision 2026-12-14: encrypted, hidden folder, keep Browse)
+- `firmware_store.py` = Flutter `snatchpark_core` `firmware_store.dart` + `flasher_io.dart` (same bytes:
+  `tests/fixtures/store_vector.json` from `tools/make_store_vector.py`, Dart test `firmware_store_test.dart`).
+- Folder: Windows `%LOCALAPPDATA%\SnatchPark\Flasher\FirmwareFiles`, Linux `$XDG_DATA_HOME` or
+  `~/.local/share/...`, macOS `~/Library/Application Support/...`; `InternalConfigs` inside.
+- File `<name>.spf` = `SPF1` + nonce 12 + AES-256-GCM (AAD `SPF1` + name). Index encrypted too.
+- Key = SHA-256(`SnatchPark-Flasher-store-v1` 0 secret 0 machine-ID). Secret: GitHub secret
+  `FIRMWARE_STORE_KEY` (CI writes `store_secret.py`; Flutter `--dart-define`); "dev" in local/test
+  builds; tag builds fail without it. Machine ID: Windows MachineGuid (64-bit view), Linux
+  `/etc/machine-id`, macOS IOPlatformUUID; lower case.
+- Core: names and suffixes via `store.plain_name/plain_path`, bytes via `store.read_file`. Flash: `core.plain_jobs`
+  decrypts store files into a temp folder for the CLI; `flash_done` and exit delete it.
+- Browse never starts in the store folder; tool tips show only the name of a store file.
+- Limit: the key is in the program. This stops copying and casual reading, not an expert.

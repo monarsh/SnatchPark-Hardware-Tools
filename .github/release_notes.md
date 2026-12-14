@@ -26,7 +26,7 @@ Each package has the flasher and STM32_Programmer_CLI. You do not need to instal
 - macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Double-click `SnatchPark_Mainboard_Flasher.app`.
   The app is not signed by Apple. First start: see "macOS first start" in README.txt (`xattr -dr com.apple.quarantine`).
   Not tested on a Mac yet.
-- `FirmwareFiles` is empty. Click "Download Firmwares" first: it gets the firmwares and the internal config HEX files from the OTA server (API key needed).
+- No firmware files in the package. Click "Download Firmwares" first: it gets the firmwares and the internal config HEX files from the OTA server (API key needed). They are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
 
 ## Flasher (Flutter, desktop) — test build
 Files: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-<platform>`
@@ -35,6 +35,6 @@ Same flash flow as the PySide6 Flasher, with the same STM32_Programmer_CLI in th
 - Windows: unzip. Run `SnatchPark_Mainboard_Flasher.exe`.
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see the PySide6 Flasher README.txt).
 - macOS: use `-macOS-AppleSilicon` or `-macOS-Intel` (the app is the same, the CLI differs). Unzip. Run `xattr -dr com.apple.quarantine` on the folder, then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
-- `FirmwareFiles`, `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
+- `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app). Downloaded files: the same encrypted store as the PySide6 Flasher.
 - Android (`-Android.apk`): TEST build for phase 6b. "Detect Board" reads the ST-LINK/V2 version, the target voltage and the MCU ID over a USB OTG cable. "Read Sector 1" reads the 16 KB at 0x08004000 (read only) and saves a backup in `Android/data/com.snatchpark.flasher/files/backups`. It cannot erase or flash yet.
   Install: open the APK on the phone. Connect the ST-LINK/V2 with a USB OTG cable, then allow USB access when Android asks.

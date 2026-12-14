@@ -150,6 +150,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    on the user's PC are not stable (3 different reads, lost or copied bytes); the phone read has a good
    config CRC. Phase 6b: PASS. Next: phase 6c (erase), after the user says go.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
+   Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
+   folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in
+   `SnatchPark_Mainboard_Flasher/handover.md`. Needs the GitHub secret `FIRMWARE_STORE_KEY` (the user
+   adds it; tag builds fail without it). Do not change the secret later: stores of users stop opening
+   (they must download again). Repo note: `SnatchPark_Mainboard_Flasher/FirmwareFiles` (12 test
+   firmware files) is in the public repo and its history.
    Flow fixture: regenerate with PySide6 in a venv (`QT_QPA_PLATFORM=offscreen python tools/make_flow_fixture.py`). Pass → phase 6c (erase), after the user says go.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
    Delete the draft release `ci-windows-relay` (not used any more)?

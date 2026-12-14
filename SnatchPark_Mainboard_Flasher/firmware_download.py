@@ -7,12 +7,15 @@ Every request sends "Authorization: Bearer spf_...".
 
 Files keep the server file name. A file with the same name is overwritten.
 Other files in the folder stay. The server data of each file (kind, version,
-display type, ...) goes into FirmwareFiles/firmware_index.json, so the flasher
+display type, ...) goes into firmware_index.json, so the flasher
 can list a file with any name under the correct region and board.
 
 Internal configs (HEX only): GET <base>/api/flasher/configs lists the pole configs,
 GET <base>/api/flasher/configs/<pole_id>/hex gives InternalConfig-<pole_id>.hex
-(X-Config-CRC16 header). They go into FirmwareFiles/InternalConfigs.
+(X-Config-CRC16 header). They go into InternalConfigs.
+
+Since v1.1.0-rc4 the folder is the hidden, encrypted store (firmware_store.py): each file
+is "<name>.spf", the index too. The names in the index and the log are the server names.
 """
 import hashlib
 import json
@@ -22,6 +25,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+import firmware_store as store
 
 BASE_URL = os.environ.get("SNATCHPARK_FIRMWARE_URL", "https://fware.snatchpark.com/firmware")
 INDEX_NAME = "firmware_index.json"
@@ -96,26 +101,22 @@ def safe_name(name):
 
 
 def load_index(folder):
+    raw = store.read_named(folder, INDEX_NAME)
     try:
-        data = json.loads((Path(folder) / INDEX_NAME).read_text())
+        data = json.loads(raw.decode("utf-8")) if raw is not None else {}
         return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except ValueError:
         return {}
 
 
 def _save_index(folder, index):
-    p = Path(folder) / INDEX_NAME
-    tmp = p.with_suffix(".tmp")
-    tmp.write_text(json.dumps(index, indent=2, sort_keys=True))
-    os.replace(tmp, p)
+    store.write_file(folder, INDEX_NAME, json.dumps(index, indent=2, sort_keys=True).encode("utf-8"))
 
 
-def _sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+def _sha256_named(folder, name):
+    """SHA-256 of the decrypted store file folder/<name>.spf, or "" if missing or not readable."""
+    data = store.read_named(folder, name)
+    return "" if data is None else hashlib.sha256(data).hexdigest()
 
 
 def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_stop=None):
@@ -143,10 +144,9 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
             log(f"SKIP  file without a name or id: {fw!r}")
             failed += 1
             continue
-        target = folder / name
         entry = {k: fw.get(k) for k in INDEX_KEYS}
         try:
-            if want and target.is_file() and _sha256_file(target) == want:
+            if want and _sha256_named(folder, name) == want:
                 index[name] = entry
                 same += 1
                 log(f"SAME  {name} (v{fw.get('version')})")
@@ -161,9 +161,7 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
             crc = headers.get("X-Firmware-CRC16") or fw.get("crc16")
             if crc and int(str(crc), 16) != crc16_modbus(body):
                 raise DownloadError("CRC16 does not match")
-            tmp = target.with_name(target.name + ".part")
-            tmp.write_bytes(body)
-            os.replace(tmp, target)       # overwrite a file with the same name
+            store.write_file(folder, name, body)       # overwrite a file with the same name
             index[name] = entry
             downloaded += 1
             log(f"OK    {name} (v{fw.get('version')}, {fw.get('kind')}, "
@@ -217,19 +215,16 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
             failed += 1
             continue
         name = f"InternalConfig-{pole}.hex"
-        target = folder / name
         try:
             body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{urllib.parse.quote(pole)}/hex", key)
             crc = headers.get("X-Config-CRC16")
             if crc and int(str(crc), 16) != crc16_modbus(body):
                 raise DownloadError("CRC16 does not match")
-            if target.is_file() and target.read_bytes() == body:
+            if store.read_named(folder, name) == body:
                 same += 1
                 log(f"SAME  {name}")
                 continue
-            tmp = target.with_name(target.name + ".part")
-            tmp.write_bytes(body)
-            os.replace(tmp, target)
+            store.write_file(folder, name, body)
             downloaded += 1
             log(f"OK    {name} ({len(body)} bytes)")
         except DownloadError as e:

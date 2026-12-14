@@ -49,8 +49,8 @@ macOS:   double-click SnatchPark_Mainboard_Flasher.app
 
 1. Connect the ST-LINK to the mainboard SWD port. Power the board.
 2. Click "Detect Board". When the flasher starts, no files are selected.
-   Detect Board sets Board from the MCU and selects the files from the
-   FirmwareFiles folder next to the program:
+   Detect Board sets Board from the MCU and selects the downloaded files
+   (see "Firmware store" below):
      V<version>_Bootloader_<file name part>.<hex|bin>
      V<version>_Update_<file name part>.<hex|bin>
      V<version>_Application_<file name part>.<hex|bin>
@@ -62,34 +62,44 @@ macOS:   double-click SnatchPark_Mainboard_Flasher.app
    You can also select other files with "Browse...".
 4. Untick the regions that you do not want to flash.
    Internal Config: select InternalConfig-<ID>.hex in the drop-down list.
-   The list shows the files in FirmwareFiles/InternalConfigs (from
-   "Download Firmwares"). Nothing is selected at start. "Browse..." selects
+   The list shows the downloaded internal configs (from "Download Firmwares"). Nothing is selected at start. "Browse..." selects
    another config-<ID>.txt or InternalConfig-<ID>.hex (from the Config Generator).
    Application: the version comes from the file name (V7.1.2_... -> 7.1.2).
    The flasher always writes the CRC16, size and version at 0x08005000 with
    the Application. A file name with no version cannot be flashed.
 5. Click "Flash Selected Regions".
 
-The release package has an empty FirmwareFiles folder. Click
-"Download Firmwares" first (it needs the flasher API key).
+The release package has no firmware files. Click "Download Firmwares" first
+(it needs the flasher API key).
+
+Firmware store: the downloaded files are encrypted (AES-256) in a hidden
+folder of the user, not next to the program:
+  Windows  %LOCALAPPDATA%\SnatchPark\Flasher\FirmwareFiles
+  Linux    ~/.local/share/SnatchPark/Flasher/FirmwareFiles
+  macOS    ~/Library/Application Support/SnatchPark/Flasher/FirmwareFiles
+Each file is <name>.spf. Only the Flasher on the same PC opens them: a copy on
+another PC does not open. For a flash, the Flasher writes plain copies to a
+temporary folder for STM32_Programmer_CLI and deletes them after the flash.
+The PySide6 and the Flutter Flasher use the same store. "Browse..." still selects
+any .hex or .bin file (not encrypted).
 
 Download Firmwares: downloads all firmware files from the SnatchPark server
-(https://fware.snatchpark.com/firmware) into the FirmwareFiles folder, and the
-internal config of every pole (InternalConfig-<ID>.hex only, no .txt) into
-FirmwareFiles/InternalConfigs. Each config is checked with its CRC16. The first
+(https://fware.snatchpark.com/firmware) and the internal config of every pole
+(InternalConfig-<ID>.hex only, no .txt) into the firmware store. Each config is checked with its CRC16. The first
 time, it asks for the flasher API key (spf_...). An admin makes the key in
 Mainboard OTA Update: Settings > Mainboard flasher > New flasher key. Change the server URL
 or the key with Config > Server Settings. The Default button sets the URL above
 again. Clear Key deletes the saved key.
   - Files keep the server file name. A file with the same name is overwritten.
-  - Other files in FirmwareFiles stay.
+  - Other files in the store stay.
   - A file that is already the same (SHA-256) is not downloaded again.
   - Each file is checked with its SHA-256 and CRC16 before it is saved.
   - The server data of each file (type, version, display) goes into
-    FirmwareFiles/firmware_index.json. So a server file with any name shows in
-    the correct list, with its version.
+    firmware_index.json (encrypted too). So a server file with any name shows
+    in the correct list, with its version.
   - After Detect Board, the lists show the new files.
-  - An old HexBinFiles folder (before v1.1) is renamed to FirmwareFiles at start.
+  - A FirmwareFiles folder next to the program (before v1.1.0-rc4) is not used.
+    Download the firmwares again, then delete that folder.
 
 Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,
 Application). Sector 1 is read to the Backups folder first. The board does not
@@ -108,7 +118,7 @@ Boards:
   10 Inch LCD Version   STM32F427IGT (ID 0x419)   file name part STM32F427IGT_10InchLCD
 
 Keep the STM32CubeProgrammer folder next to the program.
-macOS: FirmwareFiles, STM32CubeProgrammer and Backups are next to the .app.
+macOS: STM32CubeProgrammer and Backups are next to the .app.
 
 
 macOS first start (one time)

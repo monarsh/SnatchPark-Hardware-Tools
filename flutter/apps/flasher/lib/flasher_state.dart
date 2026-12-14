@@ -1,6 +1,7 @@
 /// State of the desktop Flasher. Same behavior as the PySide6 SnatchPark Mainboard Flasher.
 library;
 
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -44,10 +45,8 @@ class RegionRow {
 class FlasherState extends ChangeNotifier {
   FlasherState(this.prefs) {
     appFolder = appDir();
-    fwDir = _firmwareDir(appFolder);
-    if (!Directory(fwDir).existsSync()) {
-      fwDir = _firmwareDir(Directory.current.path);
-    }
+    // Downloaded files: the hidden, encrypted store (same folder as the PySide6 Flasher).
+    fwDir = storeDir();
     backupsDir = '$appFolder${Platform.pathSeparator}Backups';
     cli = findCli(appFolder);
     mode = prefs.getString('mode') ?? 'Normal';
@@ -144,46 +143,39 @@ class FlasherState extends ChangeNotifier {
   }
 
   // ---- Folders ----
-  static String _firmwareDir(String base) {
-    final sep = Platform.pathSeparator;
-    final dir = Directory('$base$sep$firmwareDirName');
-    final old = Directory('$base$sep$oldFirmwareDirName');
-    if (!dir.existsSync() && old.existsSync()) {
-      try {
-        old.renameSync(dir.path); // FirmwareFiles was HexBinFiles before v1.1
-      } on FileSystemException {
-        return old.path;
-      }
-    }
-    return dir.path;
-  }
-
   String get configDir => '$fwDir${Platform.pathSeparator}$configDirName';
 
   final _indexCache = <String, (DateTime, FirmwareIndex)>{};
 
-  /// firmware_index.json of the folder of a file.
+  /// firmware_index.json of the folder of a file (encrypted in the store folder).
   FirmwareIndex indexFor(String path) {
-    final f = File(
-      '${File(path).parent.path}${Platform.pathSeparator}$firmwareIndexName',
-    );
+    final base =
+        '${File(path).parent.path}${Platform.pathSeparator}$firmwareIndexName';
+    var f = File('$base$storeExt');
+    if (!f.existsSync()) f = File(base);
     try {
       final t = f.lastModifiedSync();
       final c = _indexCache[f.path];
       if (c != null && c.$1 == t) return c.$2;
-      final idx = parseFirmwareIndex(f.readAsStringSync());
+      final idx = parseFirmwareIndex(utf8.decode(readStoreFile(f.path)));
       _indexCache[f.path] = (t, idx);
       return idx;
     } on FileSystemException {
       return const {};
+    } on StoreError {
+      return const {};
+    } on FormatException {
+      return const {};
     }
   }
 
+  /// File bytes (store files decrypted), or null if missing or not readable.
   static Uint8List? readFile(String path) {
     try {
-      final f = File(path);
-      return f.existsSync() ? f.readAsBytesSync() : null;
+      return File(path).existsSync() ? readStoreFile(path) : null;
     } on FileSystemException {
+      return null;
+    } on StoreError {
       return null;
     }
   }
@@ -263,7 +255,7 @@ class FlasherState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fill each region with V(version)_(Region)_(Board).(hex|bin) from FirmwareFiles.
+  /// Fill each region with V(version)_(Region)_(Board).(hex|bin) from the firmware store.
   void loadFirmware() {
     final ext = format.toLowerCase();
     final dir = Directory(fwDir);
@@ -489,7 +481,7 @@ class FlasherState extends ChangeNotifier {
     logLines
       ..add('')
       ..add(
-        'Download firmwares and internal configs from $serverUrl to $fwDir',
+        'Download firmwares and internal configs from $serverUrl to the firmware store',
       );
     notifyListeners();
     final http = IoHttpTransport();
@@ -503,7 +495,7 @@ class FlasherState extends ChangeNotifier {
       final r = await downloadAll(
         http,
         key,
-        DirectoryStore(fwDir),
+        EncryptedDirectoryStore(fwDir),
         base: serverUrl,
         log: log,
         progress: step,
@@ -514,7 +506,7 @@ class FlasherState extends ChangeNotifier {
       final c = await downloadConfigs(
         http,
         key,
-        DirectoryStore(configDir),
+        EncryptedDirectoryStore(configDir),
         base: serverUrl,
         log: log,
         progress: step,

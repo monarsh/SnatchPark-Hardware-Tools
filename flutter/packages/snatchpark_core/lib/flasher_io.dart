@@ -11,6 +11,8 @@ import 'src/flasher/cli_args.dart';
 import 'src/flasher/firmware_download.dart';
 import 'src/flasher/flash_flow.dart';
 import 'src/flasher/flash_map.dart';
+import 'src/flasher/firmware_file.dart';
+import 'src/flasher/firmware_store.dart';
 
 class IoHttpTransport implements HttpTransport {
   IoHttpTransport({this.timeout = const Duration(seconds: 120)});
@@ -245,15 +247,164 @@ class CliProgrammer implements Programmer {
       s1 = _backup('write');
       await File(s1).writeAsBytes(sector1, flush: true);
     }
-    return run(
-      flashArgs(
-        jobs,
-        mode: c.mode,
-        freqKhz: c.freqKhz,
-        verify: verify,
-        reset: reset,
-        sector1File: s1,
-      ),
-    );
+    // Store files are encrypted: the CLI gets plain copies in a temporary folder, deleted after.
+    final Directory? tmp;
+    final List<(Region, String)> plain;
+    try {
+      (tmp, plain) = plainJobs(jobs);
+    } on StoreError catch (e) {
+      return StepResult(false, 'Error: $e\n');
+    } on FileSystemException catch (e) {
+      return StepResult(false, 'Error: ${e.message}: ${e.path}\n');
+    }
+    try {
+      return await run(
+        flashArgs(
+          plain,
+          mode: c.mode,
+          freqKhz: c.freqKhz,
+          verify: verify,
+          reset: reset,
+          sector1File: s1,
+        ),
+      );
+    } finally {
+      try {
+        tmp?.deleteSync(recursive: true);
+      } on FileSystemException {
+        // a file still in use: the OS cleans the temp folder later
+      }
+    }
   }
+}
+
+// ---- Encrypted firmware store (same as the PySide6 Flasher, firmware_store.py) ----
+
+/// ID of this PC (lower case), or "" if not found. Windows MachineGuid, Linux /etc/machine-id,
+/// macOS IOPlatformUUID. Same text as the PySide6 Flasher.
+String machineId() {
+  String run(String exe, List<String> args) {
+    try {
+      final r = Process.runSync(exe, args);
+      return r.exitCode == 0 ? '${r.stdout}' : '';
+    } on ProcessException {
+      return '';
+    }
+  }
+
+  if (Platform.isWindows) {
+    final m = RegExp(r'MachineGuid\s+REG_SZ\s+(\S+)').firstMatch(
+      run('reg', [
+        'query',
+        r'HKLM\SOFTWARE\Microsoft\Cryptography',
+        '/v',
+        'MachineGuid',
+        '/reg:64',
+      ]),
+    );
+    return m == null ? '' : m[1]!.trim().toLowerCase();
+  }
+  if (Platform.isMacOS) {
+    final m = RegExp(r'"IOPlatformUUID"\s*=\s*"([^"]+)"')
+        .firstMatch(run('ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']));
+    return m == null ? '' : m[1]!.trim().toLowerCase();
+  }
+  for (final p in ['/etc/machine-id', '/var/lib/dbus/machine-id']) {
+    try {
+      final v = File(p).readAsStringSync().trim().toLowerCase();
+      if (v.isNotEmpty) return v;
+    } on FileSystemException {
+      // next
+    }
+  }
+  return '';
+}
+
+Uint8List? _storeKey;
+
+/// Key of the store on this PC.
+Uint8List get storeKey => _storeKey ??= makeStoreKey(storeSecret, machineId());
+
+/// The hidden folder of the encrypted firmware files (made if needed). Same as the PySide6 Flasher:
+/// Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~/.local/share, macOS ~/Library/Application
+/// Support; then SnatchPark/Flasher/FirmwareFiles.
+String storeDir({Map<String, String>? environment}) {
+  final env = environment ?? Platform.environment;
+  final sep = Platform.pathSeparator;
+  final home = env['HOME'] ?? env['USERPROFILE'] ?? '.';
+  final String base;
+  if (Platform.isWindows) {
+    base = (env['LOCALAPPDATA'] ?? '').isNotEmpty
+        ? env['LOCALAPPDATA']!
+        : '$home${sep}AppData${sep}Local';
+  } else if (Platform.isMacOS) {
+    base = '$home/Library/Application Support';
+  } else {
+    base = (env['XDG_DATA_HOME'] ?? '').isNotEmpty
+        ? env['XDG_DATA_HOME']!
+        : '$home/.local/share';
+  }
+  final d = Directory('$base${sep}SnatchPark${sep}Flasher$sep$firmwareDirName');
+  d.createSync(recursive: true);
+  return d.path;
+}
+
+/// Bytes of a file: decrypted if it is a store file (.spf), else as it is.
+/// [FileSystemException] if missing, [StoreError] if a store file does not open.
+Uint8List readStoreFile(String path, {List<int>? key}) {
+  final data = File(path).readAsBytesSync();
+  return isStoreFile(path)
+      ? storeDecrypt(baseName(path), data, key ?? storeKey)
+      : data;
+}
+
+/// (temp folder, jobs) for the CLI: each store file is decrypted into a new temporary folder
+/// with its plain name. Other files stay. The caller deletes the folder.
+(Directory?, List<(Region, String)>) plainJobs(
+  List<(Region, String)> jobs, {
+  List<int>? key,
+}) {
+  Directory? tmp;
+  final out = <(Region, String)>[];
+  try {
+    for (final (region, path) in jobs) {
+      if (!isStoreFile(path)) {
+        out.add((region, path));
+        continue;
+      }
+      tmp ??= Directory.systemTemp.createTempSync('spf-');
+      final plain = '${tmp.path}${Platform.pathSeparator}${baseName(path)}';
+      File(plain).writeAsBytesSync(readStoreFile(path, key: key), flush: true);
+      out.add((region, plain));
+    }
+  } catch (_) {
+    tmp?.deleteSync(recursive: true);
+    rethrow;
+  }
+  return (tmp, out);
+}
+
+/// [FileStore] that writes and reads `<name>.spf` (encrypted) in a folder. For the downloads.
+class EncryptedDirectoryStore implements FileStore {
+  EncryptedDirectoryStore(String path, {this.key})
+    : _dir = DirectoryStore(path);
+  final DirectoryStore _dir;
+
+  /// Key for tests. Null: the key of this PC.
+  final List<int>? key;
+
+  @override
+  Future<Uint8List?> read(String name) async {
+    final b = await _dir.read('$name$storeExt');
+    if (b == null) return null;
+    try {
+      return storeDecrypt(name, b, key ?? storeKey);
+    } on StoreError {
+      return null; // not readable: download again
+    }
+  }
+
+  @override
+  Future<void> write(String name, List<int> bytes) =>
+      _dir.write('$name$storeExt', storeEncrypt(name, bytes, key ?? storeKey));
 }

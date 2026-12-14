@@ -3,6 +3,19 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc4 (2026-12-14)
+- Flasher (PySide6 and Flutter desktop): "Download Firmwares" saves the firmware and internal config
+  files encrypted (AES-256-GCM) in a hidden folder of the user, not in `FirmwareFiles` next to the
+  program. Windows `%LOCALAPPDATA%\SnatchPark\Flasher\FirmwareFiles`, Linux
+  `~/.local/share/SnatchPark/Flasher/FirmwareFiles`, macOS `~/Library/Application Support/...`.
+- The key is made from a build secret and the ID of the PC: a copied file does not open on another PC.
+  Both Flashers use the same store.
+- For a flash, the Flasher writes plain copies to a temporary folder for STM32_Programmer_CLI and
+  deletes them after the flash.
+- "Browse..." still selects any .hex or .bin file. It does not open the hidden folder.
+- The packages have no `FirmwareFiles` folder. An old `FirmwareFiles` folder is not used: click
+  "Download Firmwares" again, then delete the old folder.
+
 ## v1.1.0-rc3 (2026-12-14)
 - Flasher (PySide6 and Flutter desktop): before the erase, the Flasher checks the config CRC in the
   sector 1 read. A bad CRC or size: it reads again. A good second read is used. The same bad data in

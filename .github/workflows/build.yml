@@ -142,7 +142,7 @@ jobs:
           # uv venv has no pip: use "uv pip" there. Linux container: the setup-python launchers point to
           # the host tool cache path, so run pip with "python -m".
           PIP="python -m pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
-          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2" "cryptography==51.0.1"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
           if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
 
@@ -287,7 +287,7 @@ jobs:
           # uv venv has no pip: use "uv pip" there. Linux container: the setup-python launchers point to
           # the host tool cache path, so run pip with "python -m".
           PIP="python -m pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
-          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2"
+          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2" "cryptography==51.0.1"
           # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
           if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
 
@@ -296,6 +296,18 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; else V=dev-${GITHUB_SHA::7}; fi
           echo "VERSION = \"$V\"" > _version.py
           cat _version.py
+
+      # Key part of the encrypted firmware store (firmware_store.py). A tag build needs the secret.
+      - name: Store secret
+        env:
+          STORE_KEY: ${{ secrets.FIRMWARE_STORE_KEY }}
+        run: |
+          if [ -z "$STORE_KEY" ]; then
+            if [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "::error::Secret FIRMWARE_STORE_KEY is not set."; exit 1; fi
+            echo "::warning::Secret FIRMWARE_STORE_KEY is not set: test build with the key \"dev\"."
+            exit 0
+          fi
+          printf 'SECRET = "%s"\n' "$STORE_KEY" > store_secret.py
 
       - name: Build
         run: python -m PyInstaller --noconfirm --clean SnatchPark_Mainboard_Flasher.spec
@@ -330,8 +342,8 @@ jobs:
             exit 1
           fi
 
-      # One package: flasher program + empty FirmwareFiles + STM32CubeProgrammer CLI + README.
-      # FirmwareFiles is empty in the package: the user clicks "Download Firmwares".
+      # One package: flasher program + STM32CubeProgrammer CLI + README.
+      # No FirmwareFiles: "Download Firmwares" fills the hidden, encrypted store (firmware_store.py).
       - name: Package
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
@@ -342,7 +354,6 @@ jobs:
           else
             cp dist/* README.txt "package/$PKG/"
           fi
-          mkdir -p "package/$PKG/FirmwareFiles/InternalConfigs"
           [ -d cli/STM32CubeProgrammer ] && cp -r cli/STM32CubeProgrammer "package/$PKG/"
           cd package
           if [ "$RUNNER_OS" == "Windows" ]; then
@@ -573,8 +584,16 @@ jobs:
           echo "SNATCHPARK_REQUIRE_RELEASE_KEY=1" >> "$GITHUB_ENV"
 
       - name: Build
+        env:
+          # Key part of the encrypted firmware store (Flasher). A tag build of the Flasher needs it.
+          STORE_KEY: ${{ secrets.FIRMWARE_STORE_KEY }}
         run: |
           ARGS="--release --build-name=$BUILD_NAME --build-number=$GITHUB_RUN_NUMBER --dart-define=APP_VERSION=$APP_VERSION"
+          if [ "${{ matrix.app }}" = flasher ]; then
+            if [ -n "$STORE_KEY" ]; then ARGS="$ARGS --dart-define=FIRMWARE_STORE_KEY=$STORE_KEY"
+            elif [[ "$GITHUB_REF" == refs/tags/* ]]; then echo "::error::Secret FIRMWARE_STORE_KEY is not set."; exit 1
+            else echo "::warning::Secret FIRMWARE_STORE_KEY is not set: test build with the key \"dev\"."; fi
+          fi
           if [ "$RUNNER_OS" == "Windows" ]; then
             # MSBuild (Visual Studio 18) fails when its paths pass 260 characters. The runner folder is
             # long, so build from a short drive letter (W: or X:, one per runner) that points to the repo.
@@ -638,8 +657,8 @@ jobs:
               # Flutter macOS apps are universal (Apple Silicon + Intel).
               APP=$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)
               if [ "${{ matrix.app }}" = flasher ]; then
-                # Folder: the .app + STM32CubeProgrammer + FirmwareFiles (next to the .app, as the PySide6 Flasher).
-                mkdir -p "pkg/$P-${{ matrix.cli }}/FirmwareFiles/InternalConfigs" && cp -R "$APP" "pkg/$P-${{ matrix.cli }}/"
+                # Folder: the .app + STM32CubeProgrammer (next to the .app, as the PySide6 Flasher).
+                mkdir -p "pkg/$P-${{ matrix.cli }}" && cp -R "$APP" "pkg/$P-${{ matrix.cli }}/"
                 ditto "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-${{ matrix.cli }}/STM32CubeProgrammer"
                 (cd pkg && ditto -c -k --keepParent "$P-${{ matrix.cli }}" "$OUT/$P-${{ matrix.cli }}.zip")
               else
@@ -650,7 +669,6 @@ jobs:
               # Config Generator: default list.csv next to the program (work folder).
               if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Windows/"; fi
               if [ "${{ matrix.app }}" = flasher ]; then
-                mkdir -p "pkg/$P-Windows/FirmwareFiles/InternalConfigs"
                 cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-Windows/"
               fi
               (cd pkg && 7z a -tzip "$OUT/$P-Windows.zip" "$P-Windows" >/dev/null) ;;
@@ -658,7 +676,6 @@ jobs:
               mkdir -p pkg && cp -R build/linux/x64/release/bundle "pkg/$P-Linux"
               if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Linux/"; fi
               if [ "${{ matrix.app }}" = flasher ]; then
-                mkdir -p "pkg/$P-Linux/FirmwareFiles/InternalConfigs"
                 cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" "pkg/$P-Linux/"
               fi
               tar -czf "$OUT/$P-Linux.tar.gz" -C pkg "$P-Linux" ;;
