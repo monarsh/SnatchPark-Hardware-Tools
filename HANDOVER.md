@@ -140,7 +140,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 2. Self-hosted runners: the user keeps them (decision 2026-12-14). Do not ask again.
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a: GO (2026-12-14). Optional user tests: mode Under Reset, other phones, ST-LINK clones.
-   Phase 6b: code done, in `v1.1.0-rc2`. The user tests Read Sector 1 and compares the SHA-256 with a
-   CLI read (steps in `PLAN_Flutter.md`). Pass → phase 6c (erase), after the user says go.
+   Phase 6b: code done, in `v1.1.0-rc2`. Phone test 2026-12-14: Read Sector 1 OK, Normal and Under
+   Reset give the same SHA-256 (7dfc1a2e...7812c3f, see `PLAN_Flutter.md`). Still open: the user
+   compares it with a CLI read of the same board. Pass → phase 6c (erase), after the user says go.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
    Delete the draft release `ci-windows-relay` (not used any more)?
