@@ -1,6 +1,6 @@
 # HANDOVER — SnatchPark Hardware Tools
 
-Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
+Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` and the tool handovers:
 `SnatchPark_Mainboard_Flasher/handover.md`, `SnatchPark_Mainboard_Config_Generator/handover.md`.
 
 ## Rules from the user (must follow)
@@ -12,7 +12,7 @@ Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` 
    windows-latest, macos-15, macos-15-intel). Check: `gh api repos/monarsh/snatchpark-hardware-tools --jq .visibility`.
 2a. After EVERY fix or change (rules 2026-12-11):
    - Publish a PRE-RELEASE version by semantic versioning, always with a tag
-     (next is `v1.1.0-rc1`). A tag with "-" makes a GitHub pre-release.
+     (now `v1.1.0-rcN`; next is `v1.1.0-rc2`). A tag with "-" makes a GitHub pre-release.
      Version fix 2026-12-11: `v1.0.0` (2026-12-01) is the last production release. The `v0.3.0-rcN`
      numbers (rc4..rc8) sort below it, so the pre-release line moves to `v1.1.0-rcN` (new functions).
    - Add a section `## <tag> (<date>)` to `releases.md`. CI puts it in the release notes.
@@ -54,7 +54,7 @@ Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` 
 | `SnatchPark_Mainboard_Flasher/` | PySide6 Flasher (`flasher_core.py`, `firmware_download.py`). The working flasher. |
 | `flutter/packages/snatchpark_core/` | Pure Dart core (config + flasher). `lib/flasher_io.dart` = dart:io parts. |
 | `flutter/apps/config_generator/` | Flutter Config Generator (Android, Linux, Windows) |
-| `flutter/apps/flasher/` | Flutter Flasher (desktop done in phase 5; phones say "not ready yet") |
+| `flutter/apps/flasher/` | Flutter Flasher (desktop: phase 5; Android: Detect Board, phase 6a; iOS: "not ready") |
 | `tests/fixtures/` | Python results that the Dart tests must match |
 | `tests/fake_cli/STM32_Programmer_CLI` | Fake CLI (python3) for the flash flow test |
 | `tools/` | `make_fixtures.py` (CI checks it), `flasher_fixtures.py`, `make_flow_fixture.py` (needs PySide6) |
@@ -69,11 +69,15 @@ Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` 
   - Since `v0.3.0-rc8` the Flutter Flasher desktop packages (Linux, Windows, macOS Apple Silicon,
     macOS Intel, each with the CLI bundle) are in the release as a TEST build (user decision 2026-12-10).
     The Android Flasher package is built but not released (it cannot flash before phase 6a).
-- Next: phase 6a (Android `UsbProgrammer`, ST-LINK/V2 over USB OTG, go/no-go). See `PLAN_Flutter.md`.
+- Phase 6a (Android `UsbProgrammer`, Detect Board over ST-LINK/V2 + USB OTG): code done 2026-12-14,
+  in `v1.1.0-rc1` (Android Flasher APK = test build). See "Phase 6a status" in `PLAN_Flutter.md`.
+  Waiting for the user's go/no-go test on a real phone and board. Then phase 6b (read sector 1).
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v0.3.0-rc8` (2026-12-10), tag on commit "Release v0.3.0-rc8": Flasher for all platforms
+- Latest: `v1.1.0-rc1` (2026-12-14): phase 6a, the Flutter Flasher Android APK (Detect Board only) is
+  in the release now. Expected 14 files (13 + Flasher_Flutter Android APK).
+- `v0.3.0-rc8` (2026-12-10), tag on commit "Release v0.3.0-rc8": Flasher for all platforms
   (PySide6: Linux, Windows, macOS x2; Flutter desktop test build: Linux, Windows, macOS x2).
   Tag run 48508044132: all 17 jobs passed. Published 2026-12-10 08:55 UTC (pre-release, 13 files:
   5 Config Generator, 4 PySide6 Flasher, 4 Flutter Flasher). macOS zips checked: app + STM32CubeProgrammer
@@ -127,6 +131,6 @@ Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` 
    Before: rc8 is published and checked by Claude. The user tests rc8 (macOS on a real Mac, Flutter Flasher on a board).
 2. User: remove the self-hosted runners from the GitHub repo settings (security, public repo).
 3. Real board flash with the Flutter Flasher (user).
-4. Phase 6a (after the user says go).
+4. Phase 6a: user test of Detect Board on a real phone (go/no-go). Then phase 6b.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
    Delete the draft release `ci-windows-relay` (not used any more)?

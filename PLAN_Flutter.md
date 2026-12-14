@@ -1,6 +1,22 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-02. Status: phases 0–4 done, phase 5 code done (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a code done (real phone test to do) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+
+## Phase 6a status (2026-12-14) — code done, waiting for the real phone + board test (go/no-go)
+- Decision: no separate `packages/stlink_usb`. The ST-LINK/V2 protocol is pure Dart in
+  `snatchpark_core/lib/src/flasher/stlink.dart` (tested with a fake ST-LINK, `test/stlink_test.dart`).
+  The USB host part is small Kotlin in the Flasher app: `MainActivity.kt`, channel `snatchpark/usb`
+  (open with permission, bulk write to EP 0x02, bulk read from EP 0x81, close).
+- `UsbProgrammer.connect`: GET_VERSION (refuse V1/V3 and firmware < V2J22), GET_CURRENT_MODE (leave
+  DFU/SWIM/debug), target voltage (refuse < 1.6 V), SWD frequency, NRST low for "Under Reset",
+  enter SWD, DP ID, DBGMCU_IDCODE 0xE0042000, flash size 0x1FFF7A22, exit debug.
+  Output has the CLI lines "Device ID", "Device name", "Flash size": `parseDeviceInfo` works unchanged.
+- Android screen (`phone_page.dart`): Mode, kHz, Detect Board, board label, log. Other steps return
+  "Not ready on Android yet" (phases 6b-6d).
+- Manifest: `usb.host` feature (not required), USB_DEVICE_ATTACHED filter for VID 0x0483 PID 0x3748.
+- Go/no-go test (user): install the APK from `v1.1.0-rc1`, connect ST-LINK/V2 + board by OTG,
+  Detect Board on each phone and each ST-LINK (genuine and clones), modes Normal and Under Reset.
+  Go = the board and the flash size are shown. Then phase 6b (read sector 1).
 
 ## Phase 3 status (2026-12-02)
 - Release job (tag `v*`) takes the PySide6 packages and the `Flutter-config_generator-*` artifacts.
