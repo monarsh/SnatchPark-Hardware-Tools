@@ -836,6 +836,7 @@ class MainWindow(QMainWindow):
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
             self.s1_read = backups / f"sector1-{stamp}-read.bin"
             self.s1_write = backups / f"sector1-{stamp}-write.bin"
+            self.s1_read2 = backups / f"sector1-{stamp}-read2.bin"
             self.run_cli(core.read_sector1_args(mode, freq, self.s1_read), self.flash_checked)
         else:
             self.run_cli(core.connect_args(mode, freq), self.flash_checked)
@@ -855,10 +856,57 @@ class MainWindow(QMainWindow):
                     f"the board is 0x{dev_id:03X}. Nothing was written.")
                 self.status.showMessage("Flash failed")
                 return
-        sector1_file = None
         if self.need_s1:
             try:
                 old = self.s1_read.read_bytes()
+            except OSError as e:
+                self.log.appendPlainText(f"FAIL  Sector 1: {e}. Nothing was written.")
+                self.status.showMessage("Flash failed")
+                return
+            problem = core.sector1_config_problem(old, self.config_addr or core.CONFIG_ADDR)
+            if problem:
+                # A bad config in the read can be a bad read: read again before the erase.
+                self.log.appendPlainText(f"WARN  Sector 1 read: {problem}. Reading again.")
+                self.s1_first = old
+                self.run_cli(core.read_sector1_args(self.mode.currentText(), int(self.freq.currentText()),
+                                                    self.s1_read2), self.flash_read2_done)
+                return
+            self.flash_write(old)
+        else:
+            self.flash_write(None)
+
+    def flash_read2_done(self, ok, _text):
+        new_read = None
+        if ok:
+            try:
+                new_read = self.s1_read2.read_bytes()
+            except OSError:
+                new_read = None
+        if new_read is None:
+            self.log.appendPlainText("FAIL  Sector 1 read 2 failed. Nothing was written.")
+            self.status.showMessage("Flash failed")
+            return
+        problem = core.sector1_config_problem(new_read, self.config_addr or core.CONFIG_ADDR)
+        if problem is None:
+            self.log.appendPlainText("OK    Sector 1 read 2 is good. It is used.")
+        elif new_read == self.s1_first:
+            keep = "It is replaced by the new config." if self.config is not None else "It is kept as it is."
+            self.log.appendPlainText(
+                f"WARN  Sector 1 is the same in 2 reads: the config on the board is bad ({problem}). {keep}")
+        else:
+            self.log.appendPlainText(
+                f"FAIL  Sector 1 reads are not stable ({problem}). Nothing was written. "
+                "Use a lower kHz or mode Under Reset, and check the ST-LINK wires.")
+            self.status.showMessage("Flash failed")
+            return
+        self.s1_read = self.s1_read2
+        self.flash_write(new_read)
+
+    def flash_write(self, old):
+        # Step 2: erase and write the regions, then sector 1 (config and metadata).
+        sector1_file = None
+        if old is not None:
+            try:
                 new = core.build_sector1(old, self.config, self.metadata,
                                          self.config_addr or core.CONFIG_ADDR)
                 self.s1_write.write_bytes(new)

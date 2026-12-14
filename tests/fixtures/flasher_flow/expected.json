@@ -238,7 +238,7 @@
      "0x08004000"
     ],
     "writes": {
-     "<backups>/write.bin": "6b08f45c0c1c773e9c40aeba4f05005a39464bc2330bf52e9745baa33be79e20",
+     "<backups>/write.bin": "604ea5e09f878e14a1cafaf2cec816301746184910d1bade63778cd5cf82cfd0",
      "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin": "0b87299c127a49fca1c41b999e12d20b990207ffcaca34aff279f76948be42b1"
     }
    }
@@ -345,6 +345,19 @@
      "port=SWD",
      "freq=4000",
      "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read2.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
      "-q",
      "-e",
      "1",
@@ -355,12 +368,14 @@
      "-rst"
     ],
     "writes": {
-     "<backups>/write.bin": "271f82ce6a05714779b620c48c06d1dd7298790a52cc3e228410d28250b048f6"
+     "<backups>/write.bin": "2339abdbc32bf74f2fd033a3308062bac18bf21a3a1f0b1c9dfb19434e8bb660"
     }
    }
   ],
   "log": [
-   "Sector 1 backup: <backups>/read.bin",
+   "WARN  Sector 1 read: config size 51393 does not fit the config area (12260 bytes). Reading again.",
+   "WARN  Sector 1 is the same in 2 reads: the config on the board is bad (config size 51393 does not fit the config area (12260 bytes)). It is replaced by the new config.",
+   "Sector 1 backup: <backups>/read2.bin",
    "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
    "App metadata after : CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
    "Internal config    : ID 2016, 48 bytes, CRC 0xD54E at 0x0800501C",
@@ -417,6 +432,232 @@
   "messages": [
    "Flash: Select at least one region and its file."
   ]
+ },
+ "flash_read_bad_once": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read2.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "[7",
+     "11]",
+     "-w",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+     "0x08060000",
+     "-v",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "604ea5e09f878e14a1cafaf2cec816301746184910d1bade63778cd5cf82cfd0",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin": "0b87299c127a49fca1c41b999e12d20b990207ffcaca34aff279f76948be42b1"
+    }
+   }
+  ],
+  "log": [
+   "WARN  Sector 1 read: config size 8217 does not fit the config area (4092 bytes). Reading again.",
+   "OK    Sector 1 read 2 is good. It is used.",
+   "Sector 1 backup: <backups>/read2.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x497C, size 256, version '7.1.2'",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_read_bad_same": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read2.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "[7",
+     "11]",
+     "-w",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin",
+     "0x08060000",
+     "-v",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "6b08f45c0c1c773e9c40aeba4f05005a39464bc2330bf52e9745baa33be79e20",
+     "files/V7.1.2_Application_STM32F407ZGT_4InchLCD.bin": "0b87299c127a49fca1c41b999e12d20b990207ffcaca34aff279f76948be42b1"
+    }
+   }
+  ],
+  "log": [
+   "WARN  Sector 1 read: config size 8217 does not fit the config area (4092 bytes). Reading again.",
+   "WARN  Sector 1 is the same in 2 reads: the config on the board is bad (config size 8217 does not fit the config area (4092 bytes)). It is kept as it is.",
+   "Sector 1 backup: <backups>/read2.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x497C, size 256, version '7.1.2'",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_read_bad_same_new_config": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read2.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-q",
+     "-e",
+     "1",
+     "-w",
+     "<backups>/write.bin",
+     "0x08004000",
+     "-v",
+     "-rst"
+    ],
+    "writes": {
+     "<backups>/write.bin": "0d729b176c3bbbf06a6ebab9dca87e40a77029b6d6ff4dbf4752882c7f696d41"
+    }
+   }
+  ],
+  "log": [
+   "WARN  Sector 1 read: config size 8217 does not fit the config area (4092 bytes). Reading again.",
+   "WARN  Sector 1 is the same in 2 reads: the config on the board is bad (config size 8217 does not fit the config area (4092 bytes)). It is replaced by the new config.",
+   "Sector 1 backup: <backups>/read2.bin",
+   "App metadata before: CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "App metadata after : CRC 0x120B, size 774316057, version '5<CJQX_fmt{\ufffd\ufffd\ufffd\ufffd'",
+   "Internal config    : ID 2016, 48 bytes, CRC 0xD54E at 0x08004004",
+   "OK    Flash complete."
+  ],
+  "messages": []
+ },
+ "flash_read_unstable": {
+  "calls": [
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read.bin"
+    ],
+    "writes": {}
+   },
+   {
+    "args": [
+     "-c",
+     "port=SWD",
+     "freq=4000",
+     "mode=NORMAL",
+     "-r",
+     "0x08004000",
+     "0x4000",
+     "<backups>/read2.bin"
+    ],
+    "writes": {}
+   }
+  ],
+  "log": [
+   "WARN  Sector 1 read: config size 8217 does not fit the config area (4092 bytes). Reading again.",
+   "FAIL  Sector 1 reads are not stable (config size 8217 does not fit the config area (4092 bytes)). Nothing was written. Use a lower kHz or mode Under Reset, and check the ST-LINK wires."
+  ],
+  "messages": []
  },
  "flash_write_error": {
   "calls": [

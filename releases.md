@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc3 (2026-12-14)
+- Flasher (PySide6 and Flutter desktop): before the erase, the Flasher checks the config CRC in the
+  sector 1 read. A bad CRC or size: it reads again. A good second read is used. The same bad data in
+  2 reads is the data on the board: the flash continues with a warning. 2 different bad reads: the
+  flash stops and nothing is written. Reason: CLI reads on a user PC lost or copied bytes, and a bad
+  read could write a bad config back.
+- Flasher (Flutter, Android): Read Sector 1 shows the config check (OK, empty or BAD).
+
 ## v1.1.0-rc2 (2026-12-14)
 - Flasher (Flutter, Android): test APK for phase 6b. New button "Read Sector 1": reads the 16 KB at
   0x08004000 over the ST-LINK/V2 (read only, nothing is changed). The log shows the SHA-256 and the

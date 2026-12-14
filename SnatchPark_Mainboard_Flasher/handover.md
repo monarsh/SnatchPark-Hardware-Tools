@@ -48,6 +48,10 @@ SnatchPark_Mainboard_Flasher/
 | 0x08005002 | application size (u32 LE) |
 | 0x08005006 | application version, 15 bytes, text + null, rest 0x00 |
 
+- Read check (v1.1.0-rc3): `sector1_config_problem(read, config_addr)` checks the config header at
+  the config address (all 0xFF = empty = good; size must fit the area; CRC-16/Modbus must match).
+  Bad: WARN, read again (`sector1-<stamp>-read2.bin`). Read 2 good: used. Read 2 = read 1: board data,
+  WARN, continue. Else FAIL, nothing written. Reason: CLI reads on a user PC lost or copied bytes.
 - GUI row order: Bootloader, Internal Config, Update, Application (flash address order).
 - Internal Config address (default 0x08004004): multiple of 4, in sector 1, not on the metadata
   0x08005000-0x08005014. Area = address - 4 to 0x08005000, or to the sector end if after the

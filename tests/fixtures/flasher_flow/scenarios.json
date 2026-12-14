@@ -127,6 +127,36 @@
   "config_addr": "0x08004006"
  },
  {
+  "name": "flash_read_bad_once",
+  "action": "flash",
+  "read": "bad_once",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  }
+ },
+ {
+  "name": "flash_read_bad_same",
+  "action": "flash",
+  "read": "bad_same",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  }
+ },
+ {
+  "name": "flash_read_bad_same_new_config",
+  "action": "flash",
+  "read": "bad_same",
+  "config": "InternalConfig-2016.hex"
+ },
+ {
+  "name": "flash_read_unstable",
+  "action": "flash",
+  "read": "unstable",
+  "files": {
+   "Application": "V7.1.2_Application_STM32F407ZGT_4InchLCD.bin"
+  }
+ },
+ {
   "name": "erase",
   "action": "erase",
   "mode": "Hot Plug",

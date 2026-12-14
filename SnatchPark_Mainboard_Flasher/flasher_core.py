@@ -463,6 +463,26 @@ def build_sector1(old, config=None, metadata=None, config_addr=CONFIG_ADDR):
     return bytes(img)
 
 
+def sector1_config_problem(sector, config_addr=CONFIG_ADDR):
+    """Check the config in a sector 1 read. None: the config is good or empty (all 0xFF header).
+
+    Otherwise the reason (size or CRC). A bad config in a read can be a bad read: read again.
+    """
+    start, end = config_area(config_addr)
+    a = start - SECTOR1.start
+    head = bytes(sector[a:a + 4])
+    if head == b"\xFF" * 4:
+        return None
+    crc = int.from_bytes(head[0:2], "little")
+    n = int.from_bytes(head[2:4], "little")
+    if n == 0 or n + 4 > end - start:
+        return f"config size {n} does not fit the config area ({end - start - 4} bytes)"
+    calc = crc16_modbus(sector[a + 4:a + 4 + n])
+    if calc != crc:
+        return f"config CRC is 0x{calc:04X}, the stored CRC is 0x{crc:04X}"
+    return None
+
+
 def read_metadata(sector):
     """Decode the application metadata from a sector 1 image (for the log)."""
     off = META_ADDR - SECTOR1.start

@@ -284,6 +284,39 @@ Future<bool> runFlash(
       return false;
     }
   }
+  if (plan.needSector1 && read!.data != null) {
+    final addr = plan.configAddr ?? defaultConfigAddr;
+    final first = read.data!;
+    final problem = sector1ConfigProblem(first, addr);
+    if (problem != null) {
+      // A bad config in the read can be a bad read: read again before the erase.
+      log('WARN  Sector 1 read: $problem. Reading again.');
+      final read2 = await p.readSector1(c, 'read2');
+      final second = read2.data;
+      if (!read2.step.ok || second == null) {
+        log('FAIL  Sector 1 read 2 failed. Nothing was written.');
+        return false;
+      }
+      final problem2 = sector1ConfigProblem(second, addr);
+      if (problem2 == null) {
+        log('OK    Sector 1 read 2 is good. It is used.');
+      } else if (_same(first, second)) {
+        final keep = plan.config != null
+            ? 'It is replaced by the new config.'
+            : 'It is kept as it is.';
+        log(
+          'WARN  Sector 1 is the same in 2 reads: the config on the board is bad ($problem2). $keep',
+        );
+      } else {
+        log(
+          'FAIL  Sector 1 reads are not stable ($problem2). Nothing was written. '
+          'Use a lower kHz or mode Under Reset, and check the ST-LINK wires.',
+        );
+        return false;
+      }
+      read = read2;
+    }
+  }
   Uint8List? newSector1;
   if (plan.needSector1) {
     final old = read!.data;
@@ -346,4 +379,12 @@ Future<bool> runErase(
   final r = await p.eraseAll(c);
   log(r.ok ? 'OK    Chip erased.' : 'FAIL  Erase failed. See the log.');
   return r.ok;
+}
+
+bool _same(List<int> a, List<int> b) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }

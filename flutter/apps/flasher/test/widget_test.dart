@@ -67,6 +67,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('App metadata    : CRC 0x'), findsOneWidget);
     expect(find.textContaining('SHA-256         : '), findsOneWidget);
+    expect(find.textContaining('Config          : empty'), findsOneWidget);
     expect(find.textContaining('Sector 1 read (16384 bytes)'), findsOneWidget);
   });
 

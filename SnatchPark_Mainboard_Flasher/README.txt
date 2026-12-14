@@ -22,6 +22,9 @@ Sector 1 has the internal config and the application metadata:
   0x08005006  application version (15 bytes, text with a null at the end)
 An erase removes the full sector. So the flasher reads sector 1, changes only the
 selected part, erases sector 1 and writes the full 16 KB back. The other part stays.
+Before the erase, the flasher checks the config CRC in the sector 1 read. If it is bad,
+it reads again. A good second read is used. The same bad data in 2 reads is the data on
+the board: the flash continues. 2 different bad reads: the flash stops, nothing is written.
 The sector 1 read and write files go to the Backups folder next to the program.
 The flasher deletes the Backups folder when you exit. If the last flash or erase
 failed, it asks first, so you can keep the backup to restore sector 1.

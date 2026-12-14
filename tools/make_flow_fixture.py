@@ -72,19 +72,24 @@ SCENARIOS = [
      "config": "InternalConfig-2016.hex", "files": {"Bootloader": f"V3.0.0_Bootloader_{ff.F427}.hex"}},
     {"name": "flash_bad_config_address", "action": "flash", "config": "InternalConfig-2016.hex",
      "config_addr": "0x08004006"},
+    {"name": "flash_read_bad_once", "action": "flash", "read": "bad_once", "files": {"Application": APP_BIN}},
+    {"name": "flash_read_bad_same", "action": "flash", "read": "bad_same", "files": {"Application": APP_BIN}},
+    {"name": "flash_read_bad_same_new_config", "action": "flash", "read": "bad_same",
+     "config": "InternalConfig-2016.hex"},
+    {"name": "flash_read_unstable", "action": "flash", "read": "unstable", "files": {"Application": APP_BIN}},
     {"name": "erase", "action": "erase", "mode": "Hot Plug", "freq": 480},
     {"name": "erase_no_board", "action": "erase", "fail": True},
 ]
 
 
-LOG_PREFIXES = ("OK", "FAIL", "Sector 1 backup", "App metadata", "Internal config", "Board set to",
+LOG_PREFIXES = ("OK", "FAIL", "WARN", "Sector 1 backup", "App metadata", "Internal config", "Board set to",
                 "      If sector 1")
 
 
 def generic_text(text, files_dir, backups_dir):
     """Same as generic(), for paths inside a log line."""
     text = text.replace(str(files_dir) + os.sep, "files/")
-    return re.sub(re.escape(str(backups_dir) + os.sep) + r"sector1-\d{8}-\d{6}-\d{3}-(read|write|before-erase)\.bin",
+    return re.sub(re.escape(str(backups_dir) + os.sep) + r"sector1-\d{8}-\d{6}-\d{3}-(read2|read|write|before-erase)\.bin",
                   lambda m: f"<backups>/{m.group(1)}.bin", text)
 
 
@@ -94,7 +99,7 @@ def generic(path_text, files_dir):
     name = Path(p).name
     if Path(p).parent.resolve() == files_dir.resolve():
         return f"files/{name}"
-    m = re.fullmatch(r"sector1-\d{8}-\d{6}-\d{3}-(read|write|before-erase)\.bin", name)
+    m = re.fullmatch(r"sector1-\d{8}-\d{6}-\d{3}-(read2|read|write|before-erase)\.bin", name)
     if m:
         return f"<backups>/{m.group(1)}.bin"
     return p
@@ -123,6 +128,7 @@ def run_scenarios(files_dir, settings_dir):
         os.environ["FAKE_CLI_LOG"] = str(log)
         os.environ["FAKE_CLI_DEVICE"] = sc.get("device", "0x413")
         os.environ["FAKE_CLI_FAIL"] = {True: "1", "write": "write"}.get(sc.get("fail"), "0")
+        os.environ["FAKE_CLI_READ"] = sc.get("read", "good")
         messages.clear()
         w = gui.MainWindow()
         w.mode.setCurrentText(sc.get("mode", "Normal"))

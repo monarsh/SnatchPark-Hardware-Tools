@@ -3,7 +3,9 @@
 
 Each call appends one JSON line to $FAKE_CLI_LOG: {"args": [...], "writes": {path: sha256}}.
 Output: a connect block with Device ID $FAKE_CLI_DEVICE (default 0x413).
--r ADDR SIZE FILE writes SIZE bytes to FILE: bytes (i * 7 + 11) & 0xFF (as the fixtures).
+-r ADDR SIZE FILE writes SIZE bytes to FILE: bytes (i * 7 + 11) & 0xFF (as the fixtures), the first
+4 bytes 0xFF (no config). $FAKE_CLI_READ: good (default), bad_once (the first read has a bad config),
+bad_same (each read has the same bad config), unstable (each read has a different bad config).
 $FAKE_CLI_FAIL=1: print "Error: fake failure" and exit 1. =write: only calls with -w fail.
 """
 import hashlib
@@ -44,8 +46,18 @@ while i < len(args):
     a = args[i]
     if a == "-r":
         size = int(args[i + 2], 16)
+        data = bytearray((n * 7 + 11) & 0xFF for n in range(size))
+        reads = 1
+        if log:
+            with open(log) as lf:
+                reads = sum(1 for line in lf if '"-r"' in line)
+        kind = os.environ.get("FAKE_CLI_READ", "good")
+        if kind == "good" or (kind == "bad_once" and reads > 1):
+            data[0:4] = b"\xFF" * 4
+        elif kind == "unstable":
+            data[100] ^= reads
         with open(args[i + 3], "wb") as f:
-            f.write(bytes((n * 7 + 11) & 0xFF for n in range(size)))
+            f.write(bytes(data))
         print("Reading data done")
         i += 3
     elif a == "-e":

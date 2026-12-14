@@ -24,6 +24,7 @@ final expected = jsonDecode(
 const logPrefixes = [
   'OK',
   'FAIL',
+  'WARN',
   'Sector 1 backup',
   'App metadata',
   'Internal config',
@@ -42,7 +43,7 @@ void main() {
     var t = text.replaceAll('$files/', 'files/');
     return t.replaceAllMapped(
       RegExp(
-        '${RegExp.escape(backups.path)}/sector1-\\d{8}-\\d{6}-\\d{3}-(read|write|before-erase)\\.bin',
+        '${RegExp.escape(backups.path)}/sector1-\\d{8}-\\d{6}-\\d{3}-(read2|read|write|before-erase)\\.bin',
       ),
       (m) => '<backups>/${m[1]}.bin',
     );
@@ -62,6 +63,7 @@ void main() {
           'FAKE_CLI_FAIL': fail == true
               ? '1'
               : (fail == 'write' ? 'write' : '0'),
+          'FAKE_CLI_READ': sc['read'] ?? 'good',
         },
       );
       final c = Connection(sc['mode'] ?? 'Normal', sc['freq'] ?? 4000);

@@ -178,6 +178,29 @@ Uint8List buildSector1(
   return img;
 }
 
+/// Check the config in a sector 1 read. Null: the config is good or empty (all 0xFF header).
+///
+/// Otherwise the reason (size or CRC). A bad config in a read can be a bad read: read again.
+String? sector1ConfigProblem(
+  List<int> sector, [
+  int configAddr = defaultConfigAddr,
+]) {
+  final (start, end) = configArea(configAddr);
+  final a = start - sector1.start;
+  final head = sector.sublist(a, a + 4);
+  if (head.every((b) => b == 0xFF)) return null;
+  final crc = _u16(head, 0);
+  final n = _u16(head, 2);
+  if (n == 0 || n + 4 > end - start) {
+    return 'config size $n does not fit the config area (${end - start - 4} bytes)';
+  }
+  final calc = crc16Modbus(sector.sublist(a + 4, a + 4 + n));
+  if (calc != crc) {
+    return 'config CRC is ${hex4(calc)}, the stored CRC is ${hex4(crc)}';
+  }
+  return null;
+}
+
 /// Decode the application metadata from a sector 1 image (for the log).
 String readMetadata(List<int> sector) {
   final off = metaAddr - sector1.start;

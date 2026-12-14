@@ -14,8 +14,8 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   Normal and Under Reset. Result: the phone read is correct; the CLI read on that PC is the error.
   Phase 6b: PASS (2026-12-14), on this evidence.
 - Risk found: the desktop flash flow keeps the config from a CLI read of sector 1. A bad read can
-  write a bad config. Proposed fix (not done, ask the user): check the config CRC of the read sector
-  before the erase, and read again or stop if it is bad.
+  write a bad config. Fixed in `v1.1.0-rc3` (user decision 2026-12-14): config CRC check of the read,
+  read again, stop on 2 different bad reads. Both Flashers (fixture scenarios `flash_read_*`).
 - `Stlink.readMemory`: READMEM_32BIT (F2 07, address le32, length le16) in 1 KB chunks, then
   GETLASTRWSTATUS2 (F2 3E, 12 bytes, status 0x80) after each chunk. Read only.
 - `UsbProgrammer.readSector1`: same checks and device lines as connect, then reads 16384 bytes at

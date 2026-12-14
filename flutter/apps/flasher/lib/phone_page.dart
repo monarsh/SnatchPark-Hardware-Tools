@@ -69,6 +69,11 @@ class _PhonePageState extends State<PhonePage> {
       if (r.step.ok && data != null) {
         final empty = data.every((b) => b == 0xFF);
         log.add('SHA-256         : ${sha256.convert(data)}');
+        final cfg = sector1ConfigProblem(data);
+        final empty4 = data.sublist(0, 4).every((b) => b == 0xFF);
+        log.add(
+          'Config          : ${cfg != null ? 'BAD ($cfg)' : (empty4 ? 'empty' : 'OK (CRC good)')}',
+        );
         log.add(
           empty
               ? 'Sector 1        : empty (all 0xFF)'
