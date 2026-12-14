@@ -92,8 +92,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## CI and runners
 - Runners (2026-12-10): GitHub-hosted only (repo is public). The self-hosted runners (`RnD-PC ...`)
-  are no longer used. `runner-probe.yml` is removed. Ask the user to remove the self-hosted runners
-  from the repo settings (a public repo must not have self-hosted runners).
+  are no longer used. `runner-probe.yml` is removed. User decision 2026-12-14: keep the self-hosted runners in the repo settings.
+  Do not ask again. No workflow uses them.
 - Linux jobs run in an `ubuntu:22.04` container on ubuntu-latest (glibc 2.35 for older Linux PCs).
   Python in the container: `astral-sh/setup-uv` (setup-python needs glibc 2.38). Run pip and
   PyInstaller with `python -m`. Android jobs run without a container.
@@ -127,9 +127,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    (Config Generator, Fallback, PySide6 Flasher, Flutter Flasher). Bundled CLI 2.24.0 runs (Linux).
    Windows zips: content checked only (program names, list.csv, CLI 2.24.0, FirmwareFiles); not run.
    Linux needs libegl1 (all 4) and libgles2 (Flutter): standard on desktop PCs, not in the notes yet.
-   Self-hosted runner removal: the proxy blocks the runner API for Claude; the user must do it.
    Before: rc8 is published and checked by Claude. The user tests rc8 (macOS on a real Mac, Flutter Flasher on a board).
-2. User: remove the self-hosted runners from the GitHub repo settings (security, public repo).
+2. Self-hosted runners: the user keeps them (decision 2026-12-14). Do not ask again.
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a: user test of Detect Board on a real phone (go/no-go). Then phase 6b.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
