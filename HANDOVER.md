@@ -78,7 +78,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc1` (2026-12-14): phase 6a, the Flutter Flasher Android APK (Detect Board only) is
+- Latest: `v1.1.0-rc2` (2026-12-14): phase 6b, Android "Read Sector 1" (read only). Main build of
+  fa87dd2 (run 49249636143): all jobs passed (macOS-Intel re-run: GitHub runner capacity). Tag on the
+  commit "Release v1.1.0-rc2": pushed to Bitbucket; the user pushes the GitHub tag.
+- `v1.1.0-rc1` (2026-12-14): phase 6a, the Flutter Flasher Android APK (Detect Board only) is
   in the release now. Tag run 49245795565: all jobs passed. Published 2026-12-14 08:48 UTC
   (pre-release, 14 files = 13 + `SnatchPark_Mainboard_Flasher_Flutter-v1.1.0-rc1-Android.apk`).
   The user pushed the GitHub tag.
