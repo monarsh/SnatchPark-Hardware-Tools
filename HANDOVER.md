@@ -159,7 +159,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    too (user decision "full rewrite", 2026-12-14): git filter-repo removed
    `SnatchPark_Mainboard_Flasher/FirmwareFiles` and `HexBinFiles` from all commits. Force-pushed:
    GitHub branches `main`, `runner-probe`, `claude/fervent-ramanujan-rud9vu`; Bitbucket `main` + all
-   9 `v*` tags. The user force-pushes the 9 rewritten `v*` tags to GitHub (from a Bitbucket clone).
+   9 `v*` tags. The user force-pushed the 9 rewritten `v*` tags to GitHub (2026-12-14). Checked: GitHub tags =
+   Bitbucket tags; a fresh GitHub mirror has no firmware file in any commit; releases kept their files.
    New main after rewrite: 597928f (old 67c4446). Tag `stm32cubeprog-cli` did not change.
    Old clones must be cloned again. GitHub may show old commits by ID until GitHub Support purges them. Secret `FIRMWARE_STORE_KEY`: added by
    the user 2026-12-14.
