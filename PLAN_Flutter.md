@@ -2,11 +2,20 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b code done 2026-12-14 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6b status (2026-12-14) — code done, user test open
+## Phase 6b status (2026-12-14) — PASS
 - User test 2026-12-14, `v1.1.0-rc2` APK, 10 Inch LCD board (ID 0x419), V2J46S7, 4000 kHz:
   Read Sector 1 OK in Normal (141 ms) and Under Reset (192 ms). Same SHA-256 both times:
   `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`. App metadata: empty.
-  The sector is not all 0xFF (data in the config area). Still open: the CLI read SHA-256 (pass check).
+  The sector is not all 0xFF (data in the config area).
+- CLI compare (user PC, Linux, CLI 2.24.0, same ST-LINK and board): CLI reads are not stable.
+  4000 kHz (Normal and Under Reset): "Data read failed" or bad data. Under Reset 1800 kHz: 3 reads,
+  3 different SHA-256. `s1.bin`: 4 bytes lost at offset 176 (config CRC BAD). `s1b.bin`: config CRC OK,
+  but offset 4084-4095 holds a copy of offset 0-11 (phone: 0xFF). The phone file: config CRC OK, same in
+  Normal and Under Reset. Result: the phone read is correct; the CLI read on that PC is the error.
+  Phase 6b: PASS (2026-12-14), on this evidence.
+- Risk found: the desktop flash flow keeps the config from a CLI read of sector 1. A bad read can
+  write a bad config. Proposed fix (not done, ask the user): check the config CRC of the read sector
+  before the erase, and read again or stop if it is bad.
 - `Stlink.readMemory`: READMEM_32BIT (F2 07, address le32, length le16) in 1 KB chunks, then
   GETLASTRWSTATUS2 (F2 3E, 12 bytes, status 0x80) after each chunk. Read only.
 - `UsbProgrammer.readSector1`: same checks and device lines as connect, then reads 16384 bytes at
