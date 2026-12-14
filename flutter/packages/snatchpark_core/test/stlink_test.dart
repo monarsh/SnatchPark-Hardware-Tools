@@ -1,4 +1,4 @@
-// ST-LINK/V2 protocol (phase 6a) against a fake ST-LINK.
+// ST-LINK/V2 protocol (phases 6a-6b) against a fake ST-LINK.
 import 'dart:typed_data';
 
 import 'package:snatchpark_core/snatchpark_core.dart';
@@ -11,6 +11,9 @@ Uint8List _le32(int v) => Uint8List.fromList([
   (v >> 24) & 0xFF,
 ]);
 
+int _addr(List<int> c, int i) =>
+    c[i] | (c[i + 1] << 8) | (c[i + 2] << 16) | (c[i + 3] << 24);
+
 /// Fake ST-LINK/V2: answers the detect commands and records each 16-byte command.
 class FakeStlink implements UsbTransport {
   FakeStlink({
@@ -21,7 +24,18 @@ class FakeStlink implements UsbTransport {
     this.idcode = 0x10076413,
     this.flashWord = 0x04000000, // 1024 KB in the upper 16 bits
     this.swdStatus = 0x80,
-  });
+    this.rwStatus = 0x80,
+    Uint8List? flash,
+  }) : flash = flash ?? _pattern();
+  final int rwStatus;
+
+  /// Target flash from 0x08000000 (64 KB is enough for sector 1).
+  final Uint8List flash;
+  final writes = <(int, int)>[];
+
+  static Uint8List _pattern() => Uint8List.fromList(
+    List.generate(0x10000, (i) => (i * 7 + (i >> 8)) & 0xFF),
+  );
   final int jtag;
   final int mode;
   final int adc0;
@@ -65,12 +79,22 @@ class FakeStlink implements UsbTransport {
         0,
         0,
         0,
-        ..._le32(
-          (c[2] | (c[3] << 8) | (c[4] << 16) | (c[5] << 24)) == dbgmcuIdcode
-              ? idcode
-              : flashWord,
-        ),
+        ..._le32(switch (_addr(c, 2)) {
+          dbgmcuIdcode => idcode,
+          demcr => 0x01000000,
+          _ => flashWord,
+        }),
       ]),
+      (0xF2, 0x35) => () {
+        writes.add((_addr(c, 2), _addr(c, 6)));
+        return Uint8List.fromList([0x80, 0]);
+      }(),
+      (0xF2, 0x07) => () {
+        final off = _addr(c, 2) - 0x08000000;
+        final n = c[6] | (c[7] << 8);
+        return Uint8List.sublistView(flash, off, off + n);
+      }(),
+      (0xF2, 0x3E) => Uint8List.fromList([rwStatus, ...List.filled(11, 0)]),
       _ => null, // no answer (exit commands)
     };
   }
@@ -186,9 +210,87 @@ void main() {
     },
   );
 
-  test('read, erase and write are not ready yet', () async {
+  test(
+    'read sector 1: 16 KB at 0x08004000 in 1 KB chunks, backup saved',
+    () async {
+      final fake = FakeStlink(idcode: 0x20016419);
+      String? savedTag;
+      Uint8List? saved;
+      final p = UsbProgrammer(
+        fake,
+        saveBackup: (tag, data) async {
+          savedTag = tag;
+          saved = data;
+          return '/files/sector1-$tag.bin';
+        },
+      );
+      final r = await p.readSector1(const Connection(), 'read');
+      expect(r.step.ok, isTrue, reason: r.step.output);
+      expect(r.data, fake.flash.sublist(0x4000, 0x8000));
+      expect(saved, r.data);
+      expect(savedTag, 'read');
+      expect(r.backupPath, '/files/sector1-read.bin');
+      expect(
+        r.step.output,
+        contains('Read sector 1   : 16384 bytes at 0x08004000'),
+      );
+      expect(
+        r.step.output,
+        contains('Backup          : /files/sector1-read.bin'),
+      );
+      expect(r.step.device.id, 0x419);
+      final reads = fake.commands.where((c) => c[0] == 0xF2 && c[1] == 0x07);
+      expect(reads.length, 16);
+      expect(reads.first.sublist(2, 8), [0x00, 0x40, 0x00, 0x08, 0x00, 0x04]);
+      // Read only: no write command, no NRST in Normal mode.
+      expect(fake.writes, isEmpty);
+      expect(fake.commands.where((c) => c[0] == 0xF2 && c[1] == 0x3C), isEmpty);
+      expect(fake.commands.last.sublist(0, 2), [0xF2, 0x21]);
+    },
+  );
+
+  test(
+    'read sector 1 under reset: halt core, release NRST before the read',
+    () async {
+      final fake = FakeStlink(idcode: 0x20016419);
+      final r = await UsbProgrammer(fake)
+          .readSector1(const Connection('Under Reset', 4000), 'read');
+      expect(r.step.ok, isTrue, reason: r.step.output);
+      expect(fake.writes, [(dhcsr, 0xA05F0003), (demcr, 0x01000001)]);
+      final nrst = fake.commands
+          .where((c) => c[0] == 0xF2 && c[1] == 0x3C)
+          .map((c) => c[2]);
+      expect(nrst.toList(), [0, 1]); // released once, not again at the end
+      final release = fake.commands.indexWhere(
+        (c) => c[1] == 0x3C && c[2] == 1,
+      );
+      final firstRead = fake.commands.indexWhere((c) => c[1] == 0x07);
+      expect(release, lessThan(firstRead));
+    },
+  );
+
+  test('read sector 1: read error status stops the read', () async {
+    final fake = FakeStlink(idcode: 0x20016419, rwStatus: 0x14);
+    final r = await UsbProgrammer(fake).readSector1(const Connection(), 'read');
+    expect(r.step.ok, isFalse);
+    expect(r.data, isNull);
+    expect(
+      r.step.output,
+      contains('Read memory at 0x08004000 failed (ST-LINK status 0x14)'),
+    );
+    expect(fake.commands.last.sublist(0, 2), [0xF2, 0x21]);
+  });
+
+  test('read sector 1: other MCU is not read', () async {
+    final fake = FakeStlink(idcode: 0x10000410);
+    final r = await UsbProgrammer(fake).readSector1(const Connection(), 'read');
+    expect(r.step.ok, isFalse);
+    expect(r.step.output, contains('not a mainboard MCU'));
+    expect(fake.commands.where((c) => c[1] == 0x07), isEmpty);
+  });
+
+  test('erase and write are not ready yet', () async {
     final p = UsbProgrammer(FakeStlink());
     expect((await p.eraseAll(const Connection())).ok, isFalse);
-    expect((await p.readSector1(const Connection(), 'read')).data, isNull);
   });
 }

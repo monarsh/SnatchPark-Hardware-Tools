@@ -72,7 +72,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Phase 6a (Android `UsbProgrammer`, Detect Board over ST-LINK/V2 + USB OTG): code done 2026-12-14,
   in `v1.1.0-rc1` (Android Flasher APK = test build). See "Phase 6a status" in `PLAN_Flutter.md`.
   GO 2026-12-14: the user's phone detected a 10 Inch LCD board (ID 0x419, flash 1 MB) with
-  ST-LINK V2J46S7 at 4000 kHz, mode Normal. Next: phase 6b (read sector 1), after the user says go.
+  ST-LINK V2J46S7 at 4000 kHz, mode Normal.
+- Phase 6b (Android Read Sector 1, read only, backup + SHA-256): code done 2026-12-14, in `v1.1.0-rc2`.
+  See "Phase 6b status" in `PLAN_Flutter.md`. User test open: SHA-256 of the phone read = CLI read.
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
@@ -134,6 +136,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 2. Self-hosted runners: the user keeps them (decision 2026-12-14). Do not ask again.
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a: GO (2026-12-14). Optional user tests: mode Under Reset, other phones, ST-LINK clones.
-   Next: phase 6b (read sector 1), after the user says go.
+   Phase 6b: code done, in `v1.1.0-rc2`. The user tests Read Sector 1 and compares the SHA-256 with a
+   CLI read (steps in `PLAN_Flutter.md`). Pass → phase 6c (erase), after the user says go.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
    Delete the draft release `ci-windows-relay` (not used any more)?

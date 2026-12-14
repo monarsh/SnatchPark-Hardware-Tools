@@ -63,6 +63,11 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('Result: OK'), findsOneWidget);
+    await tester.tap(find.text('Read Sector 1'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('App metadata    : CRC 0x'), findsOneWidget);
+    expect(find.textContaining('SHA-256         : '), findsOneWidget);
+    expect(find.textContaining('Sector 1 read (16384 bytes)'), findsOneWidget);
   });
 
   test('bad address shows the region error', () async {
@@ -98,6 +103,15 @@ class _FakePhone extends UsbProgrammer {
     'Device ID       : 0x413\nDevice name     : STM32F405/407/415/417\n'
     'Flash size      : 1 MBytes\n',
   );
+
+  @override
+  Future<Sector1Read> readSector1(Connection c, String tag) async {
+    final data = Uint8List(16384)..fillRange(0, 16384, 0xFF);
+    data.setRange(0x1000, 0x1006, [0x34, 0x12, 0x00, 0x10, 0x00, 0x00]);
+    data.setRange(0x1006, 0x100B, 'v1.0'.codeUnits + [0]);
+    final step = await connect(c);
+    return Sector1Read(step, data, '/files/sector1-read.bin');
+  }
 }
 
 class _NoUsb implements UsbTransport {

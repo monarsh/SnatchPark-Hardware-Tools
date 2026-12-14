@@ -3,6 +3,13 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc2 (2026-12-14)
+- Flasher (Flutter, Android): test APK for phase 6b. New button "Read Sector 1": reads the 16 KB at
+  0x08004000 over the ST-LINK/V2 (read only, nothing is changed). The log shows the SHA-256 and the
+  app metadata. The app saves a backup file `sector1-<time>-read.bin` in
+  `Android/data/com.snatchpark.flasher/files/backups`. Erase and write are not ready (phases 6c-6d).
+- Android "Under Reset": for the read, the app halts the core and releases NRST before it reads.
+
 ## v1.1.0-rc1 (2026-12-14)
 - Version line: pre-releases continue as `v1.1.0-rcN`, because `v1.0.0` (2026-12-01) is the last
   production release. `v1.1.0` will conclude `v0.3.0-rc4`..`rc8` and the `v1.1.0` pre-releases.

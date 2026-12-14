@@ -21,14 +21,15 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /**
- * USB host access for the ST-LINK/V2 (phase 6a). The ST-LINK protocol is in Dart
+ * USB host access for the ST-LINK/V2 (phases 6a-6b). The ST-LINK protocol is in Dart
  * (snatchpark_core stlink.dart). This class only opens the device and moves bytes.
  *
  * Channel "snatchpark/usb":
  *   open(vid, pid)        -> null, or an error ("not_found", "no_permission", "open_failed")
  *   write(bytes)          -> number of bytes written
- *   read(length, timeout) -> bytes
+ *   read(length, timeout) -> bytes (loops until all [length] bytes have come)
  *   close()
+ *   filesDir()            -> app files folder for sector 1 backups
  */
 class MainActivity : FlutterActivity() {
     private val channelName = "snatchpark/usb"
@@ -59,11 +60,21 @@ class MainActivity : FlutterActivity() {
             "read" -> transfer(result) {
                 val length = call.argument<Int>("length")!!
                 val timeout = call.argument<Int>("timeout") ?: 2000
-                val buf = ByteArray(maxOf(length, 64))
-                val n = connection!!.bulkTransfer(epIn, buf, buf.size, timeout)
-                if (n < 0) throw IllegalStateException("USB read failed (no answer from the ST-LINK)")
-                buf.copyOf(n)
+                // Memory reads (1 KB) can come in more than one bulk transfer.
+                val out = ByteArray(length)
+                var got = 0
+                while (got < length) {
+                    val buf = ByteArray(maxOf(length - got, 64))
+                    val n = connection!!.bulkTransfer(epIn, buf, buf.size, timeout)
+                    if (n < 0) throw IllegalStateException("USB read failed (no answer from the ST-LINK)")
+                    if (n == 0) continue
+                    val take = minOf(n, length - got)
+                    System.arraycopy(buf, 0, out, got, take)
+                    got += take
+                }
+                out
             }
+            "filesDir" -> result.success((getExternalFilesDir(null) ?: filesDir).absolutePath)
             "close" -> {
                 close()
                 result.success(null)

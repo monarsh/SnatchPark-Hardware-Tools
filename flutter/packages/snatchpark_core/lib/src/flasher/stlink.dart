@@ -1,4 +1,4 @@
-/// ST-LINK/V2 USB protocol (phase 6a: detect only). Pure Dart over a [UsbTransport].
+/// ST-LINK/V2 USB protocol (phase 6a: detect, phase 6b: read sector 1). Pure Dart over a [UsbTransport].
 ///
 /// Android gives the transport (USB host API, bulk endpoints 0x02 OUT and 0x81 IN).
 /// Command values: the open-source `stlink` project (BSD-3-Clause, stlink_cmds.h).
@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'flash_flow.dart';
 import 'flash_map.dart';
+import 'sector1.dart';
 
 /// USB IDs of the ST-LINK/V2 (and V2 clones). V2-1 and V3 are not supported yet.
 const stlinkV2Vid = 0x0483;
@@ -48,6 +49,9 @@ const _apiV2Enter = 0x30;
 const _enterSwd = 0xA3;
 const _apiV2ReadIdCodes = 0x31;
 const _apiV2ReadDebugReg = 0x36;
+const _apiV2WriteDebugReg = 0x35;
+const _readMem32 = 0x07;
+const _apiV2GetLastRwStatus2 = 0x3E;
 const _apiV2DriveNrst = 0x3C;
 const _apiV2SwdSetFreq = 0x43;
 const _statusOk = 0x80;
@@ -112,6 +116,13 @@ class StlinkVersion {
   }
 }
 
+List<int> _le32Bytes(int v) => [
+  v & 0xFF,
+  (v >> 8) & 0xFF,
+  (v >> 16) & 0xFF,
+  (v >> 24) & 0xFF,
+];
+
 int _le32(Uint8List b, int i) =>
     b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24);
 
@@ -122,6 +133,13 @@ double stlinkVoltage(Uint8List b) {
   if (adc0 == 0) return 0;
   return 2 * adc1 * 1.2 / adc0;
 }
+
+/// Cortex-M debug registers (halt the core for "Under Reset").
+const dhcsr = 0xE000EDF0;
+const demcr = 0xE000EDFC;
+
+/// Bytes per READMEM_32BIT command (the ST-LINK/V2 buffer holds 6 KB; 1 KB is safe).
+const stlinkReadChunk = 1024;
 
 /// STM32F4 debug and flash-size registers.
 const dbgmcuIdcode = 0xE0042000;
@@ -212,13 +230,49 @@ class Stlink {
     final a = await _command([
       _debugCommand,
       _apiV2ReadDebugReg,
-      address & 0xFF,
-      (address >> 8) & 0xFF,
-      (address >> 16) & 0xFF,
-      (address >> 24) & 0xFF,
+      ..._le32Bytes(address),
     ], 8);
     _checkStatus(a, 'Read 0x${address.toRadixString(16).toUpperCase()}');
     return _le32(a, 4);
+  }
+
+  /// Write one 32-bit word of the target (debug registers only in this code).
+  Future<void> write32(int address, int value) async {
+    _checkStatus(
+      await _command([
+        _debugCommand,
+        _apiV2WriteDebugReg,
+        ..._le32Bytes(address),
+        ..._le32Bytes(value),
+      ], 2),
+      'Write 0x${address.toRadixString(16).toUpperCase()}',
+    );
+  }
+
+  /// Read [length] bytes of target memory (32-bit access; [address] and [length]
+  /// multiples of 4). Read only: no change on the target.
+  Future<Uint8List> readMemory(int address, int length) async {
+    if (address % 4 != 0 || length % 4 != 0) {
+      throw StlinkException('Memory read must be 32-bit aligned.');
+    }
+    final data = Uint8List(length);
+    for (var off = 0; off < length; off += stlinkReadChunk) {
+      final n = length - off < stlinkReadChunk ? length - off : stlinkReadChunk;
+      final a = address + off;
+      final chunk = await _command([
+        _debugCommand,
+        _readMem32,
+        ..._le32Bytes(a),
+        n & 0xFF,
+        n >> 8,
+      ], n);
+      data.setRange(off, off + n, chunk);
+      _checkStatus(
+        await _command([_debugCommand, _apiV2GetLastRwStatus2], 12),
+        'Read memory at ${_hex32(a)}',
+      );
+    }
+    return data;
   }
 
   Future<void> exitDebug() => _command([_debugCommand, _debugExit], 0);
@@ -227,20 +281,66 @@ class Stlink {
 String _hex32(int v) =>
     '0x${v.toRadixString(16).toUpperCase().padLeft(8, '0')}';
 
+/// Saves the sector 1 backup and returns its path (Android: app files folder).
+typedef BackupSaver = Future<String> Function(String tag, Uint8List data);
+
 /// [Programmer] for Android: ST-LINK/V2 over USB OTG.
-/// Phase 6a: only [connect] ("Detect Board"). Read, erase and write come in phases 6b-6d.
+/// Phase 6a: [connect] ("Detect Board"). Phase 6b: [readSector1] (read only).
+/// Erase and write come in phases 6c-6d.
 class UsbProgrammer implements Programmer {
-  UsbProgrammer(this.usb);
+  UsbProgrammer(this.usb, {this.saveBackup});
   final UsbTransport usb;
+  final BackupSaver? saveBackup;
 
   static const notReady =
-      'Not ready on Android yet: read, erase and write come in phases 6b-6d.';
+      'Not ready on Android yet: erase and write come in phases 6c-6d.';
 
   /// Detect: ST-LINK version, target voltage, SWD connect, MCU device ID and flash size.
   /// The output has the same "Device ID", "Device name" and "Flash size" lines as the CLI.
   @override
   Future<StepResult> connect(Connection c) async {
     final out = StringBuffer();
+    final ok = await _session(c, out, null);
+    return StepResult(ok, out.toString());
+  }
+
+  /// Connect, then read the 16 KB of sector 1 (0x08004000). Read only.
+  @override
+  Future<Sector1Read> readSector1(Connection c, String tag) async {
+    final out = StringBuffer();
+    Uint8List? data;
+    final ok = await _session(c, out, (st) async {
+      final watch = Stopwatch()..start();
+      data = await st.readMemory(sector1.start, sector1.size);
+      out.writeln(
+        'Read sector 1   : ${sector1.size} bytes at ${_hex32(sector1.start)} '
+        '(${watch.elapsedMilliseconds} ms)',
+      );
+    });
+    if (!ok || data == null) {
+      return Sector1Read(StepResult(false, out.toString()), null, '');
+    }
+    var path = '';
+    final save = saveBackup;
+    if (save != null) {
+      try {
+        path = await save(tag, data!);
+        out.writeln('Backup          : $path');
+      } on Exception catch (e) {
+        out.writeln('Error: Backup not saved: $e');
+        return Sector1Read(StepResult(false, out.toString()), data, '');
+      }
+    }
+    return Sector1Read(StepResult(true, out.toString()), data, path);
+  }
+
+  /// One ST-LINK session: checks, SWD connect, device lines, then [body] (if given).
+  /// Returns false (with an "Error:" line in [out]) if a step failed.
+  Future<bool> _session(
+    Connection c,
+    StringBuffer out,
+    Future<void> Function(Stlink st)? body,
+  ) async {
     void line(String s) => out.writeln(s);
     final st = Stlink(usb);
     try {
@@ -272,11 +372,19 @@ class UsbProgrammer implements Programmer {
 
       final f = await st.setSwdFrequency(c.freqKhz);
       line('SWD frequency   : $f KHz');
-      final underReset = c.mode.toLowerCase().contains('reset');
-      if (underReset) await st.driveReset(true);
+      var resetLow = c.mode.toLowerCase().contains('reset');
+      if (resetLow) await st.driveReset(true);
       try {
         await st.enterSwd();
         line('SWD-DP ID       : ${_hex32(await st.readDpIdCode())}');
+        if (resetLow && body != null) {
+          // Under Reset: halt the core (also at reset), then release NRST, so the
+          // firmware does not run while the flash is read.
+          await st.write32(dhcsr, 0xA05F0003);
+          await st.write32(demcr, (await st.read32(demcr)) | 1);
+          await st.driveReset(false);
+          resetLow = false;
+        }
         final idcode = await st.read32(dbgmcuIdcode);
         final dev = idcode & 0xFFF;
         line('Device ID       : 0x${dev.toRadixString(16).toUpperCase()}');
@@ -291,20 +399,25 @@ class UsbProgrammer implements Programmer {
             'Flash size      : ${kb >= 1024 && kb % 1024 == 0 ? '${kb ~/ 1024} MBytes' : '$kb KBytes'}',
           );
         }
+        if (body != null) {
+          if (name == null) {
+            throw StlinkException(
+              'Device ID 0x${dev.toRadixString(16).toUpperCase()} is not a mainboard MCU. '
+              'Nothing was read.',
+            );
+          }
+          await body(st);
+        }
       } finally {
-        if (underReset) await st.driveReset(false);
+        if (resetLow) await st.driveReset(false);
         await st.exitDebug();
       }
-      return StepResult(true, out.toString());
+      return true;
     } on StlinkException catch (e) {
       line('Error: ${e.message}');
-      return StepResult(false, out.toString());
+      return false;
     }
   }
-
-  @override
-  Future<Sector1Read> readSector1(Connection c, String tag) async =>
-      Sector1Read(const StepResult(false, 'Error: $notReady'), null, '');
 
   @override
   Future<StepResult> eraseAll(Connection c) async =>

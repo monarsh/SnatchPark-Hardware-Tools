@@ -1,6 +1,22 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b code done 2026-12-14 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+
+## Phase 6b status (2026-12-14) — code done, user test open
+- `Stlink.readMemory`: READMEM_32BIT (F2 07, address le32, length le16) in 1 KB chunks, then
+  GETLASTRWSTATUS2 (F2 3E, 12 bytes, status 0x80) after each chunk. Read only.
+- `UsbProgrammer.readSector1`: same checks and device lines as connect, then reads 16384 bytes at
+  0x08004000. Refuses an MCU that is not in `deviceIds` (nothing is read). Backup through the
+  `saveBackup` callback (Android: `backups/sector1-<time>-<tag>.bin` in the app external files folder).
+- "Under Reset" with a read: NRST low, enter SWD, halt the core (DHCSR 0xA05F0003, DEMCR VC_CORERESET),
+  release NRST, then read. Detect Board without a read keeps the 6a sequence.
+- Kotlin `read` loops until all bytes have come (a 1 KB answer can come in more than one transfer).
+  New channel method `filesDir`.
+- Android screen: button "Read Sector 1". Log: read lines, backup path, SHA-256, app metadata.
+- Pass test (user): with `v1.1.0-rc2` APK, Read Sector 1 on the board. Then read the same board with
+  the CLI: `STM32_Programmer_CLI -c port=SWD -r 0x08004000 0x4000 s1.bin`, and compare the SHA-256
+  (`sha256sum s1.bin`, or `Get-FileHash s1.bin` on Windows). Pass = same SHA-256. Also try Under Reset.
+- Next after pass: phase 6c (erase).
 
 ## Phase 6a status (2026-12-14) — GO (real phone + board test passed)
 - User test 2026-12-14, `v1.1.0-rc1` APK, mode Normal, 4000 kHz: ST-LINK V2J46S7 (mass storage mode),

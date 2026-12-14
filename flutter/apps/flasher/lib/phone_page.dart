@@ -1,7 +1,8 @@
-/// Android Flasher, phase 6a: "Detect Board" over an ST-LINK/V2 (USB OTG). Go/no-go test.
-/// Read, erase and write come in phases 6b-6d.
+/// Android Flasher over an ST-LINK/V2 (USB OTG). Test build.
+/// Phase 6a: "Detect Board". Phase 6b: "Read Sector 1" (read only). Erase and write: 6c-6d.
 library;
 
+import 'package:crypto/crypto.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 
@@ -45,6 +46,43 @@ class _PhonePageState extends State<PhonePage> {
     });
   }
 
+  /// Read sector 1 (16 KB at 0x08004000). Read only. Log the SHA-256 to compare with a
+  /// CLI read (STM32_Programmer_CLI -r 0x08004000 0x4000 file.bin).
+  Future<void> _readSector1() async {
+    setState(() {
+      busy = true;
+      log.add('--- Read Sector 1 ($mode, $freq kHz)');
+    });
+    final r = await widget.programmer.readSector1(
+      Connection(mode, freq),
+      'read',
+    );
+    final d = r.step.device;
+    final data = r.data;
+    setState(() {
+      busy = false;
+      log.addAll(r.step.output.trimRight().split('\n'));
+      if (d.id != null) {
+        label = d.label;
+        board = boardForDevice(d.id!);
+      }
+      if (r.step.ok && data != null) {
+        final empty = data.every((b) => b == 0xFF);
+        log.add('SHA-256         : ${sha256.convert(data)}');
+        log.add(
+          empty
+              ? 'Sector 1        : empty (all 0xFF)'
+              : 'App metadata    : ${readMetadata(data)}',
+        );
+        log.add(
+          'Result: OK. Sector 1 read (${data.length} bytes). Nothing was changed.',
+        );
+      } else {
+        log.add('Result: Read failed. See the log. Nothing was changed.');
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final ok = board != null;
@@ -54,8 +92,9 @@ class _PhonePageState extends State<PhonePage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Test build (phase 6a): Detect Board only. Connect the ST-LINK/V2 with a USB OTG '
-            'cable. Flashing from a phone comes later: use the desktop Flasher.',
+            'Test build (phase 6b): Detect Board and Read Sector 1 (read only). Connect the '
+            'ST-LINK/V2 with a USB OTG cable. Flashing from a phone comes later: use the '
+            'desktop Flasher.',
           ),
           const SizedBox(height: 16),
           Row(
@@ -82,10 +121,24 @@ class _PhonePageState extends State<PhonePage> {
             ],
           ),
           const SizedBox(height: 8),
-          FilledButton(
-            onPressed: busy ? null : _detect,
-            child: Text(busy ? 'Detecting...' : 'Detect Board'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                onPressed: busy ? null : _detect,
+                child: const Text('Detect Board'),
+              ),
+              OutlinedButton(
+                onPressed: busy ? null : _readSector1,
+                child: const Text('Read Sector 1'),
+              ),
+            ],
           ),
+          if (busy) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
           const SizedBox(height: 12),
           Text(
             ok ? '$label\n$board' : label,
