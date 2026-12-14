@@ -119,7 +119,12 @@ Date: 2026-12-11. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Open items
 0. Bitbucket mirror done 2026-12-08: `main` (165bbd4) and all 7 tags. Keep it in step (rule 6a).
-1. rc8 is published and checked by Claude. The user tests rc8 (macOS on a real Mac, Flutter Flasher on a board).
+1. rc8 test by Claude (2026-12-14), Linux under Xvfb: all 4 programs start and show v0.3.0-rc8
+   (Config Generator, Fallback, PySide6 Flasher, Flutter Flasher). Bundled CLI 2.24.0 runs (Linux).
+   Windows zips: content checked only (program names, list.csv, CLI 2.24.0, FirmwareFiles); not run.
+   Linux needs libegl1 (all 4) and libgles2 (Flutter): standard on desktop PCs, not in the notes yet.
+   Self-hosted runner removal: the proxy blocks the runner API for Claude; the user must do it.
+   Before: rc8 is published and checked by Claude. The user tests rc8 (macOS on a real Mac, Flutter Flasher on a board).
 2. User: remove the self-hosted runners from the GitHub repo settings (security, public repo).
 3. Real board flash with the Flutter Flasher (user).
 4. Phase 6a (after the user says go).
