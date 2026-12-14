@@ -1,4 +1,4 @@
-// Encrypted firmware store: Dart = Python (tests/fixtures/store_vector.json, tools/make_store_vector.py).
+// Encrypted firmware store: Dart = Python (tests/store_vector.json, tools/make_store_vector.py).
 @TestOn('vm')
 library;
 
@@ -17,7 +17,7 @@ Uint8List _hex(String h) => Uint8List.fromList([
 
 void main() {
   final vector = (jsonDecode(
-    File('../../../tests/fixtures/store_vector.json').readAsStringSync(),
+    File('../../../tests/store_vector.json').readAsStringSync(),
   ) as List).cast<Map<String, dynamic>>();
 
   for (final v in vector) {

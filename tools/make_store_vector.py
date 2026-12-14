@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Test vector for the encrypted firmware store: Python (firmware_store.py) = Dart (firmware_store.dart).
 
-Needs the "cryptography" package. Writes tests/fixtures/store_vector.json:
+Needs the "cryptography" package. Writes tests/store_vector.json:
 fixed secret, machine ID, name, data and nonce -> key and the .spf bytes.
 """
 import json
@@ -23,6 +23,6 @@ for secret, mid, name, data in [
     nonce = bytes((7 * i + len(name)) & 0xFF for i in range(12))
     cases.append({"secret": secret, "machine_id": mid, "name": name, "data": data.hex(),
                   "nonce": nonce.hex(), "key": key.hex(), "blob": store.encrypt(name, data, key, nonce).hex()})
-out = ROOT / "tests" / "fixtures" / "store_vector.json"
+out = ROOT / "tests" / "store_vector.json"
 out.write_text(json.dumps(cases, indent=1) + "\n")
 print(f"{out}: {len(cases)} cases")

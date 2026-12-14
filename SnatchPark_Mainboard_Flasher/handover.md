@@ -255,7 +255,7 @@ Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/s
 
 ## Firmware store (v1.1.0-rc4, user decision 2026-12-14: encrypted, hidden folder, keep Browse)
 - `firmware_store.py` = Flutter `snatchpark_core` `firmware_store.dart` + `flasher_io.dart` (same bytes:
-  `tests/fixtures/store_vector.json` from `tools/make_store_vector.py`, Dart test `firmware_store_test.dart`).
+  `tests/store_vector.json` from `tools/make_store_vector.py`, Dart test `firmware_store_test.dart`).
 - Folder: Windows `%LOCALAPPDATA%\SnatchPark\Flasher\FirmwareFiles`, Linux `$XDG_DATA_HOME` or
   `~/.local/share/...`, macOS `~/Library/Application Support/...`; `InternalConfigs` inside.
 - File `<name>.spf` = `SPF1` + nonce 12 + AES-256-GCM (AAD `SPF1` + name). Index encrypted too.
