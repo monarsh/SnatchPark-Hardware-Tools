@@ -1,8 +1,12 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a code done (real phone test to do) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6a status (2026-12-14) — code done, waiting for the real phone + board test (go/no-go)
+## Phase 6a status (2026-12-14) — GO (real phone + board test passed)
+- User test 2026-12-14, `v1.1.0-rc1` APK, mode Normal, 4000 kHz: ST-LINK V2J46S7 (mass storage mode),
+  3.07 V, SWD-DP 0x2BA01477, device ID 0x419 rev 0x2001, STM32F42x/43x, flash 1 MBytes,
+  "10 Inch LCD Version". Mode "Under Reset" and other phones/ST-LINK clones: not reported yet.
+- Next: phase 6b (read sector 1 = CLI read data).
 - Decision: no separate `packages/stlink_usb`. The ST-LINK/V2 protocol is pure Dart in
   `snatchpark_core/lib/src/flasher/stlink.dart` (tested with a fake ST-LINK, `test/stlink_test.dart`).
   The USB host part is small Kotlin in the Flasher app: `MainActivity.kt`, channel `snatchpark/usb`
