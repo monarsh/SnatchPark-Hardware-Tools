@@ -65,7 +65,7 @@ class DownloadWorker(QObject):
                 self.key, self.folder, self.base, log=self.line.emit,
                 progress=lambda n, t: self.step.emit(n, t), should_stop=lambda: self.stop)
             self.line.emit(f"Firmwares: {got} new or changed, {same} same, {failed} failed.")
-            # Internal configs: HEX files only, into FirmwareFiles/InternalConfigs.
+            # Internal configs: HEX files only, into InternalConfigs of the store.
             cgot, csame, cfailed = fwdl.download_configs(
                 self.key, Path(self.folder) / fwdl.CONFIG_DIR, self.base, log=self.line.emit,
                 progress=lambda n, t: self.step.emit(n, t), should_stop=lambda: self.stop)
@@ -247,7 +247,7 @@ class MainWindow(QMainWindow):
         # Internal Config row: sector 1, fixed address. Written with read-modify-write.
         r = 2
         self.cfg_enable = QCheckBox()
-        # Drop-down list: files in FirmwareFiles/InternalConfigs (from "Download Firmwares"), or Browse...
+        # Drop-down list: InternalConfigs of the store (from "Download Firmwares"), or Browse...
         self.cfg_path = FileCombo("Select InternalConfig-<ID>.hex, or Browse...")
         cfg_browse = self.cfg_browse = QPushButton("Browse...")
         self.cfg_check = QLabel("")
@@ -596,7 +596,7 @@ class MainWindow(QMainWindow):
         self.check_config()
 
     def load_configs(self):
-        """Fill the Internal Config list from FirmwareFiles/InternalConfigs. Nothing is selected at start."""
+        """Fill the Internal Config list from InternalConfigs of the store. Nothing is selected at start."""
         keep = self.cfg_path.text()
         files = core.config_files(self.fw_dir / core.CONFIG_DIR)
         self.cfg_path.set_files(files, select_first=False, keep=keep)
@@ -780,7 +780,7 @@ class MainWindow(QMainWindow):
                 self.board.blockSignals(False)
                 self.update_board_ui()
                 self.log.appendPlainText(f"Board set to {board} from the device ID.")
-            # Select the files from FirmwareFiles for this board.
+            # Select the files from the store for this board.
             self.detected = True
             self.load_firmware()
             self.log.appendPlainText(self.status.currentMessage())

@@ -1,4 +1,4 @@
-"""Download all firmware files from the SnatchPark OTA server into FirmwareFiles.
+"""Download all firmware files from the SnatchPark OTA server into the firmware store.
 
 API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
   GET <base>/api/flasher/firmwares            list of all files, newest first

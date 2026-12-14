@@ -154,8 +154,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in
    `SnatchPark_Mainboard_Flasher/handover.md`. Needs the GitHub secret `FIRMWARE_STORE_KEY` (the user
    adds it; tag builds fail without it). Do not change the secret later: stores of users stop opening
-   (they must download again). Repo note: `SnatchPark_Mainboard_Flasher/FirmwareFiles` (12 test
-   firmware files) is in the public repo and its history.
+   (they must download again). `SnatchPark_Mainboard_Flasher/FirmwareFiles`
+   (12 test firmware files) removed from the repo 2026-12-14 (user); still in the git history
+   (removal from history = rewrite + force push: ask the user). Secret `FIRMWARE_STORE_KEY`: added by
+   the user 2026-12-14.
    Flow fixture: regenerate with PySide6 in a venv (`QT_QPA_PLATFORM=offscreen python tools/make_flow_fixture.py`). Pass → phase 6c (erase), after the user says go.
 5. Ask the user: delete the `v0.3.0-rc6` draft and tag? Merge or delete branch `runner-probe`?
    Delete the draft release `ci-windows-relay` (not used any more)?

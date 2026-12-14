@@ -13,7 +13,6 @@ SnatchPark_Mainboard_Flasher/
 ├── flasher_core.py                    flash map, HEX/BIN checks, CLI arguments
 ├── SnatchPark_Mainboard_Flasher.spec  PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png                 same as the Config Generator
-├── FirmwareFiles/                       firmware V<ver>_<Region>_<Board>.hex/.bin (from the user, 12 files)
 ├── firmware_download.py               download all firmware from the OTA server (flasher API)
 ├── tools/download_firmware.py         same download from the command line (SNATCHPARK_FLASHER_KEY)
 ├── tools/make_cli_bundle.sh           makes the STM32_Programmer_CLI bundle zip
@@ -217,8 +216,8 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
   `X-Config-CRC16` checked) into `FirmwareFiles/InternalConfigs`.
 - Internal Config row: `FileCombo` drop-down list of `FirmwareFiles/InternalConfigs` (nothing selected
   at start), plus Browse....
-- The release package has an empty `FirmwareFiles/InternalConfigs` folder (CI: `mkdir`, no copy). The
-  repo `FirmwareFiles` keeps the 12 test files for development only.
+- Since v1.1.0-rc4 the package has no `FirmwareFiles` folder (encrypted store). The 12 test firmware
+  files were removed from the repo on 2026-12-14 (user request; still in the git history).
 
 ## Dart flasher core (Flutter phase 4, 2026-12-03)
 Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/snatchpark_core`:

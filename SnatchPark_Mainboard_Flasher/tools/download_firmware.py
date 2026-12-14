@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Download all firmware files and internal config HEX files from the OTA server into FirmwareFiles.
+"""Download all firmware files and internal config HEX files from the OTA server into the store.
 
 Usage:
   SNATCHPARK_FLASHER_KEY=spf_... python3 tools/download_firmware.py [FOLDER]
-  FOLDER default: FirmwareFiles next to this tools folder.
+  FOLDER default: the encrypted firmware store of this PC (firmware_store.py), as the Flasher.
+  Files are saved encrypted (<name>.spf) in any FOLDER.
   SNATCHPARK_FIRMWARE_URL changes the server (default https://fware.snatchpark.com/firmware).
 
 Same rules as the "Download Firmwares" button: the server file name is kept, a
@@ -15,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import firmware_download as fwdl  # noqa: E402
+import firmware_store as store  # noqa: E402
 
 
 def main():
@@ -22,7 +24,7 @@ def main():
     if not key:
         print("Set SNATCHPARK_FLASHER_KEY=spf_... first.")
         return 2
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "FirmwareFiles"
+    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else store.store_dir()
     print(f"Download from {fwdl.BASE_URL} to {folder}")
     try:
         got, same, failed = fwdl.download_all(key, folder)
