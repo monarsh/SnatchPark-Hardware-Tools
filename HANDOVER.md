@@ -78,7 +78,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc2` (2026-12-14): phase 6b, Android "Read Sector 1" (read only). Main build of
+- Latest: `v1.1.0-rc3` (2026-12-14): config CRC check of the sector 1 read in both Flashers.
+  Main build of 76b923d (run 49264320756): all jobs passed. Tag on commit "Release v1.1.0-rc3".
+- `v1.1.0-rc2` (2026-12-14): phase 6b, Android "Read Sector 1" (read only). Main build of
   fa87dd2 (run 49249636143): all jobs passed (macOS-Intel re-run: GitHub runner capacity). Tag on the
   commit "Release v1.1.0-rc2" (8738c6c), on GitHub (user) and Bitbucket.
   Tag run 49255134654: all jobs passed. Published 2026-12-14 09:43 UTC (pre-release, 14 files).
