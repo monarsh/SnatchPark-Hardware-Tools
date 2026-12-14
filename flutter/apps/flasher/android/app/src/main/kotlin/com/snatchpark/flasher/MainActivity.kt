@@ -1,5 +1,170 @@
 package com.snatchpark.flasher
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbEndpoint
+import android.hardware.usb.UsbInterface
+import android.hardware.usb.UsbManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
-class MainActivity : FlutterActivity()
+/**
+ * USB host access for the ST-LINK/V2 (phase 6a). The ST-LINK protocol is in Dart
+ * (snatchpark_core stlink.dart). This class only opens the device and moves bytes.
+ *
+ * Channel "snatchpark/usb":
+ *   open(vid, pid)        -> null, or an error ("not_found", "no_permission", "open_failed")
+ *   write(bytes)          -> number of bytes written
+ *   read(length, timeout) -> bytes
+ *   close()
+ */
+class MainActivity : FlutterActivity() {
+    private val channelName = "snatchpark/usb"
+    private val permissionAction = "com.snatchpark.flasher.USB_PERMISSION"
+    private val io = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+
+    private var connection: UsbDeviceConnection? = null
+    private var usbInterface: UsbInterface? = null
+    private var epOut: UsbEndpoint? = null
+    private var epIn: UsbEndpoint? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+            .setMethodCallHandler { call, result -> handle(call, result) }
+    }
+
+    private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        when (call.method) {
+            "open" -> open(call.argument<Int>("vid")!!, call.argument<Int>("pid")!!, result)
+            "write" -> transfer(result) {
+                val data = call.argument<ByteArray>("data")!!
+                val n = connection!!.bulkTransfer(epOut, data, data.size, 2000)
+                if (n != data.size) throw IllegalStateException("USB write failed ($n of ${data.size} bytes)")
+                n
+            }
+            "read" -> transfer(result) {
+                val length = call.argument<Int>("length")!!
+                val timeout = call.argument<Int>("timeout") ?: 2000
+                val buf = ByteArray(maxOf(length, 64))
+                val n = connection!!.bulkTransfer(epIn, buf, buf.size, timeout)
+                if (n < 0) throw IllegalStateException("USB read failed (no answer from the ST-LINK)")
+                buf.copyOf(n)
+            }
+            "close" -> {
+                close()
+                result.success(null)
+            }
+            else -> result.notImplemented()
+        }
+    }
+
+    /** Run a blocking USB transfer off the UI thread. */
+    private fun transfer(result: MethodChannel.Result, block: () -> Any) {
+        if (connection == null) {
+            result.error("not_open", "The ST-LINK is not open.", null)
+            return
+        }
+        io.execute {
+            try {
+                val value = block()
+                main.post { result.success(value) }
+            } catch (e: Exception) {
+                main.post { result.error("usb_error", e.message, null) }
+            }
+        }
+    }
+
+    private fun open(vid: Int, pid: Int, result: MethodChannel.Result) {
+        close()
+        val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+        val device = manager.deviceList.values.firstOrNull { it.vendorId == vid && it.productId == pid }
+        if (device == null) {
+            result.error("not_found", "No ST-LINK/V2 found. Connect it with a USB OTG cable.", null)
+            return
+        }
+        if (manager.hasPermission(device)) {
+            finishOpen(manager, device, result)
+            return
+        }
+        // Ask the user once. The answer comes as a broadcast.
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                if (intent.action != permissionAction) return
+                unregisterReceiver(this)
+                if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)) {
+                    finishOpen(manager, device, result)
+                } else {
+                    result.error("no_permission", "USB permission for the ST-LINK was not given.", null)
+                }
+            }
+        }
+        val filter = IntentFilter(permissionAction)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(receiver, filter)
+        }
+        val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        val intent = Intent(permissionAction).setPackage(packageName)
+        manager.requestPermission(device, PendingIntent.getBroadcast(this, 0, intent, flags))
+    }
+
+    private fun finishOpen(manager: UsbManager, device: UsbDevice, result: MethodChannel.Result) {
+        val conn = manager.openDevice(device)
+        if (conn == null) {
+            result.error("open_failed", "Android could not open the ST-LINK.", null)
+            return
+        }
+        // ST-LINK/V2: interface 0, bulk OUT 0x02 and bulk IN 0x81.
+        val intf = device.getInterface(0)
+        var outEp: UsbEndpoint? = null
+        var inEp: UsbEndpoint? = null
+        for (i in 0 until intf.endpointCount) {
+            val ep = intf.getEndpoint(i)
+            if (ep.type != UsbConstants.USB_ENDPOINT_XFER_BULK) continue
+            if (ep.direction == UsbConstants.USB_DIR_OUT && outEp == null) outEp = ep
+            if (ep.direction == UsbConstants.USB_DIR_IN && ep.address == 0x81) inEp = ep
+        }
+        if (outEp == null || inEp == null || !conn.claimInterface(intf, true)) {
+            conn.close()
+            result.error("open_failed", "The ST-LINK USB interface is not as expected.", null)
+            return
+        }
+        connection = conn
+        usbInterface = intf
+        epOut = outEp
+        epIn = inEp
+        result.success(null)
+    }
+
+    private fun close() {
+        val conn = connection ?: return
+        usbInterface?.let { conn.releaseInterface(it) }
+        conn.close()
+        connection = null
+        usbInterface = null
+        epOut = null
+        epIn = null
+    }
+
+    override fun onDestroy() {
+        close()
+        io.shutdown()
+        super.onDestroy()
+    }
+}

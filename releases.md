@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc1 (2026-12-14)
+- Version line: pre-releases continue as `v1.1.0-rcN`, because `v1.0.0` (2026-12-01) is the last
+  production release. `v1.1.0` will conclude `v0.3.0-rc4`..`rc8` and the `v1.1.0` pre-releases.
+- Flasher (Flutter, Android): first test APK (phase 6a, go/no-go). "Detect Board" over an
+  ST-LINK/V2 with a USB OTG cable: ST-LINK firmware version, target voltage, SWD connect,
+  MCU device ID and flash size. Read, erase and write are not ready (phases 6b-6d).
+- ST-LINK/V2 firmware older than V2J22 is refused (update it with STSW-LINK007).
+
 ## v0.3.0-rc8 (2026-12-10)
 - Flasher (PySide6): new macOS builds, Apple Silicon and Intel. Each package has the STM32_Programmer_CLI
   for its CPU. The app is not signed by Apple (see "macOS first start" in README.txt). Not tested on a Mac yet.

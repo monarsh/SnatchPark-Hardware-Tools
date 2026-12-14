@@ -36,4 +36,5 @@ Same flash flow as the PySide6 Flasher, with the same STM32_Programmer_CLI in th
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see the PySide6 Flasher README.txt).
 - macOS: use `-macOS-AppleSilicon` or `-macOS-Intel` (the app is the same, the CLI differs). Unzip. Run `xattr -dr com.apple.quarantine` on the folder, then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
 - `FirmwareFiles`, `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
-- No Android Flasher yet: flashing from a phone comes in phase 6.
+- Android (`-Android.apk`): TEST build for phase 6a. Only "Detect Board" works: it reads the ST-LINK/V2 version, the target voltage and the MCU ID over a USB OTG cable. It cannot flash yet.
+  Install: open the APK on the phone. Connect the ST-LINK/V2 with a USB OTG cable, then allow USB access when Android asks.

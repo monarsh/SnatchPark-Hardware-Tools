@@ -1,10 +1,12 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:flasher/flasher_state.dart';
 import 'package:flasher/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snatchpark_core/snatchpark_core.dart';
 
 /// Fake STM32_Programmer_CLI (tests/fake_cli). Linux and macOS only.
 final fakeCli =
@@ -51,6 +53,18 @@ void main() {
     expect(find.textContaining('not ready yet'), findsOneWidget);
   });
 
+  testWidgets('Android screen: Detect Board shows the board', (tester) async {
+    await tester.pumpWidget(App(phone: _FakePhone()));
+    expect(find.text('Detect Board'), findsOneWidget);
+    await tester.tap(find.text('Detect Board'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Board: STM32F405/407/415/417 (ID 0x413)'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Result: OK'), findsOneWidget);
+  });
+
   test('bad address shows the region error', () async {
     final s = await newState();
     s.rows[1].address = '0x08009000';
@@ -73,4 +87,22 @@ void main() {
       contains('Board set to 4 Inch LCD Version from the device ID.'),
     );
   }, testOn: 'linux || mac-os');
+}
+
+/// Android programmer with a fixed Detect answer (the ST-LINK protocol has its own tests in core).
+class _FakePhone extends UsbProgrammer {
+  _FakePhone() : super(_NoUsb());
+  @override
+  Future<StepResult> connect(Connection c) async => const StepResult(
+    true,
+    'Device ID       : 0x413\nDevice name     : STM32F405/407/415/417\n'
+    'Flash size      : 1 MBytes\n',
+  );
+}
+
+class _NoUsb implements UsbTransport {
+  @override
+  Future<void> write(Uint8List data) async {}
+  @override
+  Future<Uint8List> read(int length) async => Uint8List(length);
 }

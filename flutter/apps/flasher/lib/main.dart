@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 
+import 'android_usb.dart';
 import 'flasher_state.dart';
+import 'phone_page.dart';
 
 const appTitle = 'SnatchPark Mainboard Flasher';
 // CI sets the version: flutter build --dart-define=APP_VERSION=1.0.0
@@ -24,12 +26,18 @@ Future<void> main() async {
   final state = desktop
       ? FlasherState(await SharedPreferences.getInstance())
       : null;
-  runApp(App(state: state));
+  // Android: ST-LINK/V2 over USB OTG (phase 6a: Detect Board only). iOS: no USB access.
+  runApp(
+    App(state: state, phone: Platform.isAndroid ? AndroidProgrammer() : null),
+  );
 }
 
 class App extends StatelessWidget {
-  const App({super.key, this.state});
+  const App({super.key, this.state, this.phone});
   final FlasherState? state;
+
+  /// Android programmer (ST-LINK/V2 over USB). Null: no USB flashing on this platform.
+  final Programmer? phone;
 
   @override
   Widget build(BuildContext context) {
@@ -39,12 +47,16 @@ class App extends StatelessWidget {
         colorSchemeSeed: const Color(0xFF1565C0),
         useMaterial3: true,
       ),
-      home: state == null ? const _NotYet() : HomePage(state!),
+      home: state != null
+          ? HomePage(state!)
+          : phone != null
+          ? PhonePage(phone!, title: '$appTitle $versionLabel')
+          : const _NotYet(),
     );
   }
 }
 
-/// Android and iOS: flashing over USB comes in phase 6.
+/// iOS (and Android without a programmer): no USB flashing.
 class _NotYet extends StatelessWidget {
   const _NotYet();
   @override
