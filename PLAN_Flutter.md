@@ -45,7 +45,10 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   size 208064, 7.1.2). Note: the old internal config of this board (CRC good) was erased and not
   written back (10 Inch = SD card config; same as the desktop). It is in the before-erase backup.
   The 10 Inch board starts and works normally after the erase + flash (user check).
-  Open: one flash in Under Reset mode.
+  Under Reset (mode=UR), 10 Inch, Erase Chip + full flash: backup before-erase, mass erase 8394 ms,
+  read (metadata empty), all 4 regions erase/write/verify OK, "MCU Reset", "OK    Flash complete."
+  Note: the first connect in UR mode showed "Flash size : 0 KBytes"; later connects showed 1 MBytes.
+  Open: board starts after the Under Reset flash.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
