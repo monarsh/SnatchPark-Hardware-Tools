@@ -92,6 +92,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   plain-bytes cache in `readStoreFile` (path + time + size), a check cache in `FlasherState.checkRow`,
   50 ms redraw throttle while busy, `bar` ValueNotifier for the bar. Not tested with a real CLI on a
   board yet: the real CLI percent format (`] %3d%%`) is from the CLI binary strings.
+  Main build of a1cf9fc (run 49476243758): all jobs passed. Tag run 49476261972 (workflow_dispatch):
+  all jobs passed. Published 2026-12-15 06:15 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc4` (2026-12-14): encrypted firmware store in both Flashers, test firmware removed
   from the repo and its history. Main build of 597928f (run 49272882665): all jobs passed, with the
   secret FIRMWARE_STORE_KEY. Tag on commit "Release v1.1.0-rc4" (6fc1ca2), made by `tag-release.yml`
