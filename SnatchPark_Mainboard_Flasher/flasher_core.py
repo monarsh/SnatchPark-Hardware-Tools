@@ -8,6 +8,7 @@ Default flash map (the start addresses can be changed in the GUI):
   0x08060000 640 KB  sectors 7-11  Application  (ends at the flash end)
 """
 import json
+import math
 import os
 import re
 import shutil
@@ -624,7 +625,7 @@ def flash_args(jobs, mode="Normal", freq_khz=4000, verify=True, reset=True, sect
     sector1_file: new 16 KB image of sector 1. It is written last, after the
     application, so the metadata is only there when the application is there.
     """
-    args = connect_args(mode, freq_khz) + ["-q"]
+    args = connect_args(mode, freq_khz)
     for region, path in jobs:
         first, last = region.sectors[0], region.sectors[-1]
         # Sector range syntax of the CLI: -e [first last]
@@ -655,3 +656,107 @@ def check_failed_message(dev_id):
 def parse_device_id(text):
     m = re.search(r"Device ID\s*:\s*0x([0-9A-Fa-f]+)", text)
     return int(m.group(1), 16) if m else None
+
+
+# ---- Progress (same rules as progress.dart of the Flutter Flasher) ----
+# Each CLI command (-r read, -e erase, -w write, -v verify; a run without one = connect) is one
+# step. A step ends on a step line of the CLI output, or when the next CLI run starts. In a step,
+# the bar moves by the CLI percent ("[=====   ]  45%"). With no percent (erase, connect), the bar
+# moves by time, up to 90 % of the step.
+
+STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
+_PERCENT = re.compile(r"(\d{1,3})\s*%")
+_LETTER = re.compile(r"[A-Za-z]")
+
+
+def progress_percent(line):
+    """The percent of a progress bar line, or None if the line is not only a progress bar."""
+    m = _PERCENT.findall(line)
+    if not m or _LETTER.search(_PERCENT.sub("", line)):
+        return None
+    return max(0, min(100, int(m[-1])))
+
+
+def run_actions(args):
+    """The steps (actions) of one CLI run."""
+    out = []
+    for i, a in enumerate(args):
+        if a == "-r":
+            out.append("Reading")
+        elif a == "-e":
+            out.append("Erasing the full chip" if i + 1 < len(args) and args[i + 1] == "all" else "Erasing")
+        elif a == "-w":
+            out.append("Writing")
+        elif a == "-v":
+            out.append("Verifying")
+    return out or ["Connecting"]
+
+
+class Progress:
+    """Times are seconds (time.monotonic()). The bar never moves back in one operation."""
+
+    def __init__(self):
+        self.start(1, 0.0)
+
+    def start(self, total, now):
+        self.steps = max(total, 1)
+        self.done = 0
+        self.percent = None
+        self._actions = ["Starting"]
+        self._begin = self._step_start = now
+        self._run_base = 0
+        self._tau = 3.0
+        self._shown = 0.0
+
+    @property
+    def action(self):
+        """The action of the running step: from the CLI command, not from the output text."""
+        i = self.done - self._run_base
+        return self._actions[max(0, min(i, len(self._actions) - 1))]
+
+    def command(self, args, now):
+        """A CLI run starts: the steps of the run before it are done."""
+        if self._actions != ["Starting"]:
+            self.done = min(max(self.done, self._run_base + len(self._actions)), self.steps)
+        self._actions = run_actions(args)
+        self._run_base = self.done
+        self.steps = max(self.steps, self._run_base + len(self._actions))
+        self.percent = None
+        self._step_start = now
+        self._tau = 10.0 if self.action == "Erasing the full chip" else 3.0
+
+    def line(self, line, now):
+        """One output line. Returns True if the line is only a progress bar (not for the log)."""
+        p = progress_percent(line)
+        if p is not None:
+            self.percent = p
+            return True
+        if any(s in line for s in STEP_LINES) and self._actions != ["Starting"]:
+            self.done = min(self.done + 1, self._run_base + len(self._actions), self.steps)
+            self.percent = None
+            self._step_start = now
+        return False
+
+    def finish(self, ok):
+        if ok:
+            self.done = self.steps
+        self.percent = None
+
+    def _part(self, now):
+        if self.percent is not None:
+            return self.percent / 100
+        return 0.9 * (1 - math.exp(-(now - self._step_start) / self._tau))
+
+    def value(self, now):
+        """0..1 for the bar."""
+        if self.done >= self.steps:
+            return 1.0
+        v = max(0.0, min(0.99, (self.done + min(self._part(now), 0.999)) / self.steps))
+        self._shown = max(self._shown, v)
+        return self._shown
+
+    def text(self, now):
+        """"Step 3 of 7: Writing 45 % (12 s)"."""
+        step = min(self.done + 1, self.steps)
+        p = "" if self.percent is None else f" {self.percent} %"
+        return f"Step {step} of {self.steps}: {self.action}{p} ({int(now - self._begin)} s)"

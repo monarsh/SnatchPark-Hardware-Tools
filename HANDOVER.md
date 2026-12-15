@@ -81,7 +81,18 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc4` (2026-12-14): encrypted firmware store in both Flashers, test firmware removed
+- Next: `v1.1.0-rc5` (2026-12-15, user asked): progress bar during erase and flash (both Flashers),
+  Flutter Flasher lag fix. Rules: `progress.dart` = `flasher_core.Progress` (vector
+  `tests/progress_vector.json`, `tools/make_progress_vector.py`; test `progress_test.dart`). Each CLI
+  command (-r, -e, -w, -v; none = connect) is a step. A step ends on a STEP_LINES line or at the next
+  CLI run. In a step: CLI percent ("] 45%"), else time (up to 90 %; tau 3 s, 10 s for "-e all").
+  Flash args have no `-q` now (fixtures changed). Progress bar lines are not logged. Lag cause: the
+  pointycastle GCM GHASH (about 1 MB/s) on the UI thread, at each file check. Fix: own GCM in
+  `firmware_store.dart` (4-bit GHASH tables, 64-bit ints; same bytes as pointycastle, tested), a
+  plain-bytes cache in `readStoreFile` (path + time + size), a check cache in `FlasherState.checkRow`,
+  50 ms redraw throttle while busy, `bar` ValueNotifier for the bar. Not tested with a real CLI on a
+  board yet: the real CLI percent format (`] %3d%%`) is from the CLI binary strings.
+- `v1.1.0-rc4` (2026-12-14): encrypted firmware store in both Flashers, test firmware removed
   from the repo and its history. Main build of 597928f (run 49272882665): all jobs passed, with the
   secret FIRMWARE_STORE_KEY. Tag on commit "Release v1.1.0-rc4" (6fc1ca2), made by `tag-release.yml`
   (first use). Tag run 49445825838 (workflow_dispatch): all jobs passed. Published 2026-12-15 02:31 UTC
@@ -135,7 +146,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## How to test
 - Flutter 3.50.1 (`FLUTTER_VERSION` in `build.yml`).
-- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (71 tests; the flow test needs
+- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (109 tests; the flow test needs
   python3, Linux or macOS).
 - `cd flutter/apps/flasher && flutter test`; `cd flutter/apps/config_generator && flutter test`.
 - `python3 tools/make_fixtures.py --check` (CI). After a change in the Python core:

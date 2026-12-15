@@ -45,7 +45,7 @@ List<String> flashArgs(
   bool reset = true,
   String? sector1File,
 }) {
-  final args = [...connectArgs(mode, freqKhz), '-q'];
+  final args = [...connectArgs(mode, freqKhz)];
   for (final (region, path) in jobs) {
     final s = region.sectorIndexes;
     final first = s.first, last = s.last;

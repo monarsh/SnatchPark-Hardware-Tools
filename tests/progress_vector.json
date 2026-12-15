@@ -1,0 +1,229 @@
+[
+ {
+  "event": "start",
+  "time": 0.0,
+  "arg": 7,
+  "logged": null,
+  "value": 0.0,
+  "text": "Step 1 of 7: Starting (0 s)"
+ },
+ {
+  "event": "command",
+  "time": 0.1,
+  "arg": [
+   "-c",
+   "port=SWD",
+   "freq=4000",
+   "mode=NORMAL",
+   "-r",
+   "0x08004000",
+   "0x4000",
+   "s1.bin"
+  ],
+  "logged": null,
+  "value": 0.0,
+  "text": "Step 1 of 7: Reading (0 s)"
+ },
+ {
+  "event": "tick",
+  "time": 1.0,
+  "arg": null,
+  "logged": null,
+  "value": 0.033323,
+  "text": "Step 1 of 7: Reading (1 s)"
+ },
+ {
+  "event": "line",
+  "time": 1.2,
+  "arg": "Device ID   : 0x413",
+  "logged": true,
+  "value": 0.039466,
+  "text": "Step 1 of 7: Reading (1 s)"
+ },
+ {
+  "event": "line",
+  "time": 1.5,
+  "arg": "\r[                                                  ]   0%\r[====================                              ]  40%\r[==================================================] 100%",
+  "logged": false,
+  "value": 0.142714,
+  "text": "Step 1 of 7: Reading 100 % (1 s)"
+ },
+ {
+  "event": "command",
+  "time": 2.0,
+  "arg": [
+   "-c",
+   "port=SWD",
+   "freq=4000",
+   "mode=NORMAL",
+   "-e",
+   "[5",
+   "11]",
+   "-w",
+   "a.hex",
+   "-v",
+   "-e",
+   "1",
+   "-w",
+   "s1.bin",
+   "0x08004000",
+   "-v",
+   "-rst"
+  ],
+  "logged": null,
+  "value": 0.142857,
+  "text": "Step 2 of 7: Erasing (2 s)"
+ },
+ {
+  "event": "tick",
+  "time": 3.0,
+  "arg": null,
+  "logged": null,
+  "value": 0.179303,
+  "text": "Step 2 of 7: Erasing (3 s)"
+ },
+ {
+  "event": "line",
+  "time": 4.0,
+  "arg": "Erasing internal memory sectors [5 11]",
+  "logged": true,
+  "value": 0.285714,
+  "text": "Step 3 of 7: Writing (4 s)"
+ },
+ {
+  "event": "tick",
+  "time": 6.5,
+  "arg": null,
+  "logged": null,
+  "value": 0.358409,
+  "text": "Step 3 of 7: Writing (6 s)"
+ },
+ {
+  "event": "line",
+  "time": 7.0,
+  "arg": "Download in Progress:",
+  "logged": true,
+  "value": 0.366987,
+  "text": "Step 3 of 7: Writing (7 s)"
+ },
+ {
+  "event": "line",
+  "time": 7.5,
+  "arg": "\r[                                                  ]   0%\r[====================                              ]  40%\r[==================================================] 100%",
+  "logged": false,
+  "value": 0.428429,
+  "text": "Step 3 of 7: Writing 100 % (7 s)"
+ },
+ {
+  "event": "line",
+  "time": 8.0,
+  "arg": "File download complete",
+  "logged": true,
+  "value": 0.428571,
+  "text": "Step 4 of 7: Verifying (8 s)"
+ },
+ {
+  "event": "line",
+  "time": 8.1,
+  "arg": "Read progress:",
+  "logged": true,
+  "value": 0.432787,
+  "text": "Step 4 of 7: Verifying (8 s)"
+ },
+ {
+  "event": "tick",
+  "time": 9.0,
+  "arg": null,
+  "logged": null,
+  "value": 0.465017,
+  "text": "Step 4 of 7: Verifying (9 s)"
+ },
+ {
+  "event": "line",
+  "time": 9.5,
+  "arg": "Download verified successfully",
+  "logged": true,
+  "value": 0.571429,
+  "text": "Step 5 of 7: Erasing (9 s)"
+ },
+ {
+  "event": "line",
+  "time": 10.0,
+  "arg": "Erasing internal memory sector 1",
+  "logged": true,
+  "value": 0.714286,
+  "text": "Step 6 of 7: Writing (10 s)"
+ },
+ {
+  "event": "finish",
+  "time": 12.0,
+  "arg": true,
+  "logged": null,
+  "value": 1.0,
+  "text": "Step 7 of 7: Verifying (12 s)"
+ },
+ {
+  "event": "start",
+  "time": 20.0,
+  "arg": 2,
+  "logged": null,
+  "value": 0.0,
+  "text": "Step 1 of 2: Starting (0 s)"
+ },
+ {
+  "event": "command",
+  "time": 20.0,
+  "arg": [
+   "-c",
+   "port=SWD",
+   "freq=4000",
+   "mode=NORMAL",
+   "-r",
+   "0x08004000",
+   "0x4000",
+   "b.bin"
+  ],
+  "logged": null,
+  "value": 0.0,
+  "text": "Step 1 of 2: Reading (0 s)"
+ },
+ {
+  "event": "command",
+  "time": 21.0,
+  "arg": [
+   "-c",
+   "port=SWD",
+   "freq=4000",
+   "mode=NORMAL",
+   "-e",
+   "all"
+  ],
+  "logged": null,
+  "value": 0.5,
+  "text": "Step 2 of 2: Erasing the full chip (1 s)"
+ },
+ {
+  "event": "line",
+  "time": 21.5,
+  "arg": "Mass erase ...",
+  "logged": true,
+  "value": 0.521947,
+  "text": "Step 2 of 2: Erasing the full chip (1 s)"
+ },
+ {
+  "event": "tick",
+  "time": 31.5,
+  "arg": null,
+  "logged": null,
+  "value": 0.792528,
+  "text": "Step 2 of 2: Erasing the full chip (11 s)"
+ },
+ {
+  "event": "finish",
+  "time": 40.0,
+  "arg": false,
+  "logged": null,
+  "value": 0.882694,
+  "text": "Step 2 of 2: Erasing the full chip (20 s)"
+ }
+]

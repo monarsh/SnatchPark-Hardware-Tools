@@ -101,7 +101,12 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
+  int _logCount = 0;
+
+  /// Scroll the log to the end when lines came (not on each redraw).
   void _scrollLog() {
+    if (s.logLines.length == _logCount) return;
+    _logCount = s.logLines.length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_logScroll.hasClients) {
         _logScroll.jumpTo(_logScroll.position.maxScrollExtent);
@@ -376,8 +381,18 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
               const SizedBox(height: 8),
-              LinearProgressIndicator(value: s.progress, minHeight: 8),
-              const SizedBox(height: 8),
+              ValueListenableBuilder(
+                valueListenable: s.bar,
+                builder: (context, b, _) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    LinearProgressIndicator(value: b.$1, minHeight: 8),
+                    const SizedBox(height: 4),
+                    Text(b.$2, style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
               const Text('Log:'),
               Expanded(child: _log()),
               const SizedBox(height: 4),

@@ -3,6 +3,19 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc5 (2026-12-15)
+- Flasher (PySide6 and Flutter desktop): the progress bar moves during the erase and during the flash.
+  Each CLI step (read, erase, write, verify) is one part of the bar. In a step, the bar shows the
+  percent of STM32_Programmer_CLI. With no percent (erase), the bar moves by time. The bar does not
+  move back.
+- A new line under the bar shows the step, the action, the percent and the time, for example
+  "Step 3 of 7: Writing 45 % (12 s)". On a failure it ends with "- stopped".
+- The flash command has no `-q` (quiet mode) now, so the CLI gives its percent. The log does not show
+  the progress bar lines.
+- Flasher (Flutter desktop): faster. Decrypting a store file is about 9 times faster (2 MB: 0.27 s, was
+  2.2 s). A file is decrypted and checked once, then cached until it changes. The screen redraws at
+  most every 50 ms during a run, and the bar redraws without the page.
+
 ## v1.1.0-rc4 (2026-12-14)
 - Flasher (PySide6 and Flutter desktop): "Download Firmwares" saves the firmware and internal config
   files encrypted (AES-256-GCM) in a hidden folder of the user, not in `FirmwareFiles` next to the

@@ -15,6 +15,14 @@ import sys
 
 args = sys.argv[1:]
 writes = {}
+
+
+def bar():
+    """Progress bar as the real CLI (not in quiet mode -q): one line updated with CR."""
+    if "-q" not in args:
+        print("".join(f"\r[{'=' * (p // 2):<50}] {p:3d}%" for p in (0, 25, 50, 75, 100)))
+
+
 i = 0
 while i < len(args):
     if args[i] == "-w" and i + 1 < len(args):
@@ -58,13 +66,18 @@ while i < len(args):
             data[100] ^= reads
         with open(args[i + 3], "wb") as f:
             f.write(bytes(data))
+        bar()
         print("Reading data done")
         i += 3
     elif a == "-e":
         print("Erasing internal memory sector")
     elif a == "-w":
+        print("Download in Progress:")
+        bar()
         print("File download complete")
     elif a == "-v":
+        print("Read progress:")
+        bar()
         print("Download verified successfully")
     i += 1
 sys.exit(0)

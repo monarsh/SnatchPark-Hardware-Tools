@@ -1,6 +1,7 @@
 /// State of the desktop Flasher. Same behavior as the PySide6 SnatchPark Mainboard Flasher.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -9,13 +10,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snatchpark_core/flasher_io.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
-
-/// Output lines that close one step of the progress bar.
-const stepLines = [
-  'Erasing internal memory sector',
-  'File download complete',
-  'Download verified successfully',
-];
 
 const modes = ['Normal', 'Under Reset', 'Hot Plug'];
 const freqs = [4000, 1800, 950, 480, 240];
@@ -105,8 +99,15 @@ class FlasherState extends ChangeNotifier {
 
   // Run state.
   bool busy = false;
-  double progress = 0;
-  int _steps = 1, _done = 0;
+
+  /// The progress bar (0..1) and its text, for example "Step 3 of 7: Writing 45 % (12 s)".
+  /// A separate listener: the 200 ms timer redraws only the bar, not the page.
+  final bar = ValueNotifier<(double, String)>((0, ''));
+  double get progress => bar.value.$1;
+  String get progressText => bar.value.$2;
+  final _run = RunProgress();
+  Timer? _tick;
+  bool _notifyLater = false;
   final logLines = <String>[];
   String status = '';
 
@@ -139,7 +140,18 @@ class FlasherState extends ChangeNotifier {
 
   void log(String line) {
     logLines.add(line);
-    notifyListeners();
+    _notifySoon();
+  }
+
+  /// Many log lines come fast: redraw at most every 50 ms (the app stays smooth).
+  void _notifySoon() {
+    if (!busy) return notifyListeners();
+    if (_notifyLater) return;
+    _notifyLater = true;
+    Timer(const Duration(milliseconds: 50), () {
+      _notifyLater = false;
+      notifyListeners();
+    });
   }
 
   // ---- Folders ----
@@ -223,16 +235,31 @@ class FlasherState extends ChangeNotifier {
       row.check = Check.none;
       return false;
     }
+    // Same file (time, size) and same region: the result of the last check.
+    final stat = File(path).statSync();
+    final id =
+        '$path|${row.region!.start}|${row.region!.end}|'
+        '${stat.modified.microsecondsSinceEpoch}|${stat.size}';
+    final hit = _checks[id];
+    if (hit != null) {
+      row.check = hit;
+      return hit.ok == true;
+    }
     final bytes = readFile(path);
     try {
       if (bytes == null) throw FileError('file not found');
       row.check = Check('✅ ${checkFile(row.region!, path, bytes)}', ok: true);
-      return true;
     } on FileError catch (e) {
       row.check = Check('❌ $e', ok: false);
-      return false;
     }
+    if (bytes != null) {
+      if (_checks.length > 64) _checks.clear();
+      _checks[id] = row.check;
+    }
+    return row.check.ok == true;
   }
+
+  final _checks = <String, Check>{};
 
   void _updateVersion(RegionRow row) {
     final path = row.path.trim();
@@ -376,7 +403,11 @@ class FlasherState extends ChangeNotifier {
   CliProgrammer _cli() => _programmer = CliProgrammer(
     cli!,
     backupsDir,
-    onCommand: (args) => log('> STM32_Programmer_CLI ${args.join(' ')}'),
+    onCommand: (args) {
+      _run.command(args, DateTime.now());
+      _showProgress();
+      log('> STM32_Programmer_CLI ${args.join(' ')}');
+    },
     onOutput: _output,
   );
 
@@ -385,27 +416,39 @@ class FlasherState extends ChangeNotifier {
       line = line.trimRight();
       final t = line.trim();
       if (t.isEmpty || t.split('').every((c) => c == '-' || c == '=')) continue;
+      // A progress bar line goes to the bar, not to the log.
+      if (_run.line(line, DateTime.now())) continue;
       logLines.add(line);
-      if (stepLines.any(line.contains)) {
-        _done = (_done + 1).clamp(0, _steps);
-        progress = _done / _steps;
-      }
     }
-    notifyListeners();
+    _showProgress();
+    _notifySoon();
+  }
+
+  void _showProgress() {
+    final now = DateTime.now();
+    bar.value = (_run.value(now), _run.text(now));
   }
 
   void _start(int steps) {
     busy = true;
-    _steps = steps < 1 ? 1 : steps;
-    _done = 0;
-    progress = 0;
+    _run.start(steps, DateTime.now());
+    _showProgress();
     logLines.add('');
+    _tick?.cancel();
+    _tick = Timer.periodic(
+      const Duration(milliseconds: 200),
+      (_) => _showProgress(),
+    );
     notifyListeners();
   }
 
   void _end(bool ok) {
     busy = false;
-    if (ok) progress = 1;
+    _tick?.cancel();
+    _tick = null;
+    _run.finish(ok);
+    _showProgress();
+    if (!ok) bar.value = (progress, '$progressText - stopped');
     _programmer = null;
     notifyListeners();
   }
@@ -450,7 +493,8 @@ class FlasherState extends ChangeNotifier {
   Future<void> flash(FlashPlan plan) async {
     if (cli == null) return;
     final per = verify ? 3 : 2;
-    _start((plan.jobs.length + (plan.needSector1 ? 1 : 0)) * per);
+    // Connect or read sector 1, then erase + write (+ verify) per region and for sector 1.
+    _start(1 + (plan.jobs.length + (plan.needSector1 ? 1 : 0)) * per);
     final ok = await runFlash(
       _cli(),
       connection,
@@ -477,7 +521,7 @@ class FlasherState extends ChangeNotifier {
 
   Future<void> downloadFirmwares(String key) async {
     busy = true;
-    progress = 0;
+    bar.value = (0, '');
     logLines
       ..add('')
       ..add(
@@ -485,10 +529,7 @@ class FlasherState extends ChangeNotifier {
       );
     notifyListeners();
     final http = IoHttpTransport();
-    void step(int n, int t) {
-      progress = t == 0 ? 0 : n / t;
-      notifyListeners();
-    }
+    void step(int n, int t) => bar.value = (t == 0 ? 0 : n / t, '');
 
     String? error;
     try {

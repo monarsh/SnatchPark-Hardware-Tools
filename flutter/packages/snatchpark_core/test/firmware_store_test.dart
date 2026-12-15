@@ -6,6 +6,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'dart:math';
+
+import 'package:pointycastle/export.dart'
+    show AEADParameters, AESEngine, GCMBlockCipher, KeyParameter;
 import 'package:snatchpark_core/flasher_io.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 import 'package:test/test.dart';
@@ -100,5 +104,50 @@ void main() {
     expect(baseName(jobs[0].$2), 'V1.0_Bootloader_X.hex');
     expect(File(jobs[0].$2).readAsBytesSync(), [1, 2, 3]);
     tmp!.deleteSync(recursive: true);
+  });
+  test('own GCM = pointycastle GCM, all lengths 0-70 and 4097', () {
+    final r = Random(7);
+    final key = makeStoreKey('dev', 'id');
+    for (final len in [...List.generate(71, (i) => i), 4097]) {
+      final data = Uint8List.fromList(
+        List.generate(len, (_) => r.nextInt(256)),
+      );
+      final nonce = List.generate(12, (_) => r.nextInt(256));
+      final blob = storeEncrypt('f.hex', data, key, nonce: nonce);
+      final ref =
+          (GCMBlockCipher(AESEngine())..init(
+                true,
+                AEADParameters(
+                  KeyParameter(key),
+                  128,
+                  Uint8List.fromList(nonce),
+                  Uint8List.fromList(ascii.encode('SPF1f.hex')),
+                ),
+              ))
+              .process(data);
+      expect(blob.sublist(16), ref, reason: 'length $len');
+      expect(storeDecrypt('f.hex', blob, key), data);
+    }
+  });
+
+  test('changed ciphertext or tag does not open', () {
+    final key = makeStoreKey('dev', 'id');
+    final blob = storeEncrypt('f.hex', List.filled(100, 5), key);
+    for (final i in [20, blob.length - 1]) {
+      final bad = Uint8List.fromList(blob)..[i] ^= 1;
+      expect(() => storeDecrypt('f.hex', bad, key), throwsA(isA<StoreError>()));
+    }
+  });
+
+  test('readStoreFile cache: a changed file is decrypted again', () {
+    final key = makeStoreKey('dev', 'id');
+    final d = Directory.systemTemp.createTempSync('spfc-');
+    final f = File('${d.path}/a.hex.spf');
+    f.writeAsBytesSync(storeEncrypt('a.hex', [1, 2], key));
+    expect(readStoreFile(f.path, key: key), [1, 2]);
+    expect(readStoreFile(f.path, key: key), [1, 2]);
+    f.writeAsBytesSync(storeEncrypt('a.hex', [3, 4, 5], key));
+    expect(readStoreFile(f.path, key: key), [3, 4, 5]);
+    d.deleteSync(recursive: true);
   });
 }

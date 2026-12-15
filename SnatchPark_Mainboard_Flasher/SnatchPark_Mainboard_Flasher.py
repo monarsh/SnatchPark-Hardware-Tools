@@ -9,10 +9,11 @@ internal config at 0x08004000 stays.
 import re
 import shutil
 import sys
+import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSettings, Qt, QThread, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QSettings, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QFont, QIcon, QKeySequence, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QGridLayout, QGroupBox,
@@ -34,8 +35,6 @@ VERSION_LABEL = f"v{VERSION}" if VERSION[:1].isdigit() else VERSION
 
 APP_TITLE = "SnatchPark Mainboard Flasher"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
-# Output lines that close one step of the progress bar.
-STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
 
 
 
@@ -324,6 +323,15 @@ class MainWindow(QMainWindow):
         self.progress = QProgressBar()
         self.progress.setValue(0)
         layout.addWidget(self.progress)
+        # Step, action, percent and time of the running Flash, Erase Chip or Detect.
+        self.step_label = QLabel("")
+        layout.addWidget(self.step_label)
+        self.prog = core.Progress()
+        self.prog_running = False
+        self.cli_started = False
+        self.prog_timer = QTimer(self)
+        self.prog_timer.setInterval(200)
+        self.prog_timer.timeout.connect(self.show_progress)
 
         layout.addWidget(QLabel("Log:"))
         self.log = QPlainTextEdit()
@@ -496,6 +504,7 @@ class MainWindow(QMainWindow):
         self.log.appendPlainText(f"Download firmwares and internal configs from {self.server_url()} to the firmware store")
         self.progress.setMaximum(1)
         self.progress.setValue(0)
+        self.step_label.setText("")
         self.busy(True)
         self.dl_thread = QThread(self)
         self.dl_worker = DownloadWorker(key, self.fw_dir, self.server_url())
@@ -669,10 +678,37 @@ class MainWindow(QMainWindow):
         for w in (self.detect_btn, self.erase_btn, self.flash_btn, self.mode, self.freq, self.download_btn):
             w.setEnabled(not on)
 
+    # ---- Progress (rules in core.Progress) ----
+    def start_progress(self, total):
+        self.prog.start(total, time.monotonic())
+        self.prog_running = True
+        self.prog_timer.start()
+        self.show_progress()
+
+    def end_progress(self, ok):
+        if not self.prog_running:
+            return
+        self.prog_running = False
+        self.prog_timer.stop()
+        self.prog.finish(ok)
+        self.show_progress()
+        if not ok:
+            self.step_label.setText(self.step_label.text() + " - stopped")
+
+    def show_progress(self):
+        now = time.monotonic()
+        self.progress.setMaximum(1000)
+        self.progress.setValue(int(self.prog.value(now) * 1000))
+        self.step_label.setText(self.prog.text(now))
+
     def run_cli(self, args, on_done):
         if not self.cli:
             QMessageBox.critical(self, "Error", "STM32_Programmer_CLI not found.")
+            self.end_progress(False)
             return
+        self.cli_started = True
+        if self.prog_running:
+            self.prog.command(args, time.monotonic())
         self.output = ""
         self.on_done = on_done
         self.proc = QProcess(self)
@@ -697,19 +733,23 @@ class MainWindow(QMainWindow):
             line = line.rstrip()
             if not line.strip() or set(line.strip()) <= set("-="):
                 continue
+            if self.prog.line(line, time.monotonic()):
+                continue  # a progress bar line: shown in the bar, not in the log
             self.log.appendPlainText(line)
-            if any(s in line for s in STEP_LINES):
-                self.progress.setValue(min(self.progress.value() + 1, self.progress.maximum()))
 
     def cli_error(self, err):
         if err == QProcess.FailedToStart:
             self.busy(False)
             self.log.appendPlainText(f"FAIL  Cannot start {self.cli}")
+            self.end_progress(False)
 
     def cli_finished(self, code, _status):
         self.busy(False)
         failed = code != 0 or re.search(r"^\s*Error:", self.output, re.MULTILINE)
+        self.cli_started = False
         self.on_done(not failed, self.output)
+        if not self.cli_started:
+            self.end_progress(False)  # the flow stopped (a success calls end_progress(True) first)
 
     def show_device(self, text):
         dev_id = core.parse_device_id(text)
@@ -737,8 +777,7 @@ class MainWindow(QMainWindow):
         backups.mkdir(exist_ok=True)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]
         self.erase_backup = backups / f"sector1-{stamp}-before-erase.bin"
-        self.progress.setMaximum(2)
-        self.progress.setValue(0)
+        self.start_progress(2)
         self.log.appendPlainText("")
         # Step 1: connect, check the MCU, back up sector 1 (read only). Step 2: erase all.
         self.run_cli(core.read_sector1_args(self.mode.currentText(), int(self.freq.currentText()),
@@ -751,14 +790,13 @@ class MainWindow(QMainWindow):
             self.log.appendPlainText("FAIL  " + msg + " Nothing was erased.")
             self.status.showMessage("Erase failed")
             return
-        self.progress.setValue(1)
         self.log.appendPlainText(f"Sector 1 backup: {self.erase_backup}")
         self.run_cli(core.erase_chip_args(self.mode.currentText(), int(self.freq.currentText())), self.erase_done)
 
     def erase_done(self, ok, _text):
         self.write_failed = not ok
         if ok:
-            self.progress.setValue(self.progress.maximum())
+            self.end_progress(True)
             self.log.appendPlainText("OK    Chip erased.")
             self.status.showMessage("Chip erased")
         else:
@@ -767,11 +805,13 @@ class MainWindow(QMainWindow):
 
     def detect(self):
         self.log.appendPlainText("")
+        self.start_progress(1)
         self.run_cli(core.connect_args(self.mode.currentText(), int(self.freq.currentText())), self.detect_done)
 
     def detect_done(self, ok, text):
         dev_id = self.show_device(text)
         if ok and dev_id in core.DEVICE_IDS:
+            self.end_progress(True)
             self.status.showMessage("Board detected")
             board = core.board_for_device(dev_id)
             if board:
@@ -835,8 +875,8 @@ class MainWindow(QMainWindow):
             return
         self.jobs = jobs
         per = 3 if self.verify.isChecked() else 2
-        self.progress.setMaximum((len(jobs) + (1 if self.need_s1 else 0)) * per)
-        self.progress.setValue(0)
+        # Connect or read sector 1, then erase + write (+ verify) per region and for sector 1.
+        self.start_progress(1 + (len(jobs) + (1 if self.need_s1 else 0)) * per)
         self.log.appendPlainText("")
         # Step 1: connect, check the MCU, and read sector 1 if needed (read only).
         mode, freq = self.mode.currentText(), int(self.freq.currentText())
@@ -947,7 +987,7 @@ class MainWindow(QMainWindow):
         self.remove_flash_tmp()
         self.write_failed = not ok
         if ok:
-            self.progress.setValue(self.progress.maximum())
+            self.end_progress(True)
             self.log.appendPlainText("OK    Flash complete.")
             self.status.showMessage("Flash complete")
         else:

@@ -351,12 +351,33 @@ String storeDir({Map<String, String>? environment}) {
 
 /// Bytes of a file: decrypted if it is a store file (.spf), else as it is.
 /// [FileSystemException] if missing, [StoreError] if a store file does not open.
+/// Store files are decrypted once: the plain bytes stay in a cache until the file changes
+/// (time or size). Do not change the returned bytes.
 Uint8List readStoreFile(String path, {List<int>? key}) {
-  final data = File(path).readAsBytesSync();
-  return isStoreFile(path)
-      ? storeDecrypt(baseName(path), data, key ?? storeKey)
-      : data;
+  if (!isStoreFile(path)) return File(path).readAsBytesSync();
+  final f = File(path);
+  final stat = f.statSync();
+  if (stat.type == FileSystemEntityType.notFound) {
+    throw FileSystemException('Cannot open file', path);
+  }
+  final k = key ?? storeKey;
+  final id =
+      '$path|${stat.modified.microsecondsSinceEpoch}|${stat.size}|${k.join(',')}';
+  final hit = _plainCache.remove(path);
+  if (hit != null && hit.$1 == id) {
+    _plainCache[path] = hit; // most recent last
+    return hit.$2;
+  }
+  final plain = storeDecrypt(baseName(path), f.readAsBytesSync(), k);
+  _plainCache[path] = (id, plain);
+  while (_plainCache.length > _plainCacheSize) {
+    _plainCache.remove(_plainCache.keys.first);
+  }
+  return plain;
 }
+
+const _plainCacheSize = 16;
+final _plainCache = <String, (String, Uint8List)>{};
 
 /// (temp folder, jobs) for the CLI: each store file is decrypted into a new temporary folder
 /// with its plain name. Other files stay. The caller deletes the folder.

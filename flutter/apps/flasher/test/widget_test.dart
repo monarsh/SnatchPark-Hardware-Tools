@@ -92,6 +92,20 @@ void main() {
       s.logLines,
       contains('Board set to 4 Inch LCD Version from the device ID.'),
     );
+    expect(s.progress, 1);
+    expect(s.progressText, startsWith('Step 1 of 1: Connecting'));
+  }, testOn: 'linux || mac-os');
+
+  test('Erase Chip with the fake CLI: progress to the end, no bar lines in the log', () async {
+    final s = await newState();
+    s.cli = fakeCli;
+    addTearDown(s.removeBackups);
+    await s.eraseChip();
+    expect(s.status, 'Chip erased');
+    expect(s.progress, 1);
+    expect(s.progressText, startsWith('Step 2 of 2: Erasing the full chip'));
+    expect(s.logLines.where((l) => l.contains('%')), isEmpty);
+    expect(s.logLines, contains('Reading data done'));
   }, testOn: 'linux || mac-os');
 }
 
