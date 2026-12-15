@@ -84,6 +84,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc6` (2026-12-15, user said "start phase 6c"): phase 6c-1, Android "Erase/Write
   Test" of sector 1 (erase, check 0xFF, write back, check, reset). See "Phase 6c status" in
   `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc6".
+  Tag run 49490247614: all jobs passed (push build of the same commit cancelled by tag-release).
+  Published 2026-12-15 (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc5` (2026-12-15, user asked; tag by `tag-release.yml` from commit "Release v1.1.0-rc5"): progress bar during erase and flash (both Flashers),
   Flutter Flasher lag fix. Rules: `progress.dart` = `flasher_core.Progress` (vector
   `tests/progress_vector.json`, `tools/make_progress_vector.py`; test `progress_test.dart`). Each CLI
