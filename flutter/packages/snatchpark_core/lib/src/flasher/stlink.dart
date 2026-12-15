@@ -38,6 +38,23 @@ class StlinkException implements Exception {
   String toString() => message;
 }
 
+/// The USB connection to the ST-LINK is gone (cable out, ST-LINK unplugged).
+class StlinkUsbLost extends StlinkException {
+  StlinkUsbLost([
+    super.message =
+        'The ST-LINK USB connection was lost. Check the USB OTG cable.',
+  ]);
+}
+
+/// Run a clean-up step after an error: its own error must not hide the first error.
+Future<void> _quiet(Future<void> Function() step) async {
+  try {
+    await step();
+  } on Exception {
+    // The first error is the one the user sees.
+  }
+}
+
 // Command bytes (stlink_cmds.h).
 const _getVersion = 0xF1;
 const _debugCommand = 0xF2;
@@ -483,7 +500,7 @@ class UsbProgrammer implements Programmer {
         try {
           await eraseAndWrite();
         } on StlinkException catch (e2) {
-          await f.lock();
+          await _quiet(f.lock);
           throw StlinkException(
             '${e2.message} Sector 1 can be empty or bad now. Restore it with the desktop '
             'Flasher: STM32_Programmer_CLI -c port=SWD -w <backup .bin> 0x08004000 -v '
@@ -507,6 +524,8 @@ class UsbProgrammer implements Programmer {
   ) async {
     void line(String s) => _emit(out, s);
     final st = Stlink(usb);
+    _writeStarted = false;
+    double? noPower;
     try {
       final v = await st.version();
       line('ST-LINK version : ${v.label}');
@@ -537,17 +556,21 @@ class UsbProgrammer implements Programmer {
       final f = await st.setSwdFrequency(c.freqKhz);
       line('SWD frequency   : $f KHz');
       var resetLow = c.mode.toLowerCase().contains('reset');
+      var resumeCore = false;
       if (resetLow) await st.driveReset(true);
       try {
         await st.enterSwd();
         line('SWD-DP ID       : ${_hex32(await st.readDpIdCode())}');
-        if (resetLow && body != null) {
+        if (resetLow) {
           // Under Reset: halt the core (also at reset), then release NRST, so the
-          // firmware does not run while the flash is read.
+          // firmware does not run while the flash is read. With NRST low the MCU
+          // reads the flash size as 0.
           await st.write32(dhcsr, 0xA05F0003);
           await st.write32(demcr, (await st.read32(demcr)) | 1);
           await st.driveReset(false);
           resetLow = false;
+          // Detect only: the firmware runs again after it (as with the CLI).
+          resumeCore = body == null;
         }
         final idcode = await st.read32(dbgmcuIdcode);
         final dev = idcode & 0xFFF;
@@ -572,16 +595,50 @@ class UsbProgrammer implements Programmer {
           }
           await body(st);
         }
+      } on StlinkUsbLost {
+        rethrow;
+      } on Exception {
+        // A lost board power gives SWD errors: check it before the clean-up.
+        try {
+          final v = await st.targetVoltage();
+          if (v < 1.6) noPower = v;
+        } on Exception {
+          // No answer: the first error says enough.
+        }
+        rethrow;
       } finally {
-        if (resetLow) await st.driveReset(false);
-        await st.exitDebug();
+        if (resetLow) await _quiet(() => st.driveReset(false));
+        if (resumeCore) {
+          await _quiet(() async {
+            await st.write32(demcr, (await st.read32(demcr)) & ~1);
+            await st.write32(dhcsr, 0xA05F0000);
+          });
+        }
+        await _quiet(st.exitDebug);
       }
       return true;
-    } on StlinkException catch (e) {
-      line('Error: ${e.message}');
+    } on Exception catch (e) {
+      line('Error: ${e is StlinkException ? e.message : e}');
+      final v = noPower;
+      if (v != null) {
+        line(
+          'Error: The board has no power now (${v.toStringAsFixed(2)} V). '
+          'Check the board power and the VCC wire of the ST-LINK.',
+        );
+      }
+      if (_writeStarted) {
+        line(
+          'Error: The flash was stopped after the erase started. The board can be '
+          'empty now and not start. Fix the cause, then click Detect Board and '
+          'flash again.',
+        );
+      }
       return false;
     }
   }
+
+  /// True after the first erase or write step of this session started.
+  bool _writeStarted = false;
 
   /// Voltage check, halt, unlock (the start of each erase or write).
   Future<Stm32f4Flash> _prepareWrite(Stlink st, StringBuffer out) async {
@@ -595,6 +652,7 @@ class UsbProgrammer implements Programmer {
     final f = Stm32f4Flash(st);
     await f.halt();
     await f.unlock();
+    _writeStarted = true;
     return f;
   }
 
@@ -613,9 +671,11 @@ class UsbProgrammer implements Programmer {
           out,
           'Mass erase successfully achieved (${watch.elapsedMilliseconds} ms)',
         );
-      } finally {
-        await f.lock();
+      } catch (_) {
+        await _quiet(f.lock);
+        rethrow;
       }
+      await f.lock();
     });
     return StepResult(ok, out.toString());
   }
@@ -663,9 +723,11 @@ class UsbProgrammer implements Programmer {
         for (final (region, name, blocks) in work) {
           await _flashRegion(st, f, out, region, name, blocks, verify);
         }
-      } finally {
-        await f.lock();
+      } catch (_) {
+        await _quiet(f.lock);
+        rethrow;
       }
+      await f.lock();
       if (reset) {
         await f.resetAndRun();
         _emit(out, 'MCU Reset');

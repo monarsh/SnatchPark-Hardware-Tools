@@ -166,6 +166,13 @@ class FlasherState extends ChangeNotifier {
     _notifySoon();
   }
 
+  /// Clear Log: empty the log (not while a run is busy: its lines are still coming).
+  void clearLog() {
+    if (busy) return;
+    logLines.clear();
+    notifyListeners();
+  }
+
   /// Many log lines come fast: redraw at most every 50 ms (the app stays smooth).
   void _notifySoon() {
     if (!busy) return notifyListeners();

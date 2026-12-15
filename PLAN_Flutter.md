@@ -2,6 +2,32 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
+## Phase 6d status (2026-12-15) — code done, user test open
+Code in `v1.1.0-rc9` (user: "start phase 6d. Add clear log button too"):
+- `stlink.dart` `_session`: the first error stays the error in the log (clean-up steps lock, NRST,
+  exit debug go through `_quiet`). `StlinkUsbLost` (Android code "usb_gone"/"not_open"): "The ST-LINK
+  USB connection was lost". After an SWD error the voltage is read: < 1.6 V gives "The board has no
+  power now". After `_prepareWrite` (first erase): "The flash was stopped after the erase started.
+  The board can be empty now ...".
+- `MainActivity.kt`: "usb_gone" when the device is not in the device list after a failed transfer;
+  read loop has a deadline; after open, old IN data is dropped (8 x 20 ms reads).
+- Under Reset connect (Detect): halt, NRST high, then read the flash size (was 0 KBytes with NRST
+  low); then the core runs again (DEMCR VC off, DHCSR run).
+- Clear Log button (Flasher screen and ST-LINK Tests page), off while busy.
+- Tests: fake ST-LINK with `cutAfter` (cable out) and `powerOffAfter` (voltage 0, SWD status 0x14).
+
+Phase 6d test list (phone, rc9). Save Log after each test that fails.
+1. Full flash, Normal, 4 Inch: OK, board starts.
+2. Full flash, Under Reset, 10 Inch: OK, board starts. Detect shows "Flash size : 1 MBytes".
+3. Erase Chip, then full flash: OK, board starts.
+4. Pull the USB OTG cable during the write of the Application: log says "connection was lost" and
+   "erase started". Connect again, Detect Board, flash again: OK, board starts.
+5. Switch off the board power during the write: log says "no power now". Power on, Detect Board,
+   flash again: OK, board starts.
+6. Pull the USB OTG cable during Erase Chip. Connect again, flash again: OK, board starts.
+7. Clear Log empties the log; it is off during a run.
+Pass: tests 1-7 pass, and 20 full flashes (tests 1-3, both boards) pass without a failure.
+
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
   with `UsbProgrammer` in place of `CliProgrammer` (`FlasherState(prefs, usb:, dataDir:)`, `canRun`).

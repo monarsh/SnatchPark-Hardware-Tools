@@ -17,7 +17,7 @@ class AndroidUsb implements UsbTransport {
         'pid': stlinkV2Pid,
       });
     } on PlatformException catch (e) {
-      throw StlinkException(e.message ?? e.code);
+      throw _error(e);
     }
   }
 
@@ -36,7 +36,7 @@ class AndroidUsb implements UsbTransport {
     try {
       await _channel.invokeMethod<int>('write', {'data': data});
     } on PlatformException catch (e) {
-      throw StlinkException(e.message ?? e.code);
+      throw _error(e);
     }
   }
 
@@ -49,10 +49,15 @@ class AndroidUsb implements UsbTransport {
       });
       return r ?? Uint8List(0);
     } on PlatformException catch (e) {
-      throw StlinkException(e.message ?? e.code);
+      throw _error(e);
     }
   }
 }
+
+StlinkException _error(PlatformException e) => switch (e.code) {
+  'usb_gone' || 'not_open' => StlinkUsbLost(),
+  _ => StlinkException(e.message ?? e.code),
+};
 
 String _timeStamp() {
   final t = DateTime.now();
@@ -88,7 +93,11 @@ class AndroidProgrammer extends UsbProgrammer {
     try {
       return await step();
     } finally {
-      await _usb.close();
+      try {
+        await _usb.close();
+      } on Exception {
+        // The ST-LINK is gone: nothing to close.
+      }
     }
   }
 

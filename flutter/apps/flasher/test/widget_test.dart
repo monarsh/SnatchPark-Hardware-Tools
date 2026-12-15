@@ -129,6 +129,10 @@ void main() {
       s.logLines.last,
       startsWith('Log saved: ${dir.path}/Logs/flasher-log-'),
     );
+    // Clear Log empties the log.
+    await tester.tap(find.text('Clear Log'));
+    await tester.pump();
+    expect(s.logLines, isEmpty);
     await tester.scrollUntilVisible(
       find.byTooltip('ST-LINK Tests'),
       -200,

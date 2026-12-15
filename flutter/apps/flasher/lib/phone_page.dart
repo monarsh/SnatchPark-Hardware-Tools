@@ -224,6 +224,7 @@ class _PhonePageState extends State<PhonePage> {
               log,
               widget.logFolder!,
               (l) => setState(() => log.add(l)),
+              onClear: busy ? null : () => setState(log.clear),
             ),
           Container(
             margin: const EdgeInsets.only(top: 4),

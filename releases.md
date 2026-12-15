@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc9 (2026-12-15)
+- Flasher (Flutter, Android): failure recovery for phase 6d. When the USB cable goes out during a
+  run, the log says "The ST-LINK USB connection was lost". When the board loses its power, the log
+  says "The board has no power now". When this happens after the erase started, the log says that
+  the board can be empty now, and to click Detect Board and flash again.
+- The first error is the error in the log. Errors of the clean-up steps do not hide it.
+- A new run after a failure starts clean: the app drops an old answer of the ST-LINK.
+- Under Reset: Detect Board shows the right flash size (it showed "0 KBytes"). After the detect,
+  the firmware runs again.
+- New button "Clear Log" (desktop and Android, also on the ST-LINK Tests page). It is off while a
+  run is busy.
+
 ## v1.1.0-rc8 (2026-12-15)
 - Flasher (Flutter, desktop and Android): new buttons "Copy Log" and "Save Log" above the log.
   Copy Log puts the full log in the clipboard. Save Log writes the full log to

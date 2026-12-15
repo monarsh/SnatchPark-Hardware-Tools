@@ -28,9 +28,21 @@ class FakeStlink implements UsbTransport {
     this.srError = 0,
     this.badWrites = 0,
     this.unstableRead = false,
+    this.cutAfter,
+    this.powerOffAfter,
     Uint8List? flash,
   }) : flash = flash ?? _pattern();
   final int rwStatus;
+
+  /// The USB cable goes out after this number of commands.
+  final int? cutAfter;
+
+  /// The board power goes off after this number of commands: voltage 0, SWD errors.
+  final int? powerOffAfter;
+  bool get _off => powerOffAfter != null && commands.length > powerOffAfter!;
+
+  /// NRST is low: the MCU reads the flash size as 0.
+  bool nrstLow = false;
 
   /// FLASH_SR error bits after each erase (0 = no error).
   final int srError;
@@ -115,12 +127,26 @@ class FakeStlink implements UsbTransport {
       // Data phase of WRITEMEM_32BIT.
       expect(data.length, d.$2);
       _data = null;
-      _program(d.$1, data);
+      if (d.$1 >= 0) _program(d.$1, data);
       return;
     }
+    if (cutAfter != null && commands.length >= cutAfter!) throw StlinkUsbLost();
     expect(data.length, 16);
     final c = data.toList();
     commands.add(c);
+    if (_off && c[0] == 0xF2 && c[1] != 0x21) {
+      _pending = switch (c[1]) {
+        0x07 || 0x08 => null,
+        0x36 || 0x31 => Uint8List.fromList([0x14, ...List.filled(7, 0)]),
+        0x3E => Uint8List.fromList([0x14, ...List.filled(11, 0)]),
+        _ => Uint8List.fromList([0x14, 0]),
+      };
+      if (c[1] == 0x07) {
+        _pending = Uint8List(c[6] | (c[7] << 8));
+      }
+      if (c[1] == 0x08) _data = (-1, c[6] | (c[7] << 8));
+      return;
+    }
     _pending = switch ((c[0], c[1])) {
       (0xF1, _) => Uint8List.fromList([
         0x20 | (jtag >> 2),
@@ -128,9 +154,15 @@ class FakeStlink implements UsbTransport {
         0x83, 0x04, 0x48, 0x37, // VID 0x0483, PID 0x3748 (little endian)
       ]),
       (0xF5, _) => Uint8List.fromList([mode, 0]),
-      (0xF7, _) => Uint8List.fromList([..._le32(adc0), ..._le32(adc1)]),
+      (0xF7, _) => Uint8List.fromList([
+        ..._le32(adc0),
+        ..._le32(_off ? 0 : adc1),
+      ]),
       (0xF2, 0x43) => Uint8List.fromList([0x80, 0]),
-      (0xF2, 0x3C) => Uint8List.fromList([0x80, 0]),
+      (0xF2, 0x3C) => () {
+        nrstLow = c[2] == 0;
+        return Uint8List.fromList([0x80, 0]);
+      }(),
       (0xF2, 0x30) => Uint8List.fromList([swdStatus, 0]),
       (0xF2, 0x31) => Uint8List.fromList([
         0x80,
@@ -154,7 +186,7 @@ class FakeStlink implements UsbTransport {
           flashCr => cr | (locked ? crLock : 0),
           flashSr => sr,
           dbgmcuApb1Fz => 0,
-          _ => flashWord,
+          _ => nrstLow ? 0 : flashWord,
         }),
       ]),
       (0xF2, 0x35) => () {
@@ -246,8 +278,10 @@ void main() {
         .connect(const Connection('Under Reset', 1800));
     expect(r.ok, isTrue, reason: r.output);
     expect(r.device.id, 0x419);
-    expect(r.device.flashSize, '2 MBytes');
+    expect(r.device.flashSize, '2 MBytes', reason: 'not 0 KBytes');
     expect(r.output, contains('SWD frequency   : 1800 KHz'));
+    // The firmware runs again after the detect.
+    expect(fake.writes.last, (dhcsr, 0xA05F0000));
     expect(fake.commands[2].sublist(0, 2), [0xF3, 0x07]); // DFU exit
     final nrst = fake.commands
         .where((c) => c[0] == 0xF2 && c[1] == 0x3C)
@@ -584,6 +618,74 @@ void main() {
       expect(fake.erased, [-1]);
       expect(fake.flash.every((b) => b == 0xFF), isTrue);
       expect(fake.locked, isTrue);
+    });
+
+    test(
+      'USB cable out during the write: first error, empty-board note',
+      () async {
+        final fake = FakeStlink(cutAfter: 30);
+        final r = await UsbProgrammer(
+          fake,
+          readFile: (path) => files[path],
+        ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+        expect(r.ok, isFalse);
+        expect(
+          r.output,
+          contains('Error: The ST-LINK USB connection was lost'),
+        );
+        expect(
+          r.output,
+          contains('The flash was stopped after the erase started'),
+        );
+        expect(r.output, isNot(contains('no power')));
+        expect('Error:'.allMatches(r.output).length, 2, reason: r.output);
+      },
+    );
+
+    test('USB cable out before the erase: no empty-board note', () async {
+      final r = await UsbProgrammer(
+        FakeStlink(cutAfter: 5),
+        readFile: (path) => files[path],
+      ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+      expect(r.ok, isFalse);
+      expect(r.output, contains('connection was lost'));
+      expect(r.output, isNot(contains('erase started')));
+    });
+
+    test('board power off during the flash: power note', () async {
+      final fake = FakeStlink(powerOffAfter: 25);
+      final r = await UsbProgrammer(
+        fake,
+        readFile: (path) => files[path],
+      ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+      expect(r.ok, isFalse);
+      expect(r.output, contains('The board has no power now (0.00 V)'));
+      expect(r.output, contains('erase started'));
+    });
+
+    test('power off during Erase Chip: power note', () async {
+      final r = await UsbProgrammer(FakeStlink(powerOffAfter: 22))
+          .eraseAll(const Connection());
+      expect(r.ok, isFalse);
+      expect(r.output, contains('no power now'));
+    });
+
+    test('flash again after a failure: OK', () async {
+      final fake = FakeStlink(cutAfter: 30);
+      final p = UsbProgrammer(fake, readFile: (path) => files[path]);
+      expect(
+        (await p.flash(const Connection(), [
+          (boot, '/f/V1.0_Bootloader_X.hex'),
+        ])).ok,
+        isFalse,
+      );
+      final fake2 = FakeStlink(flash: fake.flash);
+      final r = await UsbProgrammer(
+        fake2,
+        readFile: (path) => files[path],
+      ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+      expect(r.ok, isTrue, reason: r.output);
+      expect(fake2.flash.sublist(0, 1001), bootData);
     });
 
     test('bin file: written at the region start', () {

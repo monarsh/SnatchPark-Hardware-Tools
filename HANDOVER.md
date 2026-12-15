@@ -81,7 +81,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc8` (2026-12-15, user: "need export log to file"): Copy Log and Save Log
+- Latest: `v1.1.0-rc9` (2026-12-15, user: "start phase 6d. Add clear log button too"): failure
+  recovery (cable out, power off: clear errors, first error kept, clean new run), Under Reset flash
+  size fix, Clear Log. See "Phase 6d status" in `PLAN_Flutter.md` (code and test list).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc9". Publish: pending.
+- `v1.1.0-rc8` (2026-12-15, user: "need export log to file"): Copy Log and Save Log
   (`Logs/flasher-log-<time>.txt`; Android: then the share menu, package share_plus 13.3.1) in the
   Flasher screen and the ST-LINK Tests page. Tag by `tag-release.yml` from commit "Release v1.1.0-rc8".
   Tag run 49513004612: all jobs passed. Published 2026-12-15 (pre-release, 14 files). Tag on GitHub and Bitbucket.
@@ -191,7 +195,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    6c-1 test: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC
    good, board starts. Phase 6c-2 (flash the regions from the phone): PASSED 2026-12-15, in
    `v1.1.0-rc7`. User test 2026-12-15, Normal: full flash OK on 4 Inch (F407, about 26 s) and 10 Inch (F42x, about 20 s). Both boards
-   start (user). Read Sector 1 after: OK on both (config, metadata 7.1.2). Erase Chip + flash again (10 Inch): OK. Board starts after it: OK. Under Reset flash: OK (first UR connect showed Flash size 0 KBytes). Board starts after it: OK. Next: phase 6d (when the user says go). Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
+   start (user). Read Sector 1 after: OK on both (config, metadata 7.1.2). Erase Chip + flash again (10 Inch): OK. Board starts after it: OK. Under Reset flash: OK (first UR connect showed Flash size 0 KBytes). Board starts after it: OK. Phase 6d: code in `v1.1.0-rc9`, user test open (test list in `PLAN_Flutter.md`). Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in

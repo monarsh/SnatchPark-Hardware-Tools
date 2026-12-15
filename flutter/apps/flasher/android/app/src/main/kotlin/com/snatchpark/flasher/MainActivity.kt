@@ -64,11 +64,17 @@ class MainActivity : FlutterActivity() {
                 // Memory reads (1 KB) can come in more than one bulk transfer.
                 val out = ByteArray(length)
                 var got = 0
+                val end = System.currentTimeMillis() + timeout
                 while (got < length) {
                     val buf = ByteArray(maxOf(length - got, 64))
                     val n = connection!!.bulkTransfer(epIn, buf, buf.size, timeout)
                     if (n < 0) throw IllegalStateException("USB read failed (no answer from the ST-LINK)")
-                    if (n == 0) continue
+                    if (n == 0) {
+                        if (System.currentTimeMillis() > end) {
+                            throw IllegalStateException("USB read failed (no answer from the ST-LINK)")
+                        }
+                        continue
+                    }
                     val take = minOf(n, length - got)
                     System.arraycopy(buf, 0, out, got, take)
                     got += take
@@ -99,9 +105,19 @@ class MainActivity : FlutterActivity() {
                 val value = block()
                 main.post { result.success(value) }
             } catch (e: Exception) {
-                main.post { result.error("usb_error", e.message, null) }
+                // Cable out: the ST-LINK is not in the device list any more.
+                val code = if (attached()) "usb_error" else "usb_gone"
+                main.post { result.error(code, e.message, null) }
             }
         }
+    }
+
+    private var openDevice: UsbDevice? = null
+
+    private fun attached(): Boolean {
+        val d = openDevice ?: return false
+        val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+        return manager.deviceList.values.any { it.deviceName == d.deviceName }
     }
 
     private fun open(vid: Int, pid: Int, result: MethodChannel.Result) {
@@ -165,6 +181,12 @@ class MainActivity : FlutterActivity() {
         usbInterface = intf
         epOut = outEp
         epIn = inEp
+        openDevice = device
+        // A stopped run (cable out, power off) can leave an old answer in the ST-LINK: drop it.
+        val junk = ByteArray(64)
+        for (i in 0 until 8) {
+            if (conn.bulkTransfer(inEp, junk, junk.size, 20) <= 0) break
+        }
         result.success(null)
     }
 
@@ -173,6 +195,7 @@ class MainActivity : FlutterActivity() {
         usbInterface?.let { conn.releaseInterface(it) }
         conn.close()
         connection = null
+        openDevice = null
         usbInterface = null
         epOut = null
         epIn = null

@@ -429,7 +429,14 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
     const SizedBox(height: 4),
-    logButtons(context, 'Log:', s.logLines, s.appFolder, s.log),
+    logButtons(
+      context,
+      'Log:',
+      s.logLines,
+      s.appFolder,
+      s.log,
+      onClear: s.busy ? null : s.clearLog,
+    ),
   ];
 
   Widget _statusLine(BuildContext context) => Text(
@@ -970,15 +977,16 @@ class _AddressFieldState extends State<_AddressField> {
   );
 }
 
-/// "Log:" with the buttons Copy Log and Save Log (Android: then the share menu).
-/// [note] gets the line "Log saved: (path)".
+/// "Log:" with the buttons Copy Log, Save Log (Android: then the share menu) and Clear Log.
+/// [note] gets the line "Log saved: (path)". [onClear] null: Clear Log is off (a run is busy).
 Widget logButtons(
   BuildContext context,
   String title,
   List<String> lines,
   String folder,
-  void Function(String) note,
-) => Wrap(
+  void Function(String) note, {
+  required VoidCallback? onClear,
+}) => Wrap(
   crossAxisAlignment: WrapCrossAlignment.center,
   spacing: 4,
   children: [
@@ -1007,6 +1015,11 @@ Widget logButtons(
         note('Log saved: $path');
         if (Platform.isAndroid) await shareLogFile(path);
       },
+    ),
+    TextButton.icon(
+      icon: const Icon(Icons.delete_sweep, size: 18),
+      label: const Text('Clear Log'),
+      onPressed: onClear,
     ),
   ],
 );
