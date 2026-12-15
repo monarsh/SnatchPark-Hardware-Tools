@@ -1,0 +1,59 @@
+name: Tag release commit
+# A commit "Release vX" on main gets the tag vX here, so nobody must push tags by hand.
+# Claude Code sessions cannot push tags to GitHub; this workflow can (GITHUB_TOKEN).
+# A tag made with GITHUB_TOKEN does not start other workflows, so this workflow starts
+# build.yml for the tag (workflow_dispatch on the tag ref = the same build as a pushed tag).
+# It also cancels the plain main build of the release commit (the tag build replaces it).
+#
+# Checks: the version is a "v1.2.3" or "v1.2.3-rcN" text, releases.md has "## vX (",
+# and the tag does not exist yet. The last 20 commits are checked, so a missed release
+# commit gets its tag at the next push to main.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # push the tag
+  actions: write    # start build.yml, cancel the main build
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 30
+
+      - name: Tag release commits
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch --tags --force -q origin
+          git log -20 --format='%H %s' | while read -r SHA SUBJECT; do
+            case "$SUBJECT" in "Release v"*) ;; *) continue ;; esac
+            V=${SUBJECT#Release }
+            if ! [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+              echo "::warning::$SHA: \"$SUBJECT\" is not a version. No tag."; continue
+            fi
+            if git rev-parse -q --verify "refs/tags/$V" >/dev/null; then
+              echo "$V: tag exists ($(git rev-parse --short "$V^{commit}")). Nothing to do."; continue
+            fi
+            git show "$SHA:releases.md" > "$RUNNER_TEMP/releases.md"
+            if ! grep -q "^## $V (" "$RUNNER_TEMP/releases.md"; then
+              echo "::error::$SHA: releases.md has no section \"## $V (\". No tag."; exit 1
+            fi
+            git tag -a "$V" "$SHA" -m "$V"
+            git push origin "refs/tags/$V"
+            echo "$V: tag made on ${SHA::7}."
+            gh workflow run build.yml --ref "$V"
+            echo "$V: build.yml started for the tag."
+            # The plain main build of this commit is not needed.
+            for ID in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build.yml/runs?head_sha=$SHA&event=push" \
+                          --jq '.workflow_runs[] | select(.status != "completed") | .id'); do
+              gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$ID/cancel" >/dev/null && echo "Cancelled main build $ID."
+            done
+          done

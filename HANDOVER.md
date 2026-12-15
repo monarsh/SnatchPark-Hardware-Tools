@@ -20,7 +20,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    - Push a tag. The CI jobs `draft` and `release` make the GitHub release.
    - Update this file. Commit and push `main` and the tag to GitHub (`origin`) AND Bitbucket (`bitbucket`),
      every time (user rule 2026-12-09). See 6a. Check after: `git ls-remote origin main` = `git ls-remote bitbucket main`.
-   - GitHub refuses tag pushes from the Claude session: ask the user to push the tag (see Releases).
+   - GitHub refuses tag pushes from the Claude session. Since 2026-12-15 the workflow `tag-release.yml`
+     makes the GitHub tag: push the commit "Release vX" to main (releases.md needs "## vX (").
+     It tags the commit, starts `build.yml` for the tag and cancels the main build. Push the tag to
+     Bitbucket yourself. The user pushes no tags any more.
    - Changes to this file only (notes, no code): commit with `[skip ci]`, no new version.
 2b. Production release (rule 2026-12-11): ONLY when the user asks for it.
    - Version: the pre-release number without the suffix (for example `v1.1.0-rc3` -> `v1.1.0`).
@@ -44,8 +47,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    `git -c push.negotiate=false push bitbucket origin/main:refs/heads/main --tags`
    Use `push.negotiate=false` (the global gitconfig sets it true; Bitbucket then skips objects).
    Never push from a shallow clone: run `git fetch --unshallow origin` first.
-6. Push main and the tag together. Then cancel the main-branch run of the same commit: the tag run
-   builds the same code.
+6. Push the "Release vX" commit to main (GitHub and Bitbucket) and the tag to Bitbucket. `tag-release.yml`
+   makes the GitHub tag, starts the tag build and cancels the main build of that commit.
 
 ## Repo layout
 | Folder | What |
@@ -99,9 +102,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   Tag run 48508044132: all 17 jobs passed. Published 2026-12-10 08:55 UTC (pre-release, 13 files:
   5 Config Generator, 4 PySide6 Flasher, 4 Flutter Flasher). macOS zips checked: app + STM32CubeProgrammer
   (CLI 2.24.0) + FirmwareFiles. Not tested on a Mac or a real board yet.
-- Tag pushes: GitHub refuses tag pushes from the Claude session (HTTP 403, also the git tag API).
-  The user pushed `v0.3.0-rc8` from their PC. For the next tag: commit "Release vX" on main, push the tag
-  to Bitbucket, then ask the user to push the same tag to GitHub (`git tag -a vX <sha> -m vX`, `git push origin vX`).
+- Tag pushes: GitHub refuses tag pushes from any Claude cloud session (HTTP 403 or disconnect, also the
+  git tag API). It is a rule of the session's GitHub proxy; a new session does not change it.
+  Since 2026-12-15 `.github/workflows/tag-release.yml` makes the tag (user asked for a workaround).
+  Before: the user pushed the tags from their PC.
 - `v0.3.0-rc7` (2026-12-08): published, 7 files, checked by Claude. Not tested by the user.
 - `v0.3.0-rc6`: draft only, never published (Windows Flutter builds failed before fix `5e61efd`).
   The draft release and tag still exist. Ask the user before you delete them.

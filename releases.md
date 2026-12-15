@@ -15,6 +15,8 @@ CI copies the section of the tag into the GitHub release notes. A tag without a 
 - "Browse..." still selects any .hex or .bin file. It does not open the hidden folder.
 - The packages have no `FirmwareFiles` folder. An old `FirmwareFiles` folder is not used: click
   "Download Firmwares" again, then delete the old folder.
+- CI: new workflow `tag-release.yml`. A commit "Release vX" on main gets the tag vX and the tag build
+  without a manual tag push.
 - Repository: the 12 test firmware files in `SnatchPark_Mainboard_Flasher/FirmwareFiles` are removed.
   `tools/download_firmware.py` downloads into the encrypted store.
 
