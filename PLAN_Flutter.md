@@ -37,7 +37,10 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   Both boards start and work normally after the phone flash (user, 2026-12-15).
   Read Sector 1 after the flash, 4 Inch (F407): config OK (CRC good), metadata CRC 0xD6BB, size
   426816, version 7.1.2 (= the flash log), SHA-256 02295ae8...6988a8c.
-  Open: Read Sector 1 on the 10 Inch board, Erase Chip + flash again, Under Reset.
+  Read Sector 1 after the flash, 10 Inch (F42x): config OK (CRC good, kept: no new config was
+  written), metadata CRC 0xCCBA, size 208064, version 7.1.2 (= the flash log), SHA-256
+  6f042b09...bf682bee.
+  Open: Erase Chip + flash again, Under Reset.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
