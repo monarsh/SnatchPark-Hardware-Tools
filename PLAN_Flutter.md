@@ -24,6 +24,13 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - 2026-12-15 (user): the log is too long for screenshots. `v1.1.0-rc8`: Copy Log and Save Log
   (Android: share menu) in the Flasher screen and the ST-LINK Tests page (`log_export.dart`).
   Proof for 6c-2 = the saved log files.
+- User test 2026-12-15, `v1.1.0-rc7` APK, 4 Inch LCD board (STM32F407, 0x413, rev 0x101F), V2J46S7,
+  3.07 V, Normal, 4000 kHz: Detect (3 of 3 files from the store), Flash Selected Regions with all
+  regions + config ID 2006: "OK    Flash complete." Erase/write/verify: Bootloader 241/165/144 ms
+  (11980 B), Update sectors 2-6 3180/2258/1821 ms (148256 B), Application sectors 7-11
+  5395/6456/4980 ms (426816 B), sector 1 236/209/227 ms. About 26 s in all, write about 65 KB/s.
+  First phone test on an F407. Open: board starts, Read Sector 1 after, Erase Chip + flash again,
+  Under Reset.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
