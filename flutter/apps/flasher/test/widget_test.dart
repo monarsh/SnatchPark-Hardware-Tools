@@ -109,6 +109,31 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Flash Selected Regions'), findsOneWidget);
+    // Save Log writes the full log to <app folder>/Logs (Android: then the share menu).
+    await tester.scrollUntilVisible(
+      find.text('Save Log'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Save Log'));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pump();
+    final logs = Directory('${dir.path}/Logs').listSync();
+    expect(logs, hasLength(1));
+    final text = File(logs.single.path).readAsStringSync();
+    expect(text, startsWith('SnatchPark Mainboard Flasher'));
+    expect(text, contains('ST-LINK/V2 over USB OTG'));
+    expect(
+      s.logLines.last,
+      startsWith('Log saved: ${dir.path}/Logs/flasher-log-'),
+    );
+    await tester.scrollUntilVisible(
+      find.byTooltip('ST-LINK Tests'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.byTooltip('ST-LINK Tests'));
     await tester.pumpAndSettle();
     expect(find.text('Erase/Write Test'), findsOneWidget);

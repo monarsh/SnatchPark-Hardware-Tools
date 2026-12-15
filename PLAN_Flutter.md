@@ -21,6 +21,9 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - Tests: fake ST-LINK flash of a HEX file + sector 1 (data, erased sectors, lock, reset, progress
   6 of 6 steps), missing file, file outside the region, verify error, no verify/no reset, mass
   erase, .bin blocks; app: phone layout at 400 px without overflow, flash through the USB programmer.
+- 2026-12-15 (user): the log is too long for screenshots. `v1.1.0-rc8`: Copy Log and Save Log
+  (Android: share menu) in the Flasher screen and the ST-LINK Tests page (`log_export.dart`).
+  Proof for 6c-2 = the saved log files.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.

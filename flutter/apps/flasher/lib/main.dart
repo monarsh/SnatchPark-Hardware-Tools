@@ -9,6 +9,7 @@ import 'package:snatchpark_core/snatchpark_core.dart';
 
 import 'android_usb.dart';
 import 'flasher_state.dart';
+import 'log_export.dart';
 import 'phone_page.dart';
 
 const appTitle = 'SnatchPark Mainboard Flasher';
@@ -369,8 +370,11 @@ class _HomePageState extends State<HomePage> {
                     ? null
                     : () => Navigator.of(context).push(
                         MaterialPageRoute<void>(
-                          builder: (_) =>
-                              PhonePage(widget.tests!, title: 'ST-LINK Tests'),
+                          builder: (_) => PhonePage(
+                            widget.tests!,
+                            title: 'ST-LINK Tests',
+                            logFolder: s.appFolder,
+                          ),
                         ),
                       ),
               ),
@@ -425,7 +429,7 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
     const SizedBox(height: 4),
-    const Text('Log:'),
+    logButtons(context, 'Log:', s.logLines, s.appFolder, s.log),
   ];
 
   Widget _statusLine(BuildContext context) => Text(
@@ -965,3 +969,44 @@ class _AddressFieldState extends State<_AddressField> {
     ),
   );
 }
+
+/// "Log:" with the buttons Copy Log and Save Log (Android: then the share menu).
+/// [note] gets the line "Log saved: (path)".
+Widget logButtons(
+  BuildContext context,
+  String title,
+  List<String> lines,
+  String folder,
+  void Function(String) note,
+) => Wrap(
+  crossAxisAlignment: WrapCrossAlignment.center,
+  spacing: 4,
+  children: [
+    SizedBox(width: 48, child: Text(title)),
+    TextButton.icon(
+      icon: const Icon(Icons.copy, size: 18),
+      label: const Text('Copy Log'),
+      onPressed: () async {
+        await copyLog(lines);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Log copied (${lines.length} lines).')),
+          );
+        }
+      },
+    ),
+    TextButton.icon(
+      icon: const Icon(Icons.save_alt, size: 18),
+      label: const Text('Save Log'),
+      onPressed: () async {
+        final path = await saveLogFile(
+          folder,
+          '$appTitle $versionLabel',
+          lines,
+        );
+        note('Log saved: $path');
+        if (Platform.isAndroid) await shareLogFile(path);
+      },
+    ),
+  ],
+);

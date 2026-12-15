@@ -8,11 +8,20 @@ import 'package:material_ui/material_ui.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 
 import 'flasher_state.dart' show modes, freqs;
+import 'main.dart' show logButtons;
 
 class PhonePage extends StatefulWidget {
-  const PhonePage(this.programmer, {super.key, required this.title});
+  const PhonePage(
+    this.programmer, {
+    super.key,
+    required this.title,
+    this.logFolder,
+  });
   final Programmer programmer;
   final String title;
+
+  /// Folder for Save Log (the app folder). Null: no log buttons.
+  final String? logFolder;
   @override
   State<PhonePage> createState() => _PhonePageState();
 }
@@ -206,7 +215,16 @@ class _PhonePageState extends State<PhonePage> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Log:'),
+          if (widget.logFolder == null)
+            const Text('Log:')
+          else
+            logButtons(
+              context,
+              'Log:',
+              log,
+              widget.logFolder!,
+              (l) => setState(() => log.add(l)),
+            ),
           Container(
             margin: const EdgeInsets.only(top: 4),
             padding: const EdgeInsets.all(8),

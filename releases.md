@@ -3,6 +3,13 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc8 (2026-12-15)
+- Flasher (Flutter, desktop and Android): new buttons "Copy Log" and "Save Log" above the log.
+  Copy Log puts the full log in the clipboard. Save Log writes the full log to
+  `Logs/flasher-log-<time>.txt` in the program folder (Android: the app folder), with the app
+  version at the top. On Android, Save Log then opens the share menu (WhatsApp, Drive, e-mail).
+- The ST-LINK Tests page (Android) has the same buttons.
+
 ## v1.1.0-rc7 (2026-12-15)
 - Flasher (Flutter, Android): test APK for phase 6c-2. The phone has the full Flasher screen of the
   desktop: Detect Board, Erase Chip, Download Firmwares, Board and Format, the regions with Browse,
