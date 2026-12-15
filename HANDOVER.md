@@ -177,7 +177,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    on the user's PC are not stable (3 different reads, lost or copied bytes); the phone read has a good
    config CRC. Phase 6b: PASSED 2026-12-15 (4 reads with `st-flash --freq=100k` = phone SHA-256
    7dfc1a2e...7812c3f; indirect evidence of 2026-12-14 was not accepted). Phase 6c-1 (Erase/Write
-   Test of sector 1): code done 2026-12-15, in `v1.1.0-rc6`. User test 2026-12-15: Result OK in Normal and Under Reset; open: SHA-256 after = before, board starts. Then 6c-2 (flash the
+   Test of sector 1): code done 2026-12-15, in `v1.1.0-rc6`. User test 2026-12-15: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC good. Open: user confirms the board starts. Then 6c-2 (flash the
    regions from the phone). Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
