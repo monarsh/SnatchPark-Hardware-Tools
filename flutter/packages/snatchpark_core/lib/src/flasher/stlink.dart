@@ -10,6 +10,7 @@ import 'dart:typed_data';
 import 'flash_flow.dart';
 import 'flash_map.dart';
 import 'sector1.dart';
+import 'stm32f4_flash.dart';
 
 /// USB IDs of the ST-LINK/V2 (and V2 clones). V2-1 and V3 are not supported yet.
 const stlinkV2Vid = 0x0483;
@@ -51,6 +52,7 @@ const _apiV2ReadIdCodes = 0x31;
 const _apiV2ReadDebugReg = 0x36;
 const _apiV2WriteDebugReg = 0x35;
 const _readMem32 = 0x07;
+const _writeMem32 = 0x08;
 const _apiV2GetLastRwStatus2 = 0x3E;
 const _apiV2DriveNrst = 0x3C;
 const _apiV2SwdSetFreq = 0x43;
@@ -140,6 +142,9 @@ const demcr = 0xE000EDFC;
 
 /// Bytes per READMEM_32BIT command (the ST-LINK/V2 buffer holds 6 KB; 1 KB is safe).
 const stlinkReadChunk = 1024;
+
+/// Bytes per WRITEMEM_32BIT command.
+const stlinkWriteChunk = 1024;
 
 /// STM32F4 debug and flash-size registers.
 const dbgmcuIdcode = 0xE0042000;
@@ -275,6 +280,32 @@ class Stlink {
     return data;
   }
 
+  /// Write [data] to target memory (32-bit access; [address] and length multiples of 4).
+  /// For the flash, the flash controller must be set to program first ([Stm32f4Flash]).
+  Future<void> writeMemory(int address, Uint8List data) async {
+    if (address % 4 != 0 || data.length % 4 != 0) {
+      throw StlinkException('Memory write must be 32-bit aligned.');
+    }
+    for (var off = 0; off < data.length; off += stlinkWriteChunk) {
+      final n = data.length - off < stlinkWriteChunk
+          ? data.length - off
+          : stlinkWriteChunk;
+      final a = address + off;
+      await _command([
+        _debugCommand,
+        _writeMem32,
+        ..._le32Bytes(a),
+        n & 0xFF,
+        n >> 8,
+      ], 0);
+      await usb.write(Uint8List.sublistView(data, off, off + n));
+      _checkStatus(
+        await _command([_debugCommand, _apiV2GetLastRwStatus2], 12),
+        'Write memory at ${_hex32(a)}',
+      );
+    }
+  }
+
   Future<void> exitDebug() => _command([_debugCommand, _debugExit], 0);
 }
 
@@ -293,7 +324,7 @@ class UsbProgrammer implements Programmer {
   final BackupSaver? saveBackup;
 
   static const notReady =
-      'Not ready on Android yet: erase and write come in phases 6c-6d.';
+      'Not ready on Android yet: flashing the regions comes in phase 6c-2.';
 
   /// Detect: ST-LINK version, target voltage, SWD connect, MCU device ID and flash size.
   /// The output has the same "Device ID", "Device name" and "Flash size" lines as the CLI.
@@ -332,6 +363,105 @@ class UsbProgrammer implements Programmer {
       }
     }
     return Sector1Read(StepResult(true, out.toString()), data, path);
+  }
+
+  /// Phase 6c-1 test of the flash erase and write, on sector 1 only:
+  /// read sector 1 (backup), erase it, check that it is all 0xFF, write the backup back,
+  /// read it again and compare. Then reset the board. The data of the board stays the same.
+  Future<StepResult> sector1WriteTest(Connection c) async {
+    final out = StringBuffer();
+    void line(String s) => out.writeln(s);
+    final ok = await _session(c, out, (st) async {
+      final volts = await st.targetVoltage();
+      if (volts < minWriteVolts) {
+        throw StlinkException(
+          'Target voltage is ${volts.toStringAsFixed(2)} V. Writing needs '
+          '$minWriteVolts V or more. Nothing was erased.',
+        );
+      }
+      final f = Stm32f4Flash(st);
+      await f.halt();
+      line('Core            : halted, watchdogs stopped');
+      final watch = Stopwatch()..start();
+      int ms() {
+        final t = watch.elapsedMilliseconds;
+        watch.reset();
+        return t;
+      }
+
+      final before = await st.readMemory(sector1.start, sector1.size);
+      line('Read sector 1   : ${sector1.size} bytes (${ms()} ms)');
+      // A bad read would be written back: 2 reads must be the same.
+      final again = await st.readMemory(sector1.start, sector1.size);
+      for (var i = 0; i < again.length; i++) {
+        if (again[i] != before[i]) {
+          throw StlinkException(
+            'Sector 1 reads are not the same (offset $i). Nothing was erased. '
+            'Check the ST-LINK wires, or use a lower kHz.',
+          );
+        }
+      }
+      line('Read again      : same (${ms()} ms)');
+      final save = saveBackup;
+      if (save == null) {
+        throw StlinkException('No backup folder. Nothing was erased.');
+      }
+      final String path;
+      try {
+        path = await save('before-write-test', before);
+      } on Exception catch (e) {
+        throw StlinkException('Backup not saved: $e. Nothing was erased.');
+      }
+      line('Backup          : $path');
+
+      Future<void> eraseAndWrite() async {
+        await f.unlock();
+        await f.eraseSector(1);
+        line('Erase sector 1  : OK (${ms()} ms)');
+        final erased = await st.readMemory(sector1.start, sector1.size);
+        final notFF = erased.indexWhere((b) => b != 0xFF);
+        if (notFF >= 0) {
+          throw StlinkException(
+            'Erase check failed: byte at ${hex8(sector1.start + notFF)} is not 0xFF.',
+          );
+        }
+        line(
+          'Erase check     : all ${sector1.size} bytes are 0xFF (${ms()} ms)',
+        );
+        await f.program(sector1.start, before);
+        line('Write sector 1  : ${before.length} bytes (${ms()} ms)');
+        final after = await st.readMemory(sector1.start, sector1.size);
+        for (var i = 0; i < after.length; i++) {
+          if (after[i] != before[i]) {
+            throw StlinkException(
+              'Write check failed at ${hex8(sector1.start + i)}.',
+            );
+          }
+        }
+        line('Write check     : same as the backup (${ms()} ms)');
+      }
+
+      try {
+        await eraseAndWrite();
+      } on StlinkException catch (e) {
+        line('FAIL  ${e.message}');
+        line('Write the backup again (1 more try).');
+        try {
+          await eraseAndWrite();
+        } on StlinkException catch (e2) {
+          await f.lock();
+          throw StlinkException(
+            '${e2.message} Sector 1 can be empty or bad now. Restore it with the desktop '
+            'Flasher: STM32_Programmer_CLI -c port=SWD -w <backup .bin> 0x08004000 -v '
+            '(backup: $path)',
+          );
+        }
+      }
+      await f.lock();
+      await f.resetAndRun();
+      line('Board           : reset, firmware starts');
+    });
+    return StepResult(ok, out.toString());
   }
 
   /// One ST-LINK session: checks, SWD connect, device lines, then [body] (if given).

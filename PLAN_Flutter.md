@@ -1,6 +1,25 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+
+## Phase 6c status (2026-12-15) — 6c-1 code done, user test open
+- Split (Claude, 2026-12-15): 6c-1 = flash erase and write over the ST-LINK, tested on sector 1 only.
+  6c-2 = flash all regions with firmware files on Android (needs a file screen on the phone).
+- `Stlink.writeMemory`: WRITEMEM_32BIT (F2 08, address le32, length le16), then the data block
+  (1 KB chunks), then GETLASTRWSTATUS2 (status 0x80).
+- `Stm32f4Flash` (`stm32f4_flash.dart`, RM0090): halt (DHCSR 0xA05F0003, DBGMCU_APB1_FZ IWDG/WWDG
+  stop), unlock (FLASH_KEYR 0x45670123, 0xCDEF89AB), wait BSY + check SR errors (OPERR, WRPERR,
+  PGAERR, PGPERR, PGSERR, RDERR), sector erase (CR = PSIZE x32 | SER | SNB<<3, then | STRT; 10 s time
+  out), program (CR = PSIZE x32 | PG, then WRITEMEM of the words), lock, reset (DEMCR VC_CORERESET off,
+  DHCSR run, AIRCR SYSRESETREQ). Writing needs 2.7 V or more (x32).
+- `UsbProgrammer.sector1WriteTest`: read sector 1 two times (must be the same, else nothing is
+  erased), backup `sector1-<time>-before-write-test.bin`, erase sector 1, check all 0xFF, write the
+  backup, read and compare, lock, reset. On a failure: 1 more try. If that fails too: the log gives the
+  restore command (`STM32_Programmer_CLI -c port=SWD -w <backup> 0x08004000 -v`).
+- Android screen: button "Erase/Write Test" with a confirm dialog.
+- Fake ST-LINK (`stlink_test.dart`) has a model of the flash controller (keys, CR, SR, erase, PG).
+- Pass test (user): Read Sector 1 (note the SHA-256), Erase/Write Test (Result: OK), Read Sector 1
+  again: same SHA-256. Board starts. Normal and Under Reset. Then 6c-2.
 
 ## Phase 6b status (2026-12-15) — PASSED (phone read = PC read)
 - Proof 2026-12-15 (user Linux PC, same ST-LINK and board): `st-flash --freq=100k read stf2.bin
@@ -39,7 +58,7 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - Pass test (user): with `v1.1.0-rc2` APK, Read Sector 1 on the board. Then read the same board with
   the CLI: `STM32_Programmer_CLI -c port=SWD -r 0x08004000 0x4000 s1.bin`, and compare the SHA-256
   (`sha256sum s1.bin`, or `Get-FileHash s1.bin` on Windows). Pass = same SHA-256. Also try Under Reset.
-- Next: phase 6c (erase), only when the user says go.
+- Next: phase 6c (user said go 2026-12-15).
 
 ## Phase 6a status (2026-12-14) — GO (real phone + board test passed)
 - User test 2026-12-14, `v1.1.0-rc1` APK, mode Normal, 4000 kHz: ST-LINK V2J46S7 (mass storage mode),

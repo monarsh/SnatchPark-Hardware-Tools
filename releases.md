@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc6 (2026-12-15)
+- Flasher (Flutter, Android): test APK for phase 6c-1. New button "Erase/Write Test". It reads sector 1
+  (0x08004000, 16 KB) 2 times and saves a backup. Then it erases sector 1, checks that it is empty,
+  writes the same data back, checks it, and resets the board. The data of the board stays the same.
+  If the 2 reads differ, nothing is erased.
+- This tests the flash erase and write over the ST-LINK/V2 (unlock, sector erase, word program, error
+  flags, lock). Flashing firmware files from the phone comes in phase 6c-2.
+
 ## v1.1.0-rc5 (2026-12-15)
 - Flasher (PySide6 and Flutter desktop): the progress bar moves during the erase and during the flash.
   Each CLI step (read, erase, write, verify) is one part of the bar. In a step, the bar shows the

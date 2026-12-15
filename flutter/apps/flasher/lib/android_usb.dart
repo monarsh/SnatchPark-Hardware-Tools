@@ -93,6 +93,10 @@ class AndroidProgrammer extends UsbProgrammer {
       _open(() => super.connect(c), (e) => StepResult(false, e));
 
   @override
+  Future<StepResult> sector1WriteTest(Connection c) =>
+      _open(() => super.sector1WriteTest(c), (e) => StepResult(false, e));
+
+  @override
   Future<Sector1Read> readSector1(Connection c, String tag) => _open(
     () => super.readSector1(c, tag),
     (e) => Sector1Read(StepResult(false, e), null, ''),

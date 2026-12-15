@@ -69,6 +69,16 @@ void main() {
     expect(find.textContaining('SHA-256         : '), findsOneWidget);
     expect(find.textContaining('Config          : empty'), findsOneWidget);
     expect(find.textContaining('Sector 1 read (16384 bytes)'), findsOneWidget);
+    await tester.tap(find.text('Erase/Write Test'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Do not disconnect'), findsOneWidget);
+    await tester.tap(find.text('Yes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Write check     : same'), findsOneWidget);
+    expect(
+      find.textContaining('written back. The data is the same.'),
+      findsOneWidget,
+    );
   });
 
   test('bad address shows the region error', () async {
@@ -118,6 +128,10 @@ class _FakePhone extends UsbProgrammer {
     'Device ID       : 0x413\nDevice name     : STM32F405/407/415/417\n'
     'Flash size      : 1 MBytes\n',
   );
+
+  @override
+  Future<StepResult> sector1WriteTest(Connection c) async =>
+      const StepResult(true, 'Write check     : same as the backup (5 ms)\n');
 
   @override
   Future<Sector1Read> readSector1(Connection c, String tag) async {

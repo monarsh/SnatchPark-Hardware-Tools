@@ -25,9 +25,30 @@ class FakeStlink implements UsbTransport {
     this.flashWord = 0x04000000, // 1024 KB in the upper 16 bits
     this.swdStatus = 0x80,
     this.rwStatus = 0x80,
+    this.srError = 0,
+    this.badWrites = 0,
+    this.unstableRead = false,
     Uint8List? flash,
   }) : flash = flash ?? _pattern();
   final int rwStatus;
+
+  /// FLASH_SR error bits after each erase (0 = no error).
+  final int srError;
+
+  /// The first N programs change one byte (a bad write).
+  int badWrites;
+
+  /// The second read of sector 1 differs (a bad wire).
+  final bool unstableRead;
+  int _reads = 0;
+
+  // Fake flash controller.
+  bool locked = true;
+  int _keys = 0;
+  int cr = 0;
+  int sr = 0;
+  final erased = <int>[];
+  (int, int)? _data;
 
   /// Target flash from 0x08000000 (64 KB is enough for sector 1).
   final Uint8List flash;
@@ -47,8 +68,51 @@ class FakeStlink implements UsbTransport {
   final commands = <List<int>>[];
   Uint8List? _pending;
 
+  void _writeReg(int a, int v) {
+    if (a == flashKeyr) {
+      _keys = (_keys == 0 && v == flashKey1) ? 1 : 0;
+      if (_keys == 0 && v == flashKey2) locked = false;
+    } else if (a == flashCr) {
+      if (v & crLock != 0) locked = true;
+      if (locked) return;
+      cr = v;
+      if (v & crStrt != 0 && v & crSer != 0) {
+        final n = (v >> 3) & 0x1F;
+        erased.add(n);
+        final sec = sectors[n];
+        final off = sec.start - 0x08000000;
+        if (off + sec.size <= flash.length) {
+          flash.fillRange(off, off + sec.size, 0xFF);
+        }
+        sr |= srError;
+      }
+    } else if (a == flashSr) {
+      sr &= ~v;
+    }
+  }
+
+  void _program(int a, Uint8List data) {
+    expect(cr & crPg, crPg, reason: 'write without PG');
+    final off = a - 0x08000000;
+    for (var i = 0; i < data.length; i++) {
+      flash[off + i] &= data[i];
+    }
+    if (badWrites > 0) {
+      badWrites--;
+      flash[off + 100] ^= 0x01;
+    }
+  }
+
   @override
   Future<void> write(Uint8List data) async {
+    final d = _data;
+    if (d != null) {
+      // Data phase of WRITEMEM_32BIT.
+      expect(data.length, d.$2);
+      _data = null;
+      _program(d.$1, data);
+      return;
+    }
     expect(data.length, 16);
     final c = data.toList();
     commands.add(c);
@@ -82,17 +146,28 @@ class FakeStlink implements UsbTransport {
         ..._le32(switch (_addr(c, 2)) {
           dbgmcuIdcode => idcode,
           demcr => 0x01000000,
+          flashCr => cr | (locked ? crLock : 0),
+          flashSr => sr,
+          dbgmcuApb1Fz => 0,
           _ => flashWord,
         }),
       ]),
       (0xF2, 0x35) => () {
         writes.add((_addr(c, 2), _addr(c, 6)));
+        _writeReg(_addr(c, 2), _addr(c, 6));
         return Uint8List.fromList([0x80, 0]);
       }(),
       (0xF2, 0x07) => () {
         final off = _addr(c, 2) - 0x08000000;
         final n = c[6] | (c[7] << 8);
-        return Uint8List.sublistView(flash, off, off + n);
+        if (off == 0x4000) _reads++;
+        final out = Uint8List.fromList(flash.sublist(off, off + n));
+        if (unstableRead && _reads == 2) out[3] ^= 0x10;
+        return out;
+      }(),
+      (0xF2, 0x08) => () {
+        _data = (_addr(c, 2), c[6] | (c[7] << 8));
+        return null;
       }(),
       (0xF2, 0x3E) => Uint8List.fromList([rwStatus, ...List.filled(11, 0)]),
       _ => null, // no answer (exit commands)
@@ -289,8 +364,99 @@ void main() {
     expect(fake.commands.where((c) => c[1] == 0x07), isEmpty);
   });
 
-  test('erase and write are not ready yet', () async {
+  test('erase and write of the regions are not ready yet', () async {
     final p = UsbProgrammer(FakeStlink());
     expect((await p.eraseAll(const Connection())).ok, isFalse);
+  });
+
+  group('sector 1 write test (phase 6c-1)', () {
+    final saved = <String, Uint8List>{};
+    Future<String> save(String tag, Uint8List d) async {
+      saved[tag] = Uint8List.fromList(d);
+      return '/backups/$tag.bin';
+    }
+
+    test('erase, check 0xFF, write back, check, reset', () async {
+      final fake = FakeStlink();
+      final before = Uint8List.fromList(fake.flash);
+      final r = await UsbProgrammer(
+        fake,
+        saveBackup: save,
+      ).sector1WriteTest(const Connection());
+      expect(r.ok, isTrue, reason: r.output);
+      expect(fake.flash, before, reason: 'data of the board is the same');
+      expect(fake.erased, [1]);
+      expect(fake.locked, isTrue);
+      expect(saved['before-write-test'], before.sublist(0x4000, 0x8000));
+      for (final t in [
+        'Backup          : /backups/before-write-test.bin',
+        'Erase check     : all 16384 bytes are 0xFF',
+        'Write check     : same as the backup',
+        'Board           : reset, firmware starts',
+      ]) {
+        expect(r.output, contains(t));
+      }
+      final w = fake.writes;
+      expect(w.first, (dhcsr, 0xA05F0003), reason: 'halt first');
+      expect(
+        w,
+        containsAllInOrder([
+          (flashKeyr, flashKey1),
+          (flashKeyr, flashKey2),
+          (flashCr, crPsizeX32 | crSer | (1 << 3) | crStrt),
+          (flashCr, crPsizeX32 | crPg),
+          (flashCr, crLock),
+          (aircr, 0x05FA0004),
+        ]),
+      );
+    });
+
+    test('2 different reads: nothing is erased', () async {
+      final fake = FakeStlink(unstableRead: true);
+      final r = await UsbProgrammer(
+        fake,
+        saveBackup: save,
+      ).sector1WriteTest(const Connection());
+      expect(r.ok, isFalse);
+      expect(r.output, contains('Nothing was erased'));
+      expect(fake.erased, isEmpty);
+    });
+
+    test('low voltage: nothing is erased', () async {
+      final fake = FakeStlink(adc1: 1700); // 2.55 V
+      final r = await UsbProgrammer(
+        fake,
+        saveBackup: save,
+      ).sector1WriteTest(const Connection());
+      expect(r.ok, isFalse);
+      expect(r.output, contains('Writing needs 2.7 V'));
+      expect(fake.erased, isEmpty);
+    });
+
+    test('a bad write is found and written again', () async {
+      final fake = FakeStlink(badWrites: 1);
+      final before = Uint8List.fromList(fake.flash);
+      final r = await UsbProgrammer(
+        fake,
+        saveBackup: save,
+      ).sector1WriteTest(const Connection());
+      expect(r.ok, isTrue, reason: r.output);
+      expect(r.output, contains('FAIL  Write check failed at 0x08004064'));
+      expect(fake.erased, [1, 1]);
+      expect(fake.flash, before);
+    });
+
+    test('erase error twice: stop with the restore command', () async {
+      final fake = FakeStlink(srError: 1 << 4);
+      final r = await UsbProgrammer(
+        fake,
+        saveBackup: save,
+      ).sector1WriteTest(const Connection());
+      expect(r.ok, isFalse);
+      expect(r.output, contains('WRPERR'));
+      expect(r.output, contains('-w <backup .bin> 0x08004000'));
+      expect(r.output, contains('/backups/before-write-test.bin'));
+      expect(fake.locked, isTrue);
+    });
   });
 }

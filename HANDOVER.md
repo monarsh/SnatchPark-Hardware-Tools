@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc5` (2026-12-15, user asked; tag by `tag-release.yml` from commit "Release v1.1.0-rc5"): progress bar during erase and flash (both Flashers),
+- Latest: `v1.1.0-rc6` (2026-12-15, user said "start phase 6c"): phase 6c-1, Android "Erase/Write
+  Test" of sector 1 (erase, check 0xFF, write back, check, reset). See "Phase 6c status" in
+  `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc6".
+- `v1.1.0-rc5` (2026-12-15, user asked; tag by `tag-release.yml` from commit "Release v1.1.0-rc5"): progress bar during erase and flash (both Flashers),
   Flutter Flasher lag fix. Rules: `progress.dart` = `flasher_core.Progress` (vector
   `tests/progress_vector.json`, `tools/make_progress_vector.py`; test `progress_test.dart`). Each CLI
   command (-r, -e, -w, -v; none = connect) is a step. A step ends on a STEP_LINES line or at the next
@@ -148,7 +151,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## How to test
 - Flutter 3.50.1 (`FLUTTER_VERSION` in `build.yml`).
-- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (109 tests; the flow test needs
+- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (114 tests; the flow test needs
   python3, Linux or macOS).
 - `cd flutter/apps/flasher && flutter test`; `cd flutter/apps/config_generator && flutter test`.
 - `python3 tools/make_fixtures.py --check` (CI). After a change in the Python core:
@@ -171,8 +174,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    Reset give the same SHA-256 (7dfc1a2e...7812c3f, see `PLAN_Flutter.md`). CLI compare: the CLI reads
    on the user's PC are not stable (3 different reads, lost or copied bytes); the phone read has a good
    config CRC. Phase 6b: PASSED 2026-12-15 (4 reads with `st-flash --freq=100k` = phone SHA-256
-   7dfc1a2e...7812c3f; indirect evidence of 2026-12-14 was not accepted). Next: phase 6c (erase),
-   only when the user says go. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
+   7dfc1a2e...7812c3f; indirect evidence of 2026-12-14 was not accepted). Phase 6c-1 (Erase/Write
+   Test of sector 1): code done 2026-12-15, in `v1.1.0-rc6`, user test open. Then 6c-2 (flash the
+   regions from the phone). Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in

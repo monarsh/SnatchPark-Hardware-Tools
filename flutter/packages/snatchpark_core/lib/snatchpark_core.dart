@@ -11,5 +11,6 @@ export 'src/flasher/flash_map.dart';
 export 'src/flasher/progress.dart';
 export 'src/flasher/sector1.dart';
 export 'src/flasher/stlink.dart';
+export 'src/flasher/stm32f4_flash.dart';
 export 'src/internal_hex.dart';
 export 'src/sdcard_config.dart';

@@ -1,5 +1,6 @@
 /// Android Flasher over an ST-LINK/V2 (USB OTG). Test build.
-/// Phase 6a: "Detect Board". Phase 6b: "Read Sector 1" (read only). Erase and write: 6c-6d.
+/// Phase 6a: "Detect Board". Phase 6b: "Read Sector 1" (read only).
+/// Phase 6c-1: "Erase/Write Test" (sector 1: erase, then write the same data back).
 library;
 
 import 'package:crypto/crypto.dart';
@@ -88,6 +89,52 @@ class _PhonePageState extends State<PhonePage> {
     });
   }
 
+  /// Phase 6c-1: erase sector 1 and write its data back (the board data stays the same).
+  Future<void> _writeTest() async {
+    final p = widget.programmer;
+    if (p is! UsbProgrammer) return;
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Erase/Write Test'),
+        content: const Text(
+          'This test changes the flash of the board:\n\n'
+          '1. Read sector 1 (0x08004000, 16 KB) 2 times and save a backup.\n'
+          '2. Erase sector 1 and check that it is empty.\n'
+          '3. Write the backup back and check it.\n'
+          '4. Reset the board.\n\n'
+          'Sector 1 has the internal config. Do not disconnect the cable or the power '
+          'during the test. Continue?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(c, false),
+            child: const Text('No'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('Yes'),
+          ),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    setState(() {
+      busy = true;
+      log.add('--- Erase/Write Test, sector 1 ($mode, $freq kHz)');
+    });
+    final r = await p.sector1WriteTest(Connection(mode, freq));
+    setState(() {
+      busy = false;
+      log.addAll(r.output.trimRight().split('\n'));
+      log.add(
+        r.ok
+            ? 'Result: OK. Sector 1 was erased and written back. The data is the same.'
+            : 'Result: FAILED. See the log.',
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final ok = board != null;
@@ -97,9 +144,9 @@ class _PhonePageState extends State<PhonePage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Test build (phase 6b): Detect Board and Read Sector 1 (read only). Connect the '
-            'ST-LINK/V2 with a USB OTG cable. Flashing from a phone comes later: use the '
-            'desktop Flasher.',
+            'Test build (phase 6c-1): Detect Board, Read Sector 1 (read only) and the '
+            'Erase/Write Test of sector 1. Connect the ST-LINK/V2 with a USB OTG cable. '
+            'Flashing firmware from a phone comes later: use the desktop Flasher.',
           ),
           const SizedBox(height: 16),
           Row(
@@ -138,6 +185,11 @@ class _PhonePageState extends State<PhonePage> {
                 onPressed: busy ? null : _readSector1,
                 child: const Text('Read Sector 1'),
               ),
+              if (widget.programmer is UsbProgrammer)
+                OutlinedButton(
+                  onPressed: busy ? null : _writeTest,
+                  child: const Text('Erase/Write Test'),
+                ),
             ],
           ),
           if (busy) ...[
