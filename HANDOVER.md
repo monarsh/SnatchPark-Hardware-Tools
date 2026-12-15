@@ -84,7 +84,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc9` (2026-12-15, user: "start phase 6d. Add clear log button too"): failure
   recovery (cable out, power off: clear errors, first error kept, clean new run), Under Reset flash
   size fix, Clear Log. See "Phase 6d status" in `PLAN_Flutter.md` (code and test list).
-  Tag by `tag-release.yml` from commit "Release v1.1.0-rc9". Publish: pending.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc9".
+  Tag run 49526094495: all 17 jobs passed. Published 2026-12-15 11:27 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc8` (2026-12-15, user: "need export log to file"): Copy Log and Save Log
   (`Logs/flasher-log-<time>.txt`; Android: then the share menu, package share_plus 13.3.1) in the
   Flasher screen and the ST-LINK Tests page. Tag by `tag-release.yml` from commit "Release v1.1.0-rc8".
