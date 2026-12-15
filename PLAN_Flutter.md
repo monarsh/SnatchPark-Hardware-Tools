@@ -29,8 +29,12 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   regions + config ID 2006: "OK    Flash complete." Erase/write/verify: Bootloader 241/165/144 ms
   (11980 B), Update sectors 2-6 3180/2258/1821 ms (148256 B), Application sectors 7-11
   5395/6456/4980 ms (426816 B), sector 1 236/209/227 ms. About 26 s in all, write about 65 KB/s.
-  First phone test on an F407. Open: board starts, Read Sector 1 after, Erase Chip + flash again,
-  Under Reset.
+  First phone test on an F407.
+- User test 2026-12-15, `v1.1.0-rc7`, 10 Inch LCD board (STM32F42x, 0x419), Normal, 4000 kHz: full
+  flash (no config: SD card board) "OK    Flash complete." Erase/write/verify: Bootloader
+  225/122/78 ms (8920 B), Update 2954/1995/1806 ms (136704 B), Application 5602/2695/2640 ms
+  (208064 B), sector 1 226/247/223 ms. About 20 s in all. Both MCUs flash from the phone.
+  Open (both boards): board starts, Read Sector 1 after, Erase Chip + flash again, Under Reset.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
