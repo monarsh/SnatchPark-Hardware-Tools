@@ -1,4 +1,4 @@
-/// Android Flasher over an ST-LINK/V2 (USB OTG). Test build.
+/// ST-LINK test page of the Android Flasher (USB OTG). Opened with the Tests button.
 /// Phase 6a: "Detect Board". Phase 6b: "Read Sector 1" (read only).
 /// Phase 6c-1: "Erase/Write Test" (sector 1: erase, then write the same data back).
 library;
@@ -144,12 +144,13 @@ class _PhonePageState extends State<PhonePage> {
         padding: const EdgeInsets.all(16),
         children: [
           const Text(
-            'Test build (phase 6c-1): Detect Board, Read Sector 1 (read only) and the '
-            'Erase/Write Test of sector 1. Connect the ST-LINK/V2 with a USB OTG cable. '
-            'Flashing firmware from a phone comes later: use the desktop Flasher.',
+            'ST-LINK tests: Detect Board, Read Sector 1 (read only) and the Erase/Write Test '
+            'of sector 1 (the data stays the same). Connect the ST-LINK/V2 with a USB OTG '
+            'cable. To flash firmware, use the main screen.',
           ),
           const SizedBox(height: 16),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const Text('Mode: '),
               DropdownButton<String>(

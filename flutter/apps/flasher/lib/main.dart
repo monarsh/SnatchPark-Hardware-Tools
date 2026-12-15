@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snatchpark_core/flasher_io.dart' show storeMachineId;
 import 'package:snatchpark_core/snatchpark_core.dart';
 
 import 'android_usb.dart';
@@ -23,13 +24,24 @@ const _grey = Color(0xFF666666);
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
+  if (Platform.isAndroid) {
+    // Android: the same Flasher with the ST-LINK/V2 over USB OTG (phase 6c-2).
+    // The store key uses the ID of the phone (as the ID of the PC on the desktop).
+    storeMachineId = await AndroidUsb.deviceId();
+    final usb = AndroidProgrammer();
+    final state = FlasherState(
+      await SharedPreferences.getInstance(),
+      usb: usb,
+      dataDir: await AndroidUsb.filesDir(),
+    );
+    runApp(App(state: state, phone: usb));
+    return;
+  }
   final state = desktop
       ? FlasherState(await SharedPreferences.getInstance())
       : null;
-  // Android: ST-LINK/V2 over USB OTG (phase 6a: Detect Board only). iOS: no USB access.
-  runApp(
-    App(state: state, phone: Platform.isAndroid ? AndroidProgrammer() : null),
-  );
+  // iOS: no USB access.
+  runApp(App(state: state));
 }
 
 class App extends StatelessWidget {
@@ -48,7 +60,7 @@ class App extends StatelessWidget {
         useMaterial3: true,
       ),
       home: state != null
-          ? HomePage(state!)
+          ? HomePage(state!, tests: phone)
           : phone != null
           ? PhonePage(phone!, title: '$appTitle $versionLabel')
           : const _NotYet(),
@@ -76,8 +88,11 @@ class _NotYet extends StatelessWidget {
 }
 
 class HomePage extends StatefulWidget {
-  const HomePage(this.s, {super.key});
+  const HomePage(this.s, {super.key, this.tests});
   final FlasherState s;
+
+  /// Android: the programmer for the test page (Detect, Read Sector 1, Erase/Write Test).
+  final Programmer? tests;
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -268,7 +283,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _erase() async {
-    if (s.cli == null) return _tell('Error', 'STM32_Programmer_CLI not found.');
+    if (!s.canRun) return _tell('Error', 'STM32_Programmer_CLI not found.');
     if (!await _ask(
       'Erase Chip',
       'Erase the full chip?\n\nAll regions are erased: Bootloader, Internal Config,\n'
@@ -283,7 +298,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _flash() async {
-    if (s.cli == null) return _tell('Error', 'STM32_Programmer_CLI not found.');
+    if (!s.canRun) return _tell('Error', 'STM32_Programmer_CLI not found.');
     final FlashPlan plan;
     try {
       plan = s.prepare();
@@ -338,12 +353,27 @@ class _HomePageState extends State<HomePage> {
             children: [
               Image.asset('assets/icon.png', height: 48),
               const SizedBox(width: 12),
-              const Text(appTitle),
+              const Flexible(
+                child: Text(appTitle, overflow: TextOverflow.ellipsis),
+              ),
               const SizedBox(width: 12),
               Text(versionLabel, style: Theme.of(context).textTheme.bodySmall),
             ],
           ),
           actions: [
+            if (widget.tests != null)
+              IconButton(
+                tooltip: 'ST-LINK Tests',
+                icon: const Icon(Icons.build),
+                onPressed: s.busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              PhonePage(widget.tests!, title: 'ST-LINK Tests'),
+                        ),
+                      ),
+              ),
             IconButton(
               tooltip: 'Server Settings',
               icon: const Icon(Icons.settings),
@@ -351,62 +381,237 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
-        body: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _connection(),
-              _firmware(),
-              _regions(),
-              Row(
-                children: [
-                  _check(
-                    'Verify after write',
-                    s.verify,
-                    (v) => s.set(() => s.verify = v),
-                  ),
-                  _check(
-                    'Reset board after flash',
-                    s.reset,
-                    (v) => s.set(() => s.reset = v),
-                  ),
-                ],
-              ),
-              SizedBox(
-                height: 44,
-                child: FilledButton(
-                  onPressed: s.busy ? null : _flash,
-                  child: const Text('Flash Selected Regions'),
-                ),
-              ),
-              const SizedBox(height: 8),
-              ValueListenableBuilder(
-                valueListenable: s.bar,
-                builder: (context, b, _) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    LinearProgressIndicator(value: b.$1, minHeight: 8),
-                    const SizedBox(height: 4),
-                    Text(b.$2, style: Theme.of(context).textTheme.bodySmall),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text('Log:'),
-              Expanded(child: _log()),
-              const SizedBox(height: 4),
-              Text(
-                s.status,
-                style: Theme.of(context).textTheme.bodySmall,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
+        body: LayoutBuilder(
+          builder: (context, box) =>
+              box.maxWidth < 900 ? _narrow(context) : _wide(context),
         ),
       ),
     );
   }
+
+  /// Verify and Reset check boxes, the Flash button and the progress bar (both layouts).
+  List<Widget> _flashControls(BuildContext context) => [
+    Wrap(
+      children: [
+        _check(
+          'Verify after write',
+          s.verify,
+          (v) => s.set(() => s.verify = v),
+        ),
+        _check(
+          'Reset board after flash',
+          s.reset,
+          (v) => s.set(() => s.reset = v),
+        ),
+      ],
+    ),
+    SizedBox(
+      height: 44,
+      child: FilledButton(
+        onPressed: s.busy ? null : _flash,
+        child: const Text('Flash Selected Regions'),
+      ),
+    ),
+    const SizedBox(height: 8),
+    ValueListenableBuilder(
+      valueListenable: s.bar,
+      builder: (context, b, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LinearProgressIndicator(value: b.$1, minHeight: 8),
+          const SizedBox(height: 4),
+          Text(b.$2, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
+    ),
+    const SizedBox(height: 4),
+    const Text('Log:'),
+  ];
+
+  Widget _statusLine(BuildContext context) => Text(
+    s.status,
+    style: Theme.of(context).textTheme.bodySmall,
+    overflow: TextOverflow.ellipsis,
+  );
+
+  /// Desktop: the region table, the log fills the rest of the window.
+  Widget _wide(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _connection(),
+        _firmware(),
+        _regions(),
+        ..._flashControls(context),
+        Expanded(child: _log()),
+        const SizedBox(height: 4),
+        _statusLine(context),
+      ],
+    ),
+  );
+
+  /// Phone (narrow window): one card per region, the page scrolls, the log has a fixed height.
+  Widget _narrow(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(8),
+    children: [
+      _connection(),
+      _firmware(),
+      _regionsNarrow(),
+      ..._flashControls(context),
+      SizedBox(height: 360, child: _log()),
+      const SizedBox(height: 4),
+      _statusLine(context),
+    ],
+  );
+
+  Widget _regionCard({
+    required bool enabled,
+    required ValueChanged<bool>? onEnabled,
+    required String name,
+    required Widget address,
+    required String info,
+    required Widget files,
+    required VoidCallback? onBrowse,
+    required Check check,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.all(color: Colors.black12),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 0, 8, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Checkbox(
+                  value: enabled,
+                  onChanged: onEnabled == null
+                      ? null
+                      : (v) => onEnabled(v ?? false),
+                ),
+                Expanded(
+                  child: Text(
+                    name,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                SizedBox(width: 120, child: address),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: Text(info, style: const TextStyle(color: _grey)),
+            ),
+            Row(
+              children: [
+                const SizedBox(width: 8),
+                Expanded(child: files),
+                TextButton(onPressed: onBrowse, child: const Text('Browse...')),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(left: 8),
+              child: _checkText(check),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _rowCard(RegionRow r) {
+    final reg = r.region;
+    final sec = reg?.sectorIndexes ?? const [];
+    final secText = sec.isEmpty
+        ? '-'
+        : (sec.length == 1 ? '${sec.first}' : '${sec.first}-${sec.last}');
+    return _regionCard(
+      enabled: r.enabled,
+      onEnabled: s.busy ? null : (v) => s.set(() => r.enabled = v),
+      name: r.name,
+      address: _AddressField(
+        r.address,
+        enabled: !s.busy,
+        onDone: (t) {
+          r.address = t;
+          s.updateRegions();
+        },
+      ),
+      info: reg == null ? '' : '${reg.size ~/ 1024} KB, sectors $secText',
+      files: _fileDrop(
+        r.files,
+        r.path,
+        (v) => s.selectFile(r, v),
+        'Detect Board, or Browse...',
+        true,
+      ),
+      onBrowse: s.busy ? null : () => _browse(r),
+      check: r.check,
+    );
+  }
+
+  Widget _configCard() {
+    final uses = boardUsesConfig(s.board);
+    return _regionCard(
+      enabled: s.configEnabled,
+      onEnabled: s.busy || !uses
+          ? null
+          : (v) => s.set(() => s.configEnabled = v),
+      name: 'Internal Config',
+      address: _AddressField(
+        s.configAddress,
+        enabled: !s.busy && uses,
+        onDone: (t) {
+          s.configAddress = t;
+          s.checkConfig();
+        },
+      ),
+      info: '${s.configSize}, sector 1',
+      files: _fileDrop(
+        s.configFiles,
+        s.configPath,
+        s.selectConfig,
+        'InternalConfig-<ID>.hex, or Browse...',
+        uses,
+      ),
+      onBrowse: s.busy || !uses ? null : _browseConfig,
+      check: s.configCheck,
+    );
+  }
+
+  Widget _regionsNarrow() => _group(
+    'Regions',
+    Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Flash address order: Bootloader, Internal Config, Update, Application.
+        _rowCard(s.rows[0]),
+        _configCard(),
+        _rowCard(s.rows[1]),
+        _rowCard(s.rows[2]),
+        Text(
+          'Application version: ${s.version.isEmpty ? 'from file name' : s.version}',
+        ),
+        if (s.versionNote.isNotEmpty)
+          Text(s.versionNote, style: const TextStyle(color: _red)),
+        if (s.regionError != null)
+          Text('❌ ${s.regionError}', style: const TextStyle(color: _red)),
+        Align(
+          alignment: Alignment.centerRight,
+          child: OutlinedButton(
+            onPressed: s.busy ? null : s.defaultSetting,
+            child: const Text('Default Setting'),
+          ),
+        ),
+      ],
+    ),
+  );
 
   Widget _group(String title, Widget child) => Card(
     margin: const EdgeInsets.only(bottom: 8),
@@ -430,7 +635,7 @@ class _HomePageState extends State<HomePage> {
         value: value,
         onChanged: s.busy ? null : (v) => changed(v ?? false),
       ),
-      Text(label),
+      Flexible(child: Text(label)),
       const SizedBox(width: 16),
     ],
   );

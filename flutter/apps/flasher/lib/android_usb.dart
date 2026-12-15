@@ -25,6 +25,10 @@ class AndroidUsb implements UsbTransport {
   static Future<String> filesDir() async =>
       (await _channel.invokeMethod<String>('filesDir'))!;
 
+  /// ID of this phone (ANDROID_ID): the machine ID of the firmware store key.
+  static Future<String> deviceId() async =>
+      (await _channel.invokeMethod<String>('deviceId')) ?? '';
+
   Future<void> close() => _channel.invokeMethod<void>('close');
 
   @override
@@ -91,6 +95,22 @@ class AndroidProgrammer extends UsbProgrammer {
   @override
   Future<StepResult> connect(Connection c) =>
       _open(() => super.connect(c), (e) => StepResult(false, e));
+
+  @override
+  Future<StepResult> eraseAll(Connection c) =>
+      _open(() => super.eraseAll(c), (e) => StepResult(false, e));
+
+  @override
+  Future<StepResult> flash(
+    Connection c,
+    List<(Region, String)> jobs, {
+    Uint8List? sector1,
+    bool verify = true,
+    bool reset = true,
+  }) => _open(
+    () => super.flash(c, jobs, sector1: sector1, verify: verify, reset: reset),
+    (e) => StepResult(false, e),
+  );
 
   @override
   Future<StepResult> sector1WriteTest(Connection c) =>

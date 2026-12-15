@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc6` (2026-12-15, user said "start phase 6c"): phase 6c-1, Android "Erase/Write
+- Latest: `v1.1.0-rc7` (2026-12-15, user: "start phase 6c-2"): Android runs the desktop Flasher
+  screen with `UsbProgrammer` (flash regions, erase chip, download, browse). See "Phase 6c-2 status"
+  in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc7".
+- `v1.1.0-rc6` (2026-12-15, user said "start phase 6c"): phase 6c-1, Android "Erase/Write
   Test" of sector 1 (erase, check 0xFF, write back, check, reset). See "Phase 6c status" in
   `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc6".
   Tag run 49490247614: all jobs passed (push build of the same commit cancelled by tag-release).
@@ -153,7 +156,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## How to test
 - Flutter 3.50.1 (`FLUTTER_VERSION` in `build.yml`).
-- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (114 tests; the flow test needs
+- `cd flutter/packages/snatchpark_core && dart analyze && dart test` (120 tests; the flow test needs
   python3, Linux or macOS).
 - `cd flutter/apps/flasher && flutter test`; `cd flutter/apps/config_generator && flutter test`.
 - `python3 tools/make_fixtures.py --check` (CI). After a change in the Python core:
@@ -177,8 +180,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    on the user's PC are not stable (3 different reads, lost or copied bytes); the phone read has a good
    config CRC. Phase 6b: PASSED 2026-12-15 (4 reads with `st-flash --freq=100k` = phone SHA-256
    7dfc1a2e...7812c3f; indirect evidence of 2026-12-14 was not accepted). Phase 6c-1 (Erase/Write
-   Test of sector 1): code done 2026-12-15, in `v1.1.0-rc6`. User test 2026-12-15: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC good. Open: user confirms the board starts. Then 6c-2 (flash the
-   regions from the phone). Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
+   Test of sector 1): PASSED 2026-12-15 (user: board starts and works normally), in `v1.1.0-rc6`.
+   6c-1 test: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC
+   good, board starts. Phase 6c-2 (flash the regions from the phone): code done 2026-12-15, in
+   `v1.1.0-rc7`, user test open. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in

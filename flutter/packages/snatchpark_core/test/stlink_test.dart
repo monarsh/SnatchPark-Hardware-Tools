@@ -76,6 +76,11 @@ class FakeStlink implements UsbTransport {
       if (v & crLock != 0) locked = true;
       if (locked) return;
       cr = v;
+      if (v & crStrt != 0 && v & crMer != 0) {
+        erased.add(-1);
+        flash.fillRange(0, flash.length, 0xFF);
+        sr |= srError;
+      }
       if (v & crStrt != 0 && v & crSer != 0) {
         final n = (v >> 3) & 0x1F;
         erased.add(n);
@@ -364,11 +369,6 @@ void main() {
     expect(fake.commands.where((c) => c[1] == 0x07), isEmpty);
   });
 
-  test('erase and write of the regions are not ready yet', () async {
-    final p = UsbProgrammer(FakeStlink());
-    expect((await p.eraseAll(const Connection())).ok, isFalse);
-  });
-
   group('sector 1 write test (phase 6c-1)', () {
     final saved = <String, Uint8List>{};
     Future<String> save(String tag, Uint8List d) async {
@@ -457,6 +457,145 @@ void main() {
       expect(r.output, contains('-w <backup .bin> 0x08004000'));
       expect(r.output, contains('/backups/before-write-test.bin'));
       expect(fake.locked, isTrue);
+    });
+  });
+
+  group('flash the regions (phase 6c-2)', () {
+    String hexFile(int addr, List<int> data) {
+      String h(int v) => v.toRadixString(16).padLeft(2, '0').toUpperCase();
+      String rec(int type, int a, List<int> d) {
+        final b = [d.length, a >> 8, a & 0xFF, type, ...d];
+        final sum = (0x100 - (b.fold<int>(0, (x, y) => x + y) & 0xFF)) & 0xFF;
+        return ':${b.map(h).join()}${h(sum)}';
+      }
+
+      final lines = [
+        rec(4, 0, [addr >> 24, (addr >> 16) & 0xFF]),
+      ];
+      for (var i = 0; i < data.length; i += 16) {
+        final end = i + 16 < data.length ? i + 16 : data.length;
+        lines.add(rec(0, (addr + i) & 0xFFFF, data.sublist(i, end)));
+      }
+      lines.add(':00000001FF');
+      return '${lines.join('\n')}\n';
+    }
+
+    final boot = Region('Bootloader', 0x08000000, 0x4000);
+    final bootData = List.generate(1001, (i) => (i * 3 + 1) & 0xFF);
+    final files = <String, Uint8List>{
+      '/f/V1.0_Bootloader_X.hex': Uint8List.fromList(
+        hexFile(0x08000000, bootData).codeUnits,
+      ),
+    };
+
+    test('erase, write, verify each region and sector 1, reset', () async {
+      final fake = FakeStlink();
+      final out = StringBuffer();
+      final args = <List<String>>[];
+      final s1 = Uint8List.fromList(List.generate(0x4000, (i) => i & 0x7F));
+      final p = UsbProgrammer(
+        fake,
+        readFile: (path) => files[path],
+        onCommand: args.add,
+        onOutput: out.write,
+      );
+      final r = await p.flash(const Connection(), [
+        (boot, '/f/V1.0_Bootloader_X.hex'),
+      ], sector1: s1);
+      expect(r.ok, isTrue, reason: r.output);
+      expect(fake.erased, [0, 1]);
+      expect(fake.flash.sublist(0, 1001), bootData);
+      expect(fake.flash.sublist(1001, 1004), [0xFF, 0xFF, 0xFF]);
+      expect(fake.flash.sublist(0x4000, 0x8000), s1);
+      expect(fake.flash[0x8000], isNot(0xFF), reason: 'sector 2 not erased');
+      expect(fake.locked, isTrue);
+      expect(fake.writes.last, (aircr, 0x05FA0004));
+      expect(
+        args.single,
+        containsAllInOrder(['-e', '0', '-w', '-v', '-e', '1']),
+      );
+      // The same step lines and bar lines as the CLI: the progress of the desktop Flasher works.
+      final prog = RunProgress()..start(1 + 2 * 3, DateTime(2026));
+      prog.command(args.single, DateTime(2026));
+      var bars = 0;
+      for (final l in out.toString().split('\n')) {
+        if (prog.line(l, DateTime(2026))) bars++;
+      }
+      expect(bars, greaterThan(4));
+      expect(prog.done, 6);
+      expect(r.output, contains('Download verified successfully'));
+      expect(r.output, contains('MCU Reset'));
+    });
+
+    test('a missing file: nothing is erased', () async {
+      final fake = FakeStlink();
+      final r = await UsbProgrammer(
+        fake,
+        readFile: (_) => null,
+      ).flash(const Connection(), [(boot, '/f/none.hex')]);
+      expect(r.ok, isFalse);
+      expect(r.output, contains('Nothing was erased'));
+      expect(fake.erased, isEmpty);
+      expect(fake.commands, isEmpty, reason: 'the ST-LINK is not used');
+    });
+
+    test('a file outside the region: nothing is erased', () async {
+      final fake = FakeStlink();
+      final r =
+          await UsbProgrammer(
+            fake,
+            readFile: (path) => files['/f/V1.0_Bootloader_X.hex'],
+          ).flash(const Connection(), [
+            (Region('Update', 0x08008000, 0x58000), '/f/V1.0_Update_X.hex'),
+          ]);
+      expect(r.ok, isFalse);
+      expect(fake.erased, isEmpty);
+    });
+
+    test('verify error stops the flash', () async {
+      final fake = FakeStlink(badWrites: 1);
+      final r = await UsbProgrammer(
+        fake,
+        readFile: (path) => files[path],
+      ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+      expect(r.ok, isFalse);
+      expect(r.output, contains('Verify failed at 0x08000064'));
+      expect(fake.locked, isTrue);
+    });
+
+    test('no reset, no verify', () async {
+      final fake = FakeStlink();
+      final r = await UsbProgrammer(fake, readFile: (path) => files[path])
+          .flash(
+            const Connection(),
+            [(boot, '/f/V1.0_Bootloader_X.hex')],
+            verify: false,
+            reset: false,
+          );
+      expect(r.ok, isTrue, reason: r.output);
+      expect(r.output, isNot(contains('verified')));
+      expect(fake.writes.where((w) => w.$1 == aircr), isEmpty);
+    });
+
+    test('Erase Chip: mass erase', () async {
+      final fake = FakeStlink();
+      final r = await UsbProgrammer(fake).eraseAll(const Connection());
+      expect(r.ok, isTrue, reason: r.output);
+      expect(fake.erased, [-1]);
+      expect(fake.flash.every((b) => b == 0xFF), isTrue);
+      expect(fake.locked, isTrue);
+    });
+
+    test('bin file: written at the region start', () {
+      final bin = Uint8List.fromList([
+        ...[0x00, 0x00, 0x02, 0x20], // stack
+        ...[0x89, 0x01, 0x06, 0x08], // reset vector in the region
+        1, 2, 3,
+      ]);
+      final app = Region('Application', 0x08060000, 0xA0000);
+      final b = flashBlocks(app, '/f/V1_Application_X.bin.spf', bin);
+      expect(b.single.$1, 0x08060000);
+      expect(b.single.$2, bin);
     });
   });
 }

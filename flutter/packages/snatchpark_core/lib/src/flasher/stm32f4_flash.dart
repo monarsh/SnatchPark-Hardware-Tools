@@ -8,6 +8,7 @@ library;
 
 import 'dart:typed_data';
 
+import 'firmware_file.dart';
 import 'flash_map.dart';
 import 'stlink.dart';
 
@@ -19,6 +20,7 @@ const flashKey2 = 0xCDEF89AB;
 
 const crPg = 1 << 0;
 const crSer = 1 << 1;
+const crMer = 1 << 2;
 const crPsizeX32 = 2 << 8;
 const crStrt = 1 << 16;
 const crLock = 1 << 31;
@@ -41,6 +43,12 @@ const dbgmcuApb1Fz = 0xE0042008;
 const dbgIwdgStop = 1 << 12;
 const dbgWwdgStop = 1 << 11;
 const aircr = 0xE000ED0C;
+
+/// Time out of a mass erase (1 MB: max 32 s at x32 in the data sheet).
+const massEraseTimeout = Duration(seconds: 60);
+
+/// Bytes per program call (one progress step).
+const flashWriteChunk = 16 * 1024;
 
 /// Lowest target voltage for x32 programming.
 const minWriteVolts = 2.7;
@@ -115,6 +123,15 @@ class Stm32f4Flash {
     await st.write32(flashCr, 0);
   }
 
+  /// Erase all sectors of the flash (bank 1 = the full 1 MB of the mainboard MCUs).
+  Future<void> massErase() async {
+    await _ready();
+    await st.write32(flashCr, crPsizeX32 | crMer);
+    await st.write32(flashCr, crPsizeX32 | crMer | crStrt);
+    await _wait('Mass erase', massEraseTimeout);
+    await st.write32(flashCr, 0);
+  }
+
   /// Write [data] at [address] (32-bit words; a short end is filled with 0xFF).
   /// The sectors must be erased and the flash unlocked.
   Future<void> program(int address, Uint8List data) async {
@@ -145,4 +162,31 @@ class Stm32f4Flash {
       // The reset can cut the answer of this write.
     }
   }
+}
+
+/// The blocks (address, bytes) to write for a firmware file in [region].
+/// .bin: the file at the region start. .hex: each merged data range, with the start and the
+/// end on 32-bit words (filled with 0xFF, the value of erased flash).
+/// [FileError] if the file is bad or not inside the region.
+List<(int, Uint8List)> flashBlocks(
+  Region region,
+  String path,
+  Uint8List bytes,
+) {
+  checkFile(region, baseName(path), bytes);
+  if (suffixOf(path).toLowerCase() == '.bin') return [(region.start, bytes)];
+  final segs = hexSegments(bytes);
+  return [
+    for (final (s, e) in hexRanges(bytes))
+      () {
+        final start = s & ~3, end = (e + 3) & ~3;
+        final img = Uint8List(end - start)..fillRange(0, end - start, 0xFF);
+        for (final g in segs) {
+          final a = g.address, b = g.address + g.data.length;
+          if (b <= start || a >= end) continue;
+          img.setRange(a - start, b - start, g.data);
+        }
+        return (start, img);
+      }(),
+  ];
 }

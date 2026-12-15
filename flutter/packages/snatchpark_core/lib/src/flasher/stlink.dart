@@ -8,6 +8,8 @@ library;
 import 'dart:typed_data';
 
 import 'flash_flow.dart';
+import 'cli_args.dart';
+import 'firmware_file.dart';
 import 'flash_map.dart';
 import 'sector1.dart';
 import 'stm32f4_flash.dart';
@@ -316,20 +318,48 @@ String _hex32(int v) =>
 typedef BackupSaver = Future<String> Function(String tag, Uint8List data);
 
 /// [Programmer] for Android: ST-LINK/V2 over USB OTG.
-/// Phase 6a: [connect] ("Detect Board"). Phase 6b: [readSector1] (read only).
-/// Erase and write come in phases 6c-6d.
+/// Phase 6a: [connect]. 6b: [readSector1]. 6c-1: [sector1WriteTest]. 6c-2: [flash], [eraseAll].
+///
+/// The output has the lines of STM32_Programmer_CLI that the Flasher uses: the device lines, the
+/// step lines ("Erasing internal memory sectors", "File download complete", "Download verified
+/// successfully") and progress bar lines ("[=====     ]  45%"). So the flash flow, the log and
+/// the progress bar of the desktop Flasher work unchanged.
 class UsbProgrammer implements Programmer {
-  UsbProgrammer(this.usb, {this.saveBackup});
+  UsbProgrammer(
+    this.usb, {
+    this.saveBackup,
+    this.readFile,
+    this.onCommand,
+    this.onOutput,
+  });
   final UsbTransport usb;
   final BackupSaver? saveBackup;
 
-  static const notReady =
-      'Not ready on Android yet: flashing the regions comes in phase 6c-2.';
+  /// Reads a firmware file (store files decrypted). Needed by [flash].
+  ReadFile? readFile;
+
+  /// Called at the start of each step with the CLI arguments of the same step (log, progress).
+  void Function(List<String> args)? onCommand;
+
+  /// Called with each output line (with "\n").
+  void Function(String text)? onOutput;
+
+  void _emit(StringBuffer out, String s) {
+    out.writeln(s);
+    onOutput?.call('$s\n');
+  }
+
+  static String _bar(int done, int total) {
+    final p = total == 0 ? 100 : (done * 100 ~/ total).clamp(0, 100);
+    final n = p ~/ 2;
+    return '[${'=' * n}${' ' * (50 - n)}] ${p.toString().padLeft(3)}%';
+  }
 
   /// Detect: ST-LINK version, target voltage, SWD connect, MCU device ID and flash size.
   /// The output has the same "Device ID", "Device name" and "Flash size" lines as the CLI.
   @override
   Future<StepResult> connect(Connection c) async {
+    onCommand?.call(connectArgs(c.mode, c.freqKhz));
     final out = StringBuffer();
     final ok = await _session(c, out, null);
     return StepResult(ok, out.toString());
@@ -338,12 +368,16 @@ class UsbProgrammer implements Programmer {
   /// Connect, then read the 16 KB of sector 1 (0x08004000). Read only.
   @override
   Future<Sector1Read> readSector1(Connection c, String tag) async {
+    onCommand?.call(
+      readSector1Args(c.mode, c.freqKhz, 'sector1-<time>-$tag.bin'),
+    );
     final out = StringBuffer();
     Uint8List? data;
     final ok = await _session(c, out, (st) async {
       final watch = Stopwatch()..start();
       data = await st.readMemory(sector1.start, sector1.size);
-      out.writeln(
+      _emit(
+        out,
         'Read sector 1   : ${sector1.size} bytes at ${_hex32(sector1.start)} '
         '(${watch.elapsedMilliseconds} ms)',
       );
@@ -356,9 +390,9 @@ class UsbProgrammer implements Programmer {
     if (save != null) {
       try {
         path = await save(tag, data!);
-        out.writeln('Backup          : $path');
+        _emit(out, 'Backup          : $path');
       } on Exception catch (e) {
-        out.writeln('Error: Backup not saved: $e');
+        _emit(out, 'Error: Backup not saved: $e');
         return Sector1Read(StepResult(false, out.toString()), data, '');
       }
     }
@@ -370,7 +404,7 @@ class UsbProgrammer implements Programmer {
   /// read it again and compare. Then reset the board. The data of the board stays the same.
   Future<StepResult> sector1WriteTest(Connection c) async {
     final out = StringBuffer();
-    void line(String s) => out.writeln(s);
+    void line(String s) => _emit(out, s);
     final ok = await _session(c, out, (st) async {
       final volts = await st.targetVoltage();
       if (volts < minWriteVolts) {
@@ -471,7 +505,7 @@ class UsbProgrammer implements Programmer {
     StringBuffer out,
     Future<void> Function(Stlink st)? body,
   ) async {
-    void line(String s) => out.writeln(s);
+    void line(String s) => _emit(out, s);
     final st = Stlink(usb);
     try {
       final v = await st.version();
@@ -549,10 +583,46 @@ class UsbProgrammer implements Programmer {
     }
   }
 
-  @override
-  Future<StepResult> eraseAll(Connection c) async =>
-      const StepResult(false, 'Error: $notReady');
+  /// Voltage check, halt, unlock (the start of each erase or write).
+  Future<Stm32f4Flash> _prepareWrite(Stlink st, StringBuffer out) async {
+    final volts = await st.targetVoltage();
+    if (volts < minWriteVolts) {
+      throw StlinkException(
+        'Target voltage is ${volts.toStringAsFixed(2)} V. Writing needs '
+        '$minWriteVolts V or more. Nothing was erased.',
+      );
+    }
+    final f = Stm32f4Flash(st);
+    await f.halt();
+    await f.unlock();
+    return f;
+  }
 
+  /// Erase Chip: mass erase of the flash (all sectors).
+  @override
+  Future<StepResult> eraseAll(Connection c) async {
+    onCommand?.call(eraseChipArgs(c.mode, c.freqKhz));
+    final out = StringBuffer();
+    final ok = await _session(c, out, (st) async {
+      final f = await _prepareWrite(st, out);
+      try {
+        _emit(out, 'Mass erase ...');
+        final watch = Stopwatch()..start();
+        await f.massErase();
+        _emit(
+          out,
+          'Mass erase successfully achieved (${watch.elapsedMilliseconds} ms)',
+        );
+      } finally {
+        await f.lock();
+      }
+    });
+    return StepResult(ok, out.toString());
+  }
+
+  /// Flash Selected Regions: per region erase its sectors, write the file, verify. Then sector 1
+  /// (if given), then reset (if asked). Same order and step lines as the CLI arguments of
+  /// [flashArgs].
   @override
   Future<StepResult> flash(
     Connection c,
@@ -560,5 +630,106 @@ class UsbProgrammer implements Programmer {
     Uint8List? sector1,
     bool verify = true,
     bool reset = true,
-  }) async => const StepResult(false, 'Error: $notReady');
+  }) async {
+    onCommand?.call(
+      flashArgs(
+        jobs,
+        mode: c.mode,
+        freqKhz: c.freqKhz,
+        verify: verify,
+        reset: reset,
+        sector1File: sector1 == null ? null : 'sector1-<time>-write.bin',
+      ),
+    );
+    final out = StringBuffer();
+    // Read all files first: nothing is erased if a file is missing or bad.
+    final work = <(Region, String, List<(int, Uint8List)>)>[];
+    try {
+      for (final (region, path) in jobs) {
+        final bytes = readFile?.call(path);
+        if (bytes == null) throw FileError('${baseName(path)}: file not found');
+        work.add((region, baseName(path), flashBlocks(region, path, bytes)));
+      }
+    } on FileError catch (e) {
+      _emit(out, 'Error: $e. Nothing was erased.');
+      return StepResult(false, out.toString());
+    }
+    if (sector1 != null) {
+      work.add((configRegion, 'Sector 1', [(configRegion.start, sector1)]));
+    }
+    final ok = await _session(c, out, (st) async {
+      final f = await _prepareWrite(st, out);
+      try {
+        for (final (region, name, blocks) in work) {
+          await _flashRegion(st, f, out, region, name, blocks, verify);
+        }
+      } finally {
+        await f.lock();
+      }
+      if (reset) {
+        await f.resetAndRun();
+        _emit(out, 'MCU Reset');
+      }
+    });
+    return StepResult(ok, out.toString());
+  }
+
+  Future<void> _flashRegion(
+    Stlink st,
+    Stm32f4Flash f,
+    StringBuffer out,
+    Region region,
+    String name,
+    List<(int, Uint8List)> blocks,
+    bool verify,
+  ) async {
+    final secs = region.sectorIndexes;
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < secs.length; i++) {
+      await f.eraseSector(secs[i]);
+      _emit(out, _bar(i + 1, secs.length));
+    }
+    _emit(
+      out,
+      'Erasing internal memory sectors [${secs.first} ${secs.last}] done '
+      '(${watch.elapsedMilliseconds} ms)',
+    );
+    final total = blocks.fold<int>(0, (n, b) => n + b.$2.length);
+    watch.reset();
+    var done = 0;
+    for (final (addr, data) in blocks) {
+      for (var off = 0; off < data.length; off += flashWriteChunk) {
+        final end = off + flashWriteChunk < data.length
+            ? off + flashWriteChunk
+            : data.length;
+        await f.program(addr + off, Uint8List.sublistView(data, off, end));
+        done += end - off;
+        _emit(out, _bar(done, total));
+      }
+    }
+    _emit(out, '$name: $total bytes written (${watch.elapsedMilliseconds} ms)');
+    _emit(out, 'File download complete');
+    if (!verify) return;
+    watch.reset();
+    done = 0;
+    for (final (addr, data) in blocks) {
+      for (var off = 0; off < data.length; off += flashWriteChunk) {
+        final end = off + flashWriteChunk < data.length
+            ? off + flashWriteChunk
+            : data.length;
+        final got = await st.readMemory(addr + off, end - off);
+        for (var i = 0; i < got.length; i++) {
+          if (got[i] != data[off + i]) {
+            throw StlinkException(
+              'Verify failed at ${hex8(addr + off + i)} ($name).',
+            );
+          }
+        }
+        done += end - off;
+        _emit(out, _bar(done, total));
+      }
+    }
+    _emit(out, 'Read and compare: OK (${watch.elapsedMilliseconds} ms)');
+    _emit(out, 'Download verified successfully');
+  }
 }

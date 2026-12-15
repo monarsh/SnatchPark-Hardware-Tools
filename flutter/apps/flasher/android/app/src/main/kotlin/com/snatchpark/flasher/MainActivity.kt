@@ -14,6 +14,7 @@ import android.hardware.usb.UsbManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -75,6 +76,10 @@ class MainActivity : FlutterActivity() {
                 out
             }
             "filesDir" -> result.success((getExternalFilesDir(null) ?: filesDir).absolutePath)
+            // ID of this phone (for the key of the encrypted firmware store, as the PC ID).
+            "deviceId" -> result.success(
+                Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID) ?: ""
+            )
             "close" -> {
                 close()
                 result.success(null)

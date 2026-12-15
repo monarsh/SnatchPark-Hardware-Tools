@@ -37,12 +37,22 @@ class RegionRow {
 }
 
 class FlasherState extends ChangeNotifier {
-  FlasherState(this.prefs) {
-    appFolder = appDir();
-    // Downloaded files: the hidden, encrypted store (same folder as the PySide6 Flasher).
-    fwDir = storeDir();
-    backupsDir = '$appFolder${Platform.pathSeparator}Backups';
-    cli = findCli(appFolder);
+  /// Desktop: STM32_Programmer_CLI. Android: [usb] (ST-LINK/V2 over USB OTG) and [dataDir]
+  /// (the app files folder: encrypted store in FirmwareFiles, sector 1 backups in backups).
+  FlasherState(this.prefs, {this.usb, String? dataDir}) {
+    final sep = Platform.pathSeparator;
+    if (usb != null) {
+      appFolder = dataDir!;
+      fwDir = '$appFolder$sep$firmwareDirName';
+      Directory(fwDir).createSync(recursive: true);
+      backupsDir = '$appFolder${sep}backups';
+    } else {
+      appFolder = appDir();
+      // Downloaded files: the hidden, encrypted store (same folder as the PySide6 Flasher).
+      fwDir = storeDir();
+      backupsDir = '$appFolder${sep}Backups';
+      cli = findCli(appFolder);
+    }
     mode = prefs.getString('mode') ?? 'Normal';
     freq = prefs.getInt('freq') ?? 4000;
     format = prefs.getString('fw/format') ?? 'HEX';
@@ -54,6 +64,13 @@ class FlasherState extends ChangeNotifier {
     configAddress = prefs.getString('cfg/addr') ?? hex8(defaultConfigAddr);
     updateRegions();
     loadConfigs();
+    if (usb != null) {
+      log(
+        'ST-LINK/V2 over USB OTG. Connect the ST-LINK, then click Detect Board.',
+      );
+      status = 'ST-LINK/V2 over USB OTG';
+      return;
+    }
     log(
       cli == null
           ? 'STM32_Programmer_CLI not found. Put the STM32CubeProgrammer folder next to the program.'
@@ -65,6 +82,12 @@ class FlasherState extends ChangeNotifier {
   }
 
   final SharedPreferences prefs;
+
+  /// Android: the USB programmer. Null on the desktop.
+  final UsbProgrammer? usb;
+
+  /// A programmer is there: the CLI (desktop) or the USB programmer (Android).
+  bool get canRun => usb != null || cli != null;
   late final String appFolder;
   late String fwDir;
   late final String backupsDir;
@@ -400,16 +423,28 @@ class FlasherState extends ChangeNotifier {
   }
 
   // ---- Runs ----
-  CliProgrammer _cli() => _programmer = CliProgrammer(
-    cli!,
-    backupsDir,
-    onCommand: (args) {
+  Programmer _cli() {
+    void command(String who, List<String> args) {
       _run.command(args, DateTime.now());
       _showProgress();
-      log('> STM32_Programmer_CLI ${args.join(' ')}');
-    },
-    onOutput: _output,
-  );
+      log('> $who ${args.join(' ')}');
+    }
+
+    final u = usb;
+    if (u != null) {
+      // Same arguments, output lines and progress as the CLI (see UsbProgrammer).
+      return u
+        ..readFile = readFile
+        ..onCommand = ((args) => command('ST-LINK (USB):', args))
+        ..onOutput = _output;
+    }
+    return _programmer = CliProgrammer(
+      cli!,
+      backupsDir,
+      onCommand: (args) => command('STM32_Programmer_CLI', args),
+      onOutput: _output,
+    );
+  }
 
   void _output(String text) {
     for (var line in text.replaceAll('\r', '\n').split('\n')) {
@@ -456,7 +491,7 @@ class FlasherState extends ChangeNotifier {
   void _device(DeviceInfo d) => deviceLabel = d.label;
 
   Future<void> detect() async {
-    if (cli == null) return;
+    if (!canRun) return;
     _start(1);
     final (dev, b) = await runDetect(_cli(), connection, log);
     _device(dev);
@@ -491,7 +526,7 @@ class FlasherState extends ChangeNotifier {
   }
 
   Future<void> flash(FlashPlan plan) async {
-    if (cli == null) return;
+    if (!canRun) return;
     final per = verify ? 3 : 2;
     // Connect or read sector 1, then erase + write (+ verify) per region and for sector 1.
     _start(1 + (plan.jobs.length + (plan.needSector1 ? 1 : 0)) * per);
@@ -511,7 +546,7 @@ class FlasherState extends ChangeNotifier {
   }
 
   Future<void> eraseChip() async {
-    if (cli == null) return;
+    if (!canRun) return;
     _start(2);
     final ok = await runErase(_cli(), connection, log, onDevice: _device);
     writeFailed = !ok && logLines.contains('FAIL  Erase failed. See the log.');

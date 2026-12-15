@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 
 import 'package:flasher/flasher_state.dart';
 import 'package:flasher/main.dart';
+import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
@@ -81,6 +82,71 @@ void main() {
     );
   });
 
+  testWidgets('Android Flasher: phone layout fits, Tests page opens', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('fl-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final usb = _FakeUsbFlash();
+    final s = FlasherState(
+      await SharedPreferences.getInstance(),
+      usb: usb,
+      dataDir: dir.path,
+    );
+    await tester.pumpWidget(App(state: s, phone: usb));
+    expect(s.canRun, isTrue);
+    expect(s.fwDir, '${dir.path}/FirmwareFiles');
+    for (final t in ['Detect Board', 'Bootloader', 'Internal Config']) {
+      expect(find.text(t), findsOneWidget, reason: t);
+    }
+    await tester.scrollUntilVisible(
+      find.text('Flash Selected Regions'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Flash Selected Regions'), findsOneWidget);
+    await tester.tap(find.byTooltip('ST-LINK Tests'));
+    await tester.pumpAndSettle();
+    expect(find.text('Erase/Write Test'), findsOneWidget);
+  });
+
+  test('Android Flasher: flash runs through the USB programmer', () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = Directory.systemTemp.createTempSync('fl-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final usb = _FakeUsbFlash();
+    final s = FlasherState(
+      await SharedPreferences.getInstance(),
+      usb: usb,
+      dataDir: dir.path,
+    );
+    // A Bootloader file chosen with Browse (a plain file).
+    final f = File(
+      '${dir.path}/V1.0_Bootloader_X.hex',
+    )..writeAsStringSync(':020000040800F2\n:0400000001020304F2\n:00000001FF\n');
+    s.rows[0]
+      ..path = f.path
+      ..enabled = true;
+    s.rows[1].enabled = false;
+    s.rows[2].enabled = false;
+    final plan = s.prepare();
+    await s.flash(plan);
+    expect(s.status, 'Flash complete', reason: s.logLines.join('\n'));
+    expect(usb.jobs!.single.$2, f.path);
+    expect(usb.fileBytes, f.readAsBytesSync());
+    expect(s.progress, 1);
+    expect(s.logLines.first, startsWith('ST-LINK/V2 over USB OTG'));
+    expect(
+      s.logLines.where((l) => l.startsWith('> ST-LINK (USB): ')),
+      hasLength(2),
+    );
+    expect(s.logLines.where((l) => l.contains('%')), isEmpty);
+  });
+
   test('bad address shows the region error', () async {
     final s = await newState();
     s.rows[1].address = '0x08009000';
@@ -117,6 +183,37 @@ void main() {
     expect(s.logLines.where((l) => l.contains('%')), isEmpty);
     expect(s.logLines, contains('Reading data done'));
   }, testOn: 'linux || mac-os');
+}
+
+/// USB programmer for the Android Flasher screen: records the flash call, answers like the
+/// UsbProgrammer (CLI-style lines through onCommand and onOutput).
+class _FakeUsbFlash extends _FakePhone {
+  List<(Region, String)>? jobs;
+  Uint8List? fileBytes;
+
+  @override
+  Future<StepResult> connect(Connection c) async {
+    onCommand?.call(connectArgs(c.mode, c.freqKhz));
+    return super.connect(c);
+  }
+
+  @override
+  Future<StepResult> flash(
+    Connection c,
+    List<(Region, String)> jobs, {
+    Uint8List? sector1,
+    bool verify = true,
+    bool reset = true,
+  }) async {
+    this.jobs = jobs;
+    fileBytes = readFile?.call(jobs.first.$2);
+    onCommand?.call(flashArgs(jobs, verify: verify, reset: reset));
+    const out =
+        'Erasing internal memory sectors [0 0] done\n[====      ]  40%\n'
+        'File download complete\nDownload verified successfully\nMCU Reset\n';
+    onOutput?.call(out);
+    return const StepResult(true, out);
+  }
 }
 
 /// Android programmer with a fixed Detect answer (the ST-LINK protocol has its own tests in core).

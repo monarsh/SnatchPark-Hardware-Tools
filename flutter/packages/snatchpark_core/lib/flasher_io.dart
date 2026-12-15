@@ -322,8 +322,12 @@ String machineId() {
 
 Uint8List? _storeKey;
 
-/// Key of the store on this PC.
-Uint8List get storeKey => _storeKey ??= makeStoreKey(storeSecret, machineId());
+/// Machine ID from the app (Android: ANDROID_ID). Set it before the first store access.
+String? storeMachineId;
+
+/// Key of the store on this PC (or phone).
+Uint8List get storeKey =>
+    _storeKey ??= makeStoreKey(storeSecret, storeMachineId ?? machineId());
 
 /// The hidden folder of the encrypted firmware files (made if needed). Same as the PySide6 Flasher:
 /// Windows %LOCALAPPDATA%, Linux $XDG_DATA_HOME or ~/.local/share, macOS ~/Library/Application

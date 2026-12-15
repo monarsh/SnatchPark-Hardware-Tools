@@ -1,8 +1,31 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6c status (2026-12-15) — 6c-1 code done, user test open
+## Phase 6c-2 status (2026-12-15) — code done, user test open
+- Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
+  with `UsbProgrammer` in place of `CliProgrammer` (`FlasherState(prefs, usb:, dataDir:)`, `canRun`).
+  Same checks, sector 1 rules (config CRC, read 2), metadata, progress bar and log.
+- `UsbProgrammer.flash`: reads all files first (nothing erased if a file is missing or bad;
+  `flashBlocks`: .bin at the region start, .hex merged ranges on 32-bit words), voltage >= 2.7 V,
+  halt, unlock, per region: erase its sectors, write in 16 KB steps, verify (read and compare),
+  then sector 1, lock, reset (if asked). `eraseAll`: mass erase (CR MER, 60 s time out).
+  It sends `onCommand` with the CLI arguments of the same step (`flashArgs`, `readSector1Args`,
+  `eraseChipArgs`, `connectArgs`) and `onOutput` with the CLI step lines and bar lines, so
+  `RunProgress` and the log work unchanged. Log: "> ST-LINK (USB): <args>".
+- Android files: app files folder (`Android/data/com.snatchpark.flasher/files`): `FirmwareFiles`
+  (encrypted store, key with ANDROID_ID as the machine ID: `storeMachineId`), `backups`.
+  Browse uses the Android file picker. INTERNET permission added (Download Firmwares).
+- Phone layout (width < 900): one card per region, the page scrolls, log 360 px high. Desktop
+  layout unchanged. AppBar button "ST-LINK Tests" opens the 6a-6c-1 test page.
+- Tests: fake ST-LINK flash of a HEX file + sector 1 (data, erased sectors, lock, reset, progress
+  6 of 6 steps), missing file, file outside the region, verify error, no verify/no reset, mass
+  erase, .bin blocks; app: phone layout at 400 px without overflow, flash through the USB programmer.
+- Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
+  regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
+  Also Erase Chip, then flash again. Normal and Under Reset.
+
+## Phase 6c-1 status (2026-12-15) — PASSED (user: board starts and works normally)
 - Split (Claude, 2026-12-15): 6c-1 = flash erase and write over the ST-LINK, tested on sector 1 only.
   6c-2 = flash all regions with firmware files on Android (needs a file screen on the phone).
 - `Stlink.writeMemory`: WRITEMEM_32BIT (F2 08, address le32, length le16), then the data block

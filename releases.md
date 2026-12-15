@@ -3,6 +3,17 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc7 (2026-12-15)
+- Flasher (Flutter, Android): test APK for phase 6c-2. The phone has the full Flasher screen of the
+  desktop: Detect Board, Erase Chip, Download Firmwares, Board and Format, the regions with Browse,
+  Internal Config, Verify and Reset, Flash Selected Regions, the progress bar and the log.
+- Flashing goes over the ST-LINK/V2 (USB OTG): per region erase, write and verify, then sector 1
+  (config and metadata), then reset. All files are read and checked before the first erase.
+- Files on the phone: the encrypted firmware store and the sector 1 backups are in the app folder
+  (`Android/data/com.snatchpark.flasher/files`).
+- The ST-LINK test page (Detect, Read Sector 1, Erase/Write Test) opens with the tool button at the top.
+- Phone layout: one card per region, the page scrolls.
+
 ## v1.1.0-rc6 (2026-12-15)
 - Flasher (Flutter, Android): test APK for phase 6c-1. New button "Erase/Write Test". It reads sector 1
   (0x08004000, 16 KB) 2 times and saves a backup. Then it erases sector 1, checks that it is empty,
