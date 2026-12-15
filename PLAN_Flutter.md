@@ -20,6 +20,11 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - Fake ST-LINK (`stlink_test.dart`) has a model of the flash controller (keys, CR, SR, erase, PG).
 - Pass test (user): Read Sector 1 (note the SHA-256), Erase/Write Test (Result: OK), Read Sector 1
   again: same SHA-256. Board starts. Normal and Under Reset. Then 6c-2.
+- User test 2026-12-15, `v1.1.0-rc6` APK, 10 Inch LCD board (0x419), V2J46S7, 3.07 V, 4000 kHz:
+  Erase/Write Test "Result: OK" in Normal (read 163/167 ms, erase 222 ms, 0xFF check 199 ms, write
+  212 ms, write check 177 ms) and Under Reset (170/186, 216, 176, 202, 185 ms). Write speed about
+  77 KB/s (1 MB about 15 s). Open: Read Sector 1 SHA-256 after the tests = 7dfc1a2e...7812c3f, and
+  the board starts with its config. Then 6c-1 passes.
 
 ## Phase 6b status (2026-12-15) — PASSED (phone read = PC read)
 - Proof 2026-12-15 (user Linux PC, same ST-LINK and board): `st-flash --freq=100k read stf2.bin
