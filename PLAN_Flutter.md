@@ -34,7 +34,8 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   flash (no config: SD card board) "OK    Flash complete." Erase/write/verify: Bootloader
   225/122/78 ms (8920 B), Update 2954/1995/1806 ms (136704 B), Application 5602/2695/2640 ms
   (208064 B), sector 1 226/247/223 ms. About 20 s in all. Both MCUs flash from the phone.
-  Open (both boards): board starts, Read Sector 1 after, Erase Chip + flash again, Under Reset.
+  Both boards start and work normally after the phone flash (user, 2026-12-15).
+  Open (both boards): Read Sector 1 after, Erase Chip + flash again, Under Reset.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.

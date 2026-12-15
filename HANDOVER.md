@@ -190,8 +190,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    Test of sector 1): PASSED 2026-12-15 (user: board starts and works normally), in `v1.1.0-rc6`.
    6c-1 test: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC
    good, board starts. Phase 6c-2 (flash the regions from the phone): code done 2026-12-15, in
-   `v1.1.0-rc7`. User test 2026-12-15, Normal: full flash OK on 4 Inch (F407, about 26 s) and 10 Inch (F42x, about 20 s). Open: board
-   starts, Read Sector 1 after, Erase Chip + flash again, Under Reset. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
+   `v1.1.0-rc7`. User test 2026-12-15, Normal: full flash OK on 4 Inch (F407, about 26 s) and 10 Inch (F42x, about 20 s). Both boards
+   start (user). Open: Read Sector 1 after, Erase Chip + flash again, Under Reset. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in
