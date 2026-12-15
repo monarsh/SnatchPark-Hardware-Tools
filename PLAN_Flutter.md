@@ -44,7 +44,8 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   erased.", then read (metadata empty), full flash "OK    Flash complete." (metadata after: CRC 0xCCBA,
   size 208064, 7.1.2). Note: the old internal config of this board (CRC good) was erased and not
   written back (10 Inch = SD card config; same as the desktop). It is in the before-erase backup.
-  Open: board starts after the erase + flash, Under Reset.
+  The 10 Inch board starts and works normally after the erase + flash (user check).
+  Open: one flash in Under Reset mode.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
