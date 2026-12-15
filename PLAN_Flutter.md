@@ -2,7 +2,7 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6c-2 status (2026-12-15) — code done, user test open
+## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
   with `UsbProgrammer` in place of `CliProgrammer` (`FlasherState(prefs, usb:, dataDir:)`, `canRun`).
   Same checks, sector 1 rules (config CRC, read 2), metadata, progress bar and log.
@@ -48,7 +48,8 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   Under Reset (mode=UR), 10 Inch, Erase Chip + full flash: backup before-erase, mass erase 8394 ms,
   read (metadata empty), all 4 regions erase/write/verify OK, "MCU Reset", "OK    Flash complete."
   Note: the first connect in UR mode showed "Flash size : 0 KBytes"; later connects showed 1 MBytes.
-  Open: board starts after the Under Reset flash.
+  The 10 Inch board starts and works normally after the Under Reset flash (user check).
+  Phase 6c-2 PASSED 2026-12-15. Small open item: "Flash size : 0 KBytes" on the first UR connect (display only).
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
