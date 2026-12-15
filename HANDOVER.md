@@ -84,6 +84,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc8` (2026-12-15, user: "need export log to file"): Copy Log and Save Log
   (`Logs/flasher-log-<time>.txt`; Android: then the share menu, package share_plus 13.3.1) in the
   Flasher screen and the ST-LINK Tests page. Tag by `tag-release.yml` from commit "Release v1.1.0-rc8".
+  Tag run 49513004612: all jobs passed. Published 2026-12-15 (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc7` (2026-12-15, user: "start phase 6c-2"): Android runs the desktop Flasher
   screen with `UsbProgrammer` (flash regions, erase chip, download, browse). See "Phase 6c-2 status"
   in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc7".
