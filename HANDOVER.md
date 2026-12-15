@@ -81,7 +81,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Next: `v1.1.0-rc5` (2026-12-15, user asked): progress bar during erase and flash (both Flashers),
+- Latest: `v1.1.0-rc5` (2026-12-15, user asked; tag by `tag-release.yml` from commit "Release v1.1.0-rc5"): progress bar during erase and flash (both Flashers),
   Flutter Flasher lag fix. Rules: `progress.dart` = `flasher_core.Progress` (vector
   `tests/progress_vector.json`, `tools/make_progress_vector.py`; test `progress_test.dart`). Each CLI
   command (-r, -e, -w, -v; none = connect) is a step. A step ends on a STEP_LINES line or at the next
