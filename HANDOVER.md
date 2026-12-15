@@ -84,6 +84,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc7` (2026-12-15, user: "start phase 6c-2"): Android runs the desktop Flasher
   screen with `UsbProgrammer` (flash regions, erase chip, download, browse). See "Phase 6c-2 status"
   in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc7".
+  Tag run 49494772429: first try 2 jobs failed (config_generator android: Maven Central 429 Too Many
+  Requests; macOS-AppleSilicon: no runner). Rerun of failed jobs: all passed. Published 2026-12-15
+  (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc6` (2026-12-15, user said "start phase 6c"): phase 6c-1, Android "Erase/Write
   Test" of sector 1 (erase, check 0xFF, write back, check, reset). See "Phase 6c status" in
   `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc6".
