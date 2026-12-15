@@ -77,7 +77,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   GO 2026-12-14: the user's phone detected a 10 Inch LCD board (ID 0x419, flash 1 MB) with
   ST-LINK V2J46S7 at 4000 kHz, mode Normal.
 - Phase 6b (Android Read Sector 1, read only, backup + SHA-256): code done 2026-12-14, in `v1.1.0-rc2`.
-  See "Phase 6b status" in `PLAN_Flutter.md`. User test open: SHA-256 of the phone read = CLI read.
+  See "Phase 6b status" in `PLAN_Flutter.md`. PASSED 2026-12-15: 4 st-flash reads at 100 kHz = phone SHA-256.
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
@@ -157,8 +157,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    Phase 6b: code done, in `v1.1.0-rc2`. Phone test 2026-12-14: Read Sector 1 OK, Normal and Under
    Reset give the same SHA-256 (7dfc1a2e...7812c3f, see `PLAN_Flutter.md`). CLI compare: the CLI reads
    on the user's PC are not stable (3 different reads, lost or copied bytes); the phone read has a good
-   config CRC. Phase 6b: NOT PASSED YET (2026-12-15: the user did not accept the indirect
-   evidence). Proof steps (st-flash, slow CLI reads) in `PLAN_Flutter.md`. Then phase 6c.
+   config CRC. Phase 6b: PASSED 2026-12-15 (4 reads with `st-flash --freq=100k` = phone SHA-256
+   7dfc1a2e...7812c3f; indirect evidence of 2026-12-14 was not accepted). Next: phase 6c (erase),
+   only when the user says go. Do not flash from the user's PC with CLI reads (unstable on that PC).
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in

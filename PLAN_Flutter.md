@@ -1,8 +1,13 @@
 # Plan — Flutter Config Generator and Flutter Flasher
 
-Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b code done 2026-12-14 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
+Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6b status (2026-12-15) — NOT PASSED YET (proof open)
+## Phase 6b status (2026-12-15) — PASSED (phone read = PC read)
+- Proof 2026-12-15 (user Linux PC, same ST-LINK and board): `st-flash --freq=100k read stf2.bin
+  0x08004000 0x4000`, 4 reads, all SHA-256 `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`
+  = the phone read (Normal and Under Reset). The board data did not change.
+- Lesson: on that PC, reads at the default speed (st-flash) and CLI reads (also freq=100) lose or copy
+  words. st-flash at 100 kHz is stable. For a PC compare, use `st-flash --freq=100k`.
 - User test 2026-12-14, `v1.1.0-rc2` APK, 10 Inch LCD board (ID 0x419), V2J46S7, 4000 kHz:
   Read Sector 1 OK in Normal (141 ms) and Under Reset (192 ms). Same SHA-256 both times:
   `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`. App metadata: empty.
@@ -32,7 +37,7 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - Pass test (user): with `v1.1.0-rc2` APK, Read Sector 1 on the board. Then read the same board with
   the CLI: `STM32_Programmer_CLI -c port=SWD -r 0x08004000 0x4000 s1.bin`, and compare the SHA-256
   (`sha256sum s1.bin`, or `Get-FileHash s1.bin` on Windows). Pass = same SHA-256. Also try Under Reset.
-- Next after pass: phase 6c (erase).
+- Next: phase 6c (erase), only when the user says go.
 
 ## Phase 6a status (2026-12-14) — GO (real phone + board test passed)
 - User test 2026-12-14, `v1.1.0-rc1` APK, mode Normal, 4000 kHz: ST-LINK V2J46S7 (mass storage mode),
