@@ -6,8 +6,10 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
 - Proof 2026-12-15 (user Linux PC, same ST-LINK and board): `st-flash --freq=100k read stf2.bin
   0x08004000 0x4000`, 4 reads, all SHA-256 `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`
   = the phone read (Normal and Under Reset). The board data did not change.
-- Lesson: on that PC, reads at the default speed (st-flash) and CLI reads (also freq=100) lose or copy
-  words. st-flash at 100 kHz is stable. For a PC compare, use `st-flash --freq=100k`.
+- Root cause of the bad PC reads (user, 2026-12-15): a loose wire on the ST-LINK programmer.
+  Not the PC, not the USB port, not the CLI. The user fixed the wire.
+- Lesson: when two reads differ, check the ST-LINK wires first. The flash flow already says this
+  (rc3 message "Sector 1 reads are not stable ... check the ST-LINK wires").
 - User test 2026-12-14, `v1.1.0-rc2` APK, 10 Inch LCD board (ID 0x419), V2J46S7, 4000 kHz:
   Read Sector 1 OK in Normal (141 ms) and Under Reset (192 ms). Same SHA-256 both times:
   `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`. App metadata: empty.
