@@ -2,7 +2,7 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b code done 2026-12-14 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6b status (2026-12-14) — PASS
+## Phase 6b status (2026-12-15) — NOT PASSED YET (proof open)
 - User test 2026-12-14, `v1.1.0-rc2` APK, 10 Inch LCD board (ID 0x419), V2J46S7, 4000 kHz:
   Read Sector 1 OK in Normal (141 ms) and Under Reset (192 ms). Same SHA-256 both times:
   `7dfc1a2e5998471ba72d72629d08c0696ec97364d92e224578e79726c7812c3f`. App metadata: empty.
@@ -12,7 +12,10 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   3 different SHA-256. `s1.bin`: 4 bytes lost at offset 176 (config CRC BAD). `s1b.bin`: config CRC OK,
   but offset 4084-4095 holds a copy of offset 0-11 (phone: 0xFF). The phone file: config CRC OK, same in
   Normal and Under Reset. Result: the phone read is correct; the CLI read on that PC is the error.
-  Phase 6b: PASS (2026-12-14), on this evidence.
+  2026-12-14 Claude called this a pass on indirect evidence. 2026-12-15 the user did not accept it:
+  the pass rule (phone read = CLI read) is not met. Proof asked from the user: compare s1c.bin,
+  3 CLI reads at freq=100 Under Reset, and an st-flash (stlink-tools) read, with phone.bin.
+  Pass = st-flash or 2 equal CLI reads = phone.bin (SHA-256 7dfc1a2e...7812c3f).
 - Risk found: the desktop flash flow keeps the config from a CLI read of sector 1. A bad read can
   write a bad config. Fixed in `v1.1.0-rc3` (user decision 2026-12-14): config CRC check of the read,
   read again, stop on 2 different bad reads. Both Flashers (fixture scenarios `flash_read_*`).
