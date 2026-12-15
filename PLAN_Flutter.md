@@ -35,7 +35,9 @@ Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (rea
   225/122/78 ms (8920 B), Update 2954/1995/1806 ms (136704 B), Application 5602/2695/2640 ms
   (208064 B), sector 1 226/247/223 ms. About 20 s in all. Both MCUs flash from the phone.
   Both boards start and work normally after the phone flash (user, 2026-12-15).
-  Open (both boards): Read Sector 1 after, Erase Chip + flash again, Under Reset.
+  Read Sector 1 after the flash, 4 Inch (F407): config OK (CRC good), metadata CRC 0xD6BB, size
+  426816, version 7.1.2 (= the flash log), SHA-256 02295ae8...6988a8c.
+  Open: Read Sector 1 on the 10 Inch board, Erase Chip + flash again, Under Reset.
 - Pass test (user): Download Firmwares on the phone, Detect Board, Flash Selected Regions (all
   regions + config), board starts. Then Read Sector 1: config OK, app metadata = the flashed version.
   Also Erase Chip, then flash again. Normal and Under Reset.
