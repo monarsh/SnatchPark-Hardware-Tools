@@ -86,7 +86,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   default URL changed (`serverBase` / `server_base`), 502 message. Checked as before: list without
   filter (all kinds, formats, versions), SHA-256 of X-Firmware-SHA256 and of the list, CRC16, configs:
   list + `/hex` per pole (no `/txt`: the SD card file is not used by the Flasher).
-  Tag by `tag-release.yml` from commit "Release v1.1.0-rc13". Publish: pending.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc13".
+  Tag run 49742918918: first try config_generator android failed (Maven Central 429); rerun of
+  failed jobs: all passed. Published 2026-12-16 07:39 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc12` (2026-12-16, user: "start phase 7"): Android production APK: release notes
   section "Flasher (Flutter, Android)", no "test build" text, phase comments removed. See "Phase 7
   status" in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc12".
