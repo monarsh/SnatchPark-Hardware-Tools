@@ -73,6 +73,9 @@ abstract class HttpTransport {
 abstract class FileStore {
   Future<Uint8List?> read(String name);
   Future<void> write(String name, List<int> bytes);
+
+  /// Delete the file (no error if it is not there).
+  Future<void> delete(String name);
 }
 
 typedef Log = void Function(String line);
@@ -167,11 +170,64 @@ String _sortedJson(Map<String, Object?> index) {
   return const JsonEncoder.withIndent('  ').convert(sort(index));
 }
 
-/// Download every firmware file into [folder].
+/// Number of newest versions kept per kind and board (user decision 2026-12-16).
+const keepVersions = 5;
+
+List<int> _versionNumbers(String v) {
+  final n = [
+    for (final m in RegExp(r'\d+').allMatches(v)) int.parse(m.group(0)!),
+  ];
+  return n.isEmpty ? [0] : n;
+}
+
+int _compareNumbers(List<int> a, List<int> b) {
+  for (var i = 0; i < a.length && i < b.length; i++) {
+    if (a[i] != b[i]) return a[i].compareTo(b[i]);
+  }
+  return a.length.compareTo(b.length);
+}
+
+/// The files of the [keep] newest versions for each kind and board: group = kind, display
+/// type and system (Application: Gated/ANPR or Baylock). All formats (.hex, .bin) of a kept
+/// version are kept. Newest = highest version number; the same number: the newer upload (the
+/// list is newest upload first). An item that is not a firmware entry is kept (it is skipped
+/// later with a log line). The order of [items] stays.
+List<Object?> newestFirmwares(List<Object?> items, {int keep = keepVersions}) {
+  String text(Object? v) => v == null ? '' : '$v'.trim();
+  String group(Map m) =>
+      '${text(m['kind'])}|${text(m['display_type'])}|${text(m['system'])}';
+  final versions = <String, List<String>>{}; // group: versions, first seen first
+  for (final it in items) {
+    if (it is! Map) continue;
+    final list = versions.putIfAbsent(group(it), () => []);
+    final v = text(it['version']);
+    if (!list.contains(v)) list.add(v);
+  }
+  final kept = <String, Set<String>>{};
+  versions.forEach((g, list) {
+    final order = [for (var i = 0; i < list.length; i++) i]
+      ..sort((a, b) {
+        final c = _compareNumbers(
+          _versionNumbers(list[b]),
+          _versionNumbers(list[a]),
+        );
+        return c != 0 ? c : a.compareTo(b);
+      });
+    kept[g] = {for (final i in order.take(keep)) list[i]};
+  });
+  return [
+    for (final it in items)
+      if (it is! Map || kept[group(it)]!.contains(text(it['version']))) it,
+  ];
+}
+
+/// Download the firmware files of the [keepVersions] newest versions per kind and board
+/// ([newestFirmwares]) into [folder].
 ///
 /// A file that is already in the folder with the same SHA-256 is not downloaded again.
-/// A file with the same name and other data is overwritten. Other files stay.
-/// The server data of each file goes into firmware_index.json.
+/// A file with the same name and other data is overwritten. The server data of each file goes
+/// into firmware_index.json. When all files are OK (no failure, not stopped), the files in the
+/// index that are not kept now are deleted (user decision 2026-12-16).
 Future<DownloadCount> downloadAll(
   HttpTransport http,
   String key,
@@ -181,8 +237,14 @@ Future<DownloadCount> downloadAll(
   Progress? progress,
   bool Function()? shouldStop,
 }) async {
-  final items = await listFirmwares(http, key, base: base);
-  log('Server has ${items.length} firmware file(s).');
+  final all = await listFirmwares(http, key, base: base);
+  final items = newestFirmwares(all);
+  log(
+    'Server has ${all.length} firmware file(s). The $keepVersions newest versions per kind '
+    'and board: ${items.length} file(s).',
+  );
+  var stopped = false;
+  final keptNames = <String>{};
   final old = await folder.read(firmwareIndexName);
   final index = old == null
       ? <String, Object?>{}
@@ -191,6 +253,7 @@ Future<DownloadCount> downloadAll(
   for (var n = 1; n <= items.length; n++) {
     if (shouldStop != null && shouldStop()) {
       log('Stopped.');
+      stopped = true;
       break;
     }
     progress?.call(n - 1, items.length);
@@ -205,6 +268,7 @@ Future<DownloadCount> downloadAll(
       continue;
     }
     final entry = {for (final k in indexKeys) k: m[k]};
+    keptNames.add(name);
     try {
       final have = await folder.read(name);
       if (want.isNotEmpty &&
@@ -253,6 +317,21 @@ Future<DownloadCount> downloadAll(
       failed++;
       log('FAIL  $name: $e');
     }
+  }
+  if (failed == 0 && !stopped) {
+    // Delete the older files: only the kept versions stay in the store.
+    for (final name in index.keys.toList()..sort()) {
+      if (keptNames.contains(name)) continue;
+      try {
+        await folder.delete(name);
+        index.remove(name);
+        log('DEL   $name (older version)');
+      } on FileStoreError catch (e) {
+        log('FAIL  delete $name: $e');
+      }
+    }
+  } else if (index.keys.any((n) => !keptNames.contains(n))) {
+    log('Older files are not deleted: a download failed or was stopped.');
   }
   await folder.write(firmwareIndexName, utf8.encode(_sortedJson(index)));
   progress?.call(items.length, items.length);

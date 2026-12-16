@@ -26,7 +26,7 @@ Each package has the flasher and STM32_Programmer_CLI. You do not need to instal
 - macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Double-click `SnatchPark_Mainboard_Flasher.app`.
   The app is not signed by Apple. First start: see "macOS first start" in README.txt (`xattr -dr com.apple.quarantine`).
   Not tested on a Mac yet.
-- No firmware files in the package. Click "Download Firmwares" first: it gets the firmwares and the internal config HEX files from the OTA server (API key needed). They are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
+- No firmware files in the package. Click "Download Firmwares" first: it gets the firmwares (the 5 newest versions of Bootloader, Update and Application for each board; older ones are deleted from the store) and all internal config HEX files from the OTA server (API key needed). They are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
 
 ## Flasher (Flutter, desktop) — test build
 Files: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-<platform>`
@@ -44,7 +44,7 @@ Flashes the mainboard from a phone with an ST-LINK/V2 and a USB OTG cable. No PC
 Tested on the 4 Inch (STM32F407) and 10 Inch (STM32F42x) boards.
 - Install: open the APK on the phone. Allow "Install unknown apps" for your browser or file manager.
 - Connect the ST-LINK/V2 with a USB OTG cable. Allow USB access when Android asks.
-- First use: click "Download Firmwares" (API key needed). The files are stored encrypted in the app.
+- First use: click "Download Firmwares" (API key needed). It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs. Older firmware files are deleted. The files are stored encrypted in the app.
 - Then: Detect Board, select the regions, Flash Selected Regions. Erase Chip erases the full flash.
 - The board needs its own power (2.7 V or more). Use mode Under Reset if Normal cannot connect.
 - If the flash stops (cable out, power off), the log says why. Fix the cause and flash again.

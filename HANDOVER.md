@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc14` (2026-12-16, user: "flasher api has changed. update"): OTA server
+- Latest: `v1.1.0-rc15` (2026-12-16, user: "download firmwares only 5 newest latest for bootloader,
+  update and application", "configs download all"; answers: "5 versions per board", "Delete them"):
+  `newestFirmwares` (Dart) / `newest_firmwares` (Python): group = kind + display_type + system, the 5
+  highest version numbers (same number: newer upload), all formats of a kept version. After the
+  download, index files not kept are deleted (`FileStore.delete`), only with 0 failures and not
+  stopped. Configs: all. Tag by `tag-release.yml` from commit "Release v1.1.0-rc15". Publish: pending.
+- `v1.1.0-rc14` (2026-12-16, user: "flasher api has changed. update"): OTA server
   v2.0.0-rc.1 (monarsh/Mainboard-OTA-Firmware commit 8b5c556) renamed pole to mainboard: config list
   field `mb_id` (was `pole_id`; the `?pole_id=` filter gives 400). Both Flashers read `mb_id`, then
   `pole_id` (older server). The Flashers send no config filter. Tag by `tag-release.yml` from commit

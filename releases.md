@@ -3,6 +3,15 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc15 (2026-12-16)
+- Flasher (PySide6 and Flutter): Download Firmwares gets only the 5 newest versions of each kind
+  (Bootloader, Update, Application) for each board (4 Inch, 10 Inch LCD) and, for Application,
+  each system (Gated/ANPR, Baylock). Both formats (.hex, .bin) of a kept version are downloaded.
+  Newest = highest version number.
+- Older firmware files in the store are deleted after the download, only when all files are OK.
+  If a download fails or is stopped, nothing is deleted.
+- Internal configs: all are downloaded, as before.
+
 ## v1.1.0-rc14 (2026-12-16)
 - Flasher (PySide6 and Flutter): follows the new flasher API of the OTA server (v2.0.0, "pole" is now
   "mainboard"). The config list gives the Mainboard ID in `mb_id`. The Flasher reads `mb_id` and

@@ -130,21 +130,62 @@ def _sha256_named(folder, name):
     return "" if data is None else hashlib.sha256(data).hexdigest()
 
 
+KEEP_VERSIONS = 5   # newest versions kept per kind and board (user decision 2026-12-16)
+
+
+def _version_numbers(v):
+    return [int(x) for x in re.findall(r"\d+", v)] or [0]
+
+
+def newest_firmwares(items, keep=KEEP_VERSIONS):
+    """The files of the keep newest versions for each kind and board (same as Dart newestFirmwares).
+
+    Group = kind, display type and system. All formats (.hex, .bin) of a kept version are kept.
+    Newest = highest version number; the same number: the newer upload (the list is newest
+    upload first). An item that is not a dict is kept. The order of items stays.
+    """
+    def text(v):
+        return "" if v is None else str(v).strip()
+
+    def group(m):
+        return (text(m.get("kind")), text(m.get("display_type")), text(m.get("system")))
+
+    versions = {}
+    for it in items:
+        if isinstance(it, dict):
+            lst = versions.setdefault(group(it), [])
+            v = text(it.get("version"))
+            if v not in lst:
+                lst.append(v)
+    kept = {}
+    for g, lst in versions.items():
+        order = sorted(range(len(lst)), key=lambda i: ([-x for x in _version_numbers(lst[i])], i))
+        kept[g] = {lst[i] for i in order[:keep]}
+    return [it for it in items
+            if not isinstance(it, dict) or text(it.get("version")) in kept[group(it)]]
+
+
 def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_stop=None):
-    """Download every firmware file into folder. Returns (downloaded, same, failed).
+    """Download the files of the 5 newest versions per kind and board. Returns (downloaded, same, failed).
 
     A file that is already in the folder with the same SHA-256 is not downloaded again.
-    A file with the same name and other data is overwritten. Other files stay.
+    A file with the same name and other data is overwritten. When all files are OK (no failure,
+    not stopped), the files in the index that are not kept now are deleted.
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    items = list_firmwares(key, base)
-    log(f"Server has {len(items)} firmware file(s).")
+    all_items = list_firmwares(key, base)
+    items = newest_firmwares(all_items)
+    log(f"Server has {len(all_items)} firmware file(s). The {KEEP_VERSIONS} newest versions per kind "
+        f"and board: {len(items)} file(s).")
+    stopped = False
+    kept_names = set()
     index = load_index(folder)
     downloaded = same = failed = 0
     for n, fw in enumerate(items, 1):
         if should_stop and should_stop():
             log("Stopped.")
+            stopped = True
             break
         if progress:
             progress(n - 1, len(items))
@@ -156,6 +197,7 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
             failed += 1
             continue
         entry = {k: fw.get(k) for k in INDEX_KEYS}
+        kept_names.add(name)
         try:
             if want and _sha256_named(folder, name) == want:
                 index[name] = entry
@@ -185,6 +227,19 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
         except OSError as e:
             failed += 1
             log(f"FAIL  {name}: {e}")
+    if failed == 0 and not stopped:
+        # Delete the older files: only the kept versions stay in the store.
+        for name in sorted(index):
+            if name in kept_names:
+                continue
+            try:
+                (folder / (name + store.EXT)).unlink(missing_ok=True)
+                del index[name]
+                log(f"DEL   {name} (older version)")
+            except OSError as e:
+                log(f"FAIL  delete {name}: {e}")
+    elif any(n not in kept_names for n in index):
+        log("Older files are not deleted: a download failed or was stopped.")
     _save_index(folder, index)
     if progress:
         progress(len(items), len(items))

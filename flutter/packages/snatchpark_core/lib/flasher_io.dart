@@ -75,6 +75,16 @@ class DirectoryStore implements FileStore {
       throw FileStoreError('${e.message}: ${e.path}');
     }
   }
+
+  @override
+  Future<void> delete(String name) async {
+    try {
+      final f = _file(name);
+      if (await f.exists()) await f.delete();
+    } on FileSystemException catch (e) {
+      throw FileStoreError('${e.message}: ${e.path}');
+    }
+  }
 }
 
 /// Program folder: the folder of the executable, or the folder that holds the macOS .app.
@@ -432,4 +442,7 @@ class EncryptedDirectoryStore implements FileStore {
   @override
   Future<void> write(String name, List<int> bytes) =>
       _dir.write('$name$storeExt', storeEncrypt(name, bytes, key ?? storeKey));
+
+  @override
+  Future<void> delete(String name) => _dir.delete('$name$storeExt');
 }

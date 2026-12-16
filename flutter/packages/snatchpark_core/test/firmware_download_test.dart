@@ -42,6 +42,8 @@ class MemoryStore implements FileStore {
   @override
   Future<void> write(String name, List<int> bytes) async =>
       files[name] = Uint8List.fromList(bytes);
+  @override
+  Future<void> delete(String name) async => files.remove(name);
 }
 
 const base = 'https://example.test/firmware/';
@@ -98,6 +100,148 @@ void main() {
     s.file('/firmware/api/flasher/firmwares/3/file', boot);
     return s;
   }
+
+  group('5 newest versions per kind and board', () {
+    Map<String, Object?> fw(
+      int id,
+      String kind,
+      String v, {
+      String display = '10 Inch LCD',
+      String system = '',
+      String format = 'hex',
+    }) {
+      final body = utf8.encode('$kind $v $display $system $format');
+      return {
+        'id': id,
+        'kind': kind,
+        'version': v,
+        'format': format,
+        'system': system,
+        'display_type': display,
+        'file_name':
+            '$kind-$v-${display[0]}${system.isEmpty ? '' : '-${system[0]}'}.$format',
+        'sha256': sha256.convert(body).toString(),
+      };
+    }
+
+    test(
+      'select: per kind, board and system; all formats of a kept version',
+      () {
+        final items = <Object?>[
+          // Newest upload first; 7 application versions for 10 Inch Gated, .hex and .bin.
+          for (final v in [
+            '7.1.10',
+            '7.1.2',
+            '7.1.9',
+            '6.0',
+            '7.0',
+            '7.1.1',
+            '7.1.0',
+          ])
+            for (final f in ['hex', 'bin'])
+              fw(0, 'application', v, system: 'Gated/ANPR', format: f),
+          for (final v in ['1', '2', '3', '4', '5', '6'])
+            fw(0, 'bootloader', v, display: '4 Inch LCD'),
+          fw(0, 'application', '1.0', system: 'Baylock'),
+          'junk',
+        ];
+        final got = newestFirmwares(items);
+        String key(Object? m) => m is Map
+            ? '${m['kind']} ${m['version']} ${m['format']} ${m['system']}'
+            : '$m';
+        final keys = got.map(key).toList();
+        for (final v in ['7.1.10', '7.1.9', '7.1.2', '7.1.1', '7.1.0']) {
+          expect(keys, contains('application $v hex Gated/ANPR'), reason: v);
+          expect(keys, contains('application $v bin Gated/ANPR'), reason: v);
+        }
+        expect(
+          keys.where((k) => k.contains('7.0 ') || k.contains(' 6.0 ')),
+          isEmpty,
+        );
+        expect(keys.where((k) => k.startsWith('bootloader')).toList(), [
+          'bootloader 2 hex ',
+          'bootloader 3 hex ',
+          'bootloader 4 hex ',
+          'bootloader 5 hex ',
+          'bootloader 6 hex ',
+        ]);
+        expect(keys, contains('application 1.0 hex Baylock'));
+        expect(keys.last, 'junk');
+      },
+    );
+
+    FakeServer serverOf(List<Map<String, Object?>> list) {
+      final s = FakeServer()..json('/firmware/api/flasher/firmwares', list);
+      for (final m in list) {
+        final body = utf8.encode(
+          '${m['kind']} ${m['version']} ${m['display_type']} ${m['system']} ${m['format']}',
+        );
+        s.file('/firmware/api/flasher/firmwares/${m['id']}/file', body);
+      }
+      return s;
+    }
+
+    test(
+      'download: only the newest 5, older files in the store deleted',
+      () async {
+        final list = [for (var i = 9; i >= 1; i--) fw(i, 'update', '2.$i')];
+        final store = MemoryStore();
+        // An older download had 2.1 .. 2.9: put 2.2 in the store and the index.
+        final old = fw(2, 'update', '2.2');
+        store.files[old['file_name'] as String] = Uint8List.fromList([1]);
+        store.files[firmwareIndexName] = Uint8List.fromList(
+          utf8.encode(
+            jsonEncode({
+              old['file_name']: {'version': '2.2'},
+            }),
+          ),
+        );
+        final log = <String>[];
+        final r = await downloadAll(
+          serverOf(list),
+          'k',
+          store,
+          base: base,
+          log: log.add,
+        );
+        expect([r.downloaded, r.same, r.failed], [5, 0, 0]);
+        expect(log.first, contains('9 firmware file(s)'));
+        expect(log.first, contains('5 file(s)'));
+        expect(store.files.containsKey(old['file_name']), isFalse);
+        expect(log, contains('DEL   ${old['file_name']} (older version)'));
+        final index =
+            jsonDecode(utf8.decode(store.files[firmwareIndexName]!)) as Map;
+        expect(index.keys.toSet(), {
+          for (var i = 5; i <= 9; i++) 'update-2.$i-1.hex',
+        });
+      },
+    );
+
+    test('download: a failure keeps the older files', () async {
+      final list = [for (var i = 6; i >= 1; i--) fw(i, 'update', '2.$i')];
+      final s = serverOf(list);
+      s.routes.remove('/firmware/api/flasher/firmwares/6/file');
+      final store = MemoryStore();
+      store.files['update-2.1-1.hex'] = Uint8List.fromList([1]);
+      store.files[firmwareIndexName] = Uint8List.fromList(
+        utf8.encode(
+          jsonEncode({
+            'update-2.1-1.hex': {'version': '2.1'},
+          }),
+        ),
+      );
+      final log = <String>[];
+      final r = await downloadAll(s, 'k', store, base: base, log: log.add);
+      expect(r.failed, 1);
+      expect(store.files.containsKey('update-2.1-1.hex'), isTrue);
+      expect(
+        log,
+        contains(
+          'Older files are not deleted: a download failed or was stopped.',
+        ),
+      );
+    });
+  });
 
   test('safe_name', () {
     expect(safeName('a/b/c.hex'), 'c.hex');
