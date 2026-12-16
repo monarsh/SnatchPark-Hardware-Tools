@@ -54,6 +54,10 @@ Full flashes OK: 5 of 20 (tests 1, 2+3, and the flash again of 4, 5, 6).
 5 again (rc11, 2026-12-16): power off during the Application write: "status 0x16: SWD DP error" +
 "The board does not answer on SWD ..." + "erase started" note. Message: PASSED. Flash again (without
 Detect): all regions verified, "OK    Flash complete." Board starts (user). Full flashes OK: 6 of 20.
+6 again (rc11, 2026-12-16): cable out during Erase Chip: "The ST-LINK USB connection was lost" +
+"erase started" note. Message: PASSED. Flash again (without Detect, ST-LINK in DFU after the replug):
+metadata before empty, all regions verified, "OK    Flash complete." Board start: not yet confirmed.
+Tests 1-6 PASSED (recovery and messages). Open: test 7 (Clear Log), the rest of the 20 full flashes.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
