@@ -81,7 +81,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc22` (2026-12-16, user: "increase windows height to make flash selected region button
+- Latest: `v1.1.0-rc23` (2026-12-16, user: "rename flasher app from SnatchPark_Mainboard_Flasher_Flutter to
+  SnatchPark_Mainboard_Flasher"): `PKG_BASE` in `build.yml` and the release notes (sections
+  "Flasher (desktop)", "Flasher (Android)"). Program names, app id and store unchanged.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc23".
+- `v1.1.0-rc22` (2026-12-16, user: "increase windows height to make flash selected region button
   visible clearly without scrolling down"): measured with Roboto at 1280 wide: button text bottom
   718 px, so 720 hid it. `windows/runner/main.cpp`: 1280x960 (outer), clamped to the work area
   (SPI_GETWORKAREA / DPI). `linux/runner/my_application.cc`: 1280x920 (content), clamped to the

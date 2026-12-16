@@ -10,8 +10,8 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 - Windows and Linux: `list.csv` and `Config_Files` are in the program folder. Load another CSV with Load CSV. Change the folder with the folder button.
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
-## Flasher (Flutter, desktop)
-Files: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-<platform>`
+## Flasher (desktop)
+Files: `SnatchPark_Mainboard_Flasher-{TAG}-<platform>`
 
 Each package has the Flasher, STM32_Programmer_CLI and README.txt. You do not need to install STM32CubeProgrammer.
 Tested on a real board on Windows and Linux (flash, erase, recovery, log).
@@ -21,8 +21,8 @@ Tested on a real board on Windows and Linux (flash, erase, recovery, log).
 - First use: click "Download Firmwares" (API key needed). It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs. Older firmware files are deleted. The files are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
 - `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
 
-## Flasher (Flutter, Android)
-File: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-Android.apk`
+## Flasher (Android)
+File: `SnatchPark_Mainboard_Flasher-{TAG}-Android.apk`
 
 Flashes the mainboard from a phone with an ST-LINK/V2 and a USB OTG cable. No PC and no STM32_Programmer_CLI.
 Tested on the 4 Inch (STM32F407) and 10 Inch (STM32F42x) boards.

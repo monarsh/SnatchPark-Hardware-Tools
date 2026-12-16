@@ -239,7 +239,7 @@ jobs:
           echo "PKG_TAG=$TAG" >> "$GITHUB_ENV"
           case "${{ matrix.app }}" in
             config_generator) echo "PKG_BASE=SnatchPark_Mainboard_Config_Generator" >> "$GITHUB_ENV" ;;
-            flasher) echo "PKG_BASE=SnatchPark_Mainboard_Flasher_Flutter" >> "$GITHUB_ENV" ;;
+            flasher) echo "PKG_BASE=SnatchPark_Mainboard_Flasher" >> "$GITHUB_ENV" ;;
           esac
 
       # Release key from GitHub secrets. The build stops without it (no debug-signed APK).
