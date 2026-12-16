@@ -38,8 +38,8 @@ Results (rc9): 1. OK (user, 2026-12-16).
    complete." Board start: not yet confirmed.
 5. Recovery OK (2026-12-16, 10 Inch, Normal): power off during the Application write: "Write
    0x40023C10 failed (ST-LINK status 0x16)" + "erase started" note. Power on, Detect, flash again:
-   all regions verified, "OK    Flash complete." Message gap: no "no power now" line (the ST-LINK
-   still read a voltage, about 3 V, from the ST-LINK side). Fix in `v1.1.0-rc10`: SWD status names,
+   all regions verified, "OK    Flash complete." Message gap: no "no power now" line (the voltage
+   read after the error was 1.6 V or more; the cause is not known). Fix in `v1.1.0-rc10`: SWD status names,
    `StlinkSwdError`, line "The board does not answer on SWD ...", voltage read up to 3 times.
    Board start: not yet confirmed.
 

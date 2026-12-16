@@ -83,7 +83,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
 - Latest: `v1.1.0-rc10` (2026-12-16, after phase 6d test 5): SWD status names in the log
   (`StlinkSwdError`), line "The board does not answer on SWD ..." after an SWD error, voltage read up
-  to 3 times. Tag by `tag-release.yml` from commit "Release v1.1.0-rc10". Publish: pending.
+  to 3 times. Tag by `tag-release.yml` from commit "Release v1.1.0-rc10".
+  Tag run 49713539057: all jobs passed. Published 2026-12-16 04:05 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc9` (2026-12-15, user: "start phase 6d. Add clear log button too"): failure
   recovery (cable out, power off: clear errors, first error kept, clean new run), Under Reset flash
   size fix, Clear Log. See "Phase 6d status" in `PLAN_Flutter.md` (code and test list).
