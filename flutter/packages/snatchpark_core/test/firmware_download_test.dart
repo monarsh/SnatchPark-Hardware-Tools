@@ -49,6 +49,20 @@ String crcHex(List<int> b) =>
     '0x${crc16Modbus(b).toRadixString(16).toUpperCase().padLeft(4, '0')}';
 
 void main() {
+  test(
+    'server base: FLASHER_API.md path /mbfirmware, old default path changed',
+    () {
+      expect(defaultFirmwareUrl, 'https://fware.snatchpark.com/mbfirmware');
+      expect(serverBase(''), defaultFirmwareUrl);
+      expect(
+        serverBase('https://fware.snatchpark.com/firmware/'),
+        defaultFirmwareUrl,
+      );
+      expect(serverBase('http://127.0.0.1:8080/'), 'http://127.0.0.1:8080');
+      expect(httpMessages[502], contains('S3'));
+    },
+  );
+
   final app = utf8.encode('application bytes');
   final boot = utf8.encode('bootloader bytes');
 

@@ -139,9 +139,7 @@ class FlasherState extends ChangeNotifier {
   bool writeFailed = false;
   CliProgrammer? _programmer;
 
-  String get serverUrl => (prefs.getString('server/url') ?? '').trim().isEmpty
-      ? defaultFirmwareUrl
-      : prefs.getString('server/url')!.trim().replaceFirst(RegExp(r'/+$'), '');
+  String get serverUrl => serverBase(prefs.getString('server/url') ?? '');
   String get apiKey => prefs.getString('server/key') ?? '';
 
   Future<void> setServer(String url, String key) async {

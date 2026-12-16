@@ -1,7 +1,7 @@
 /// Download firmware files and internal config HEX files from the SnatchPark OTA server.
 /// Same rules as the Python `firmware_download.py`.
 ///
-/// API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
+/// API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
 ///   GET `<base>/api/flasher/firmwares`            list of all files, newest first
 ///   GET `<base>/api/flasher/firmwares/<id>/file`  one file (X-Firmware-SHA256 header)
 ///   GET `<base>/api/flasher/configs`              list of the pole configs
@@ -19,7 +19,17 @@ import 'package:crypto/crypto.dart';
 import '../crc16.dart';
 import 'firmware_file.dart';
 
-const defaultFirmwareUrl = 'https://fware.snatchpark.com/firmware';
+/// FLASHER_API.md: production base is /mbfirmware. The old path /firmware answers 308 to it.
+const defaultFirmwareUrl = 'https://fware.snatchpark.com/mbfirmware';
+const oldFirmwareUrl = 'https://fware.snatchpark.com/firmware';
+
+/// The base URL to use: empty gives the default, the old default path is changed to /mbfirmware.
+String serverBase(String url) {
+  final u = url.trim().replaceFirst(RegExp(r'/+$'), '');
+  if (u.isEmpty || u == oldFirmwareUrl) return defaultFirmwareUrl;
+  return u;
+}
+
 const downloadUserAgent = 'SnatchPark-Mainboard-Flasher';
 
 /// Server data kept in firmware_index.json for each file.
@@ -34,6 +44,7 @@ const httpMessages = <int, String>{
   404: 'no firmware with this id, or its file is missing on the server',
   429: 'too many wrong keys from this address. Wait 15 minutes',
   500: 'the file on the server does not match its checksum',
+  502: 'the server could not read the file from S3. Try again',
 };
 
 class DownloadError implements Exception {

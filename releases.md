@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc13 (2026-12-16)
+- Flasher (PySide6 and Flutter): the download server is now `https://fware.snatchpark.com/mbfirmware`,
+  as in FLASHER_API.md. The old path `/firmware` worked only through a 308 redirect. A saved server
+  URL with the old default path changes to the new path.
+- HTTP 502 now has a message: "the server could not read the file from S3. Try again".
+
 ## v1.1.0-rc12 (2026-12-16)
 - Flasher (Flutter, Android): production APK (phase 7). Phase 6d passed on the 4 Inch and 10 Inch
   boards: 20 of 20 full flashes, and the flash after a cable out or a power off.

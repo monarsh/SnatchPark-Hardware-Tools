@@ -431,7 +431,7 @@ class MainWindow(QMainWindow):
         return key
 
     def server_url(self):
-        return (self.settings.value("server/url", "") or fwdl.BASE_URL).rstrip("/")
+        return fwdl.server_base(self.settings.value("server/url", ""))
 
     def api_key_dialog(self):
         """Config > Server Settings: server URL and API key for "Download Firmwares"."""

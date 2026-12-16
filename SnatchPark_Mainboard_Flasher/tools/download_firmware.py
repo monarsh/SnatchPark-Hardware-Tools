@@ -5,7 +5,7 @@ Usage:
   SNATCHPARK_FLASHER_KEY=spf_... python3 tools/download_firmware.py [FOLDER]
   FOLDER default: the encrypted firmware store of this PC (firmware_store.py), as the Flasher.
   Files are saved encrypted (<name>.spf) in any FOLDER.
-  SNATCHPARK_FIRMWARE_URL changes the server (default https://fware.snatchpark.com/firmware).
+  SNATCHPARK_FIRMWARE_URL changes the server (default https://fware.snatchpark.com/mbfirmware).
 
 Same rules as the "Download Firmwares" button: the server file name is kept, a
 file with the same name is overwritten, other files stay.

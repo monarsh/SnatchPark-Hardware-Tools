@@ -1,6 +1,6 @@
 """Download all firmware files from the SnatchPark OTA server into the firmware store.
 
-API (see SnatchPark_Mainboard_OTA_Update/docs/FLASHER_API.md):
+API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
   GET <base>/api/flasher/firmwares            list of all files, newest first
   GET <base>/api/flasher/firmwares/<id>/file  one file (X-Firmware-SHA256 header)
 Every request sends "Authorization: Bearer spf_...".
@@ -28,7 +28,17 @@ from pathlib import Path
 
 import firmware_store as store
 
-BASE_URL = os.environ.get("SNATCHPARK_FIRMWARE_URL", "https://fware.snatchpark.com/firmware")
+# FLASHER_API.md: production base is /mbfirmware. The old path /firmware answers 308 to it.
+OLD_BASE_URL = "https://fware.snatchpark.com/firmware"
+BASE_URL = os.environ.get("SNATCHPARK_FIRMWARE_URL", "https://fware.snatchpark.com/mbfirmware")
+
+
+def server_base(url):
+    """The base URL to use: the old default path is changed to /mbfirmware."""
+    u = (url or "").strip().rstrip("/")
+    if not u:
+        return BASE_URL.rstrip("/")
+    return "https://fware.snatchpark.com/mbfirmware" if u == OLD_BASE_URL else u
 INDEX_NAME = "firmware_index.json"
 CONFIG_DIR = "InternalConfigs"
 USER_AGENT = "SnatchPark-Mainboard-Flasher"
@@ -41,6 +51,7 @@ HTTP_MESSAGES = {
     404: "no firmware with this id, or its file is missing on the server",
     429: "too many wrong keys from this address. Wait 15 minutes",
     500: "the file on the server does not match its checksum",
+    502: "the server could not read the file from S3. Try again",
 }
 
 
