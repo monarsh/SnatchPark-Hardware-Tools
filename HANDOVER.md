@@ -83,7 +83,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
 - Latest: `v1.1.0-rc12` (2026-12-16, user: "start phase 7"): Android production APK: release notes
   section "Flasher (Flutter, Android)", no "test build" text, phase comments removed. See "Phase 7
-  status" in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc12". Publish: pending.
+  status" in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc12".
+  Tag run 49739907312: all jobs passed. Published 2026-12-16 07:11:27 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc11` (2026-12-16, after phase 6d test 6): cable out is found also when Android
   removes the ST-LINK late (device list checked up to 1 s); other USB errors end with "Check the USB
   OTG cable and the ST-LINK." Tag by `tag-release.yml` from commit "Release v1.1.0-rc11".
