@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc16 (2026-12-16)
+- Config Generator: the PySide6 version (the "Fallback" package) is removed. Use the Flutter Config
+  Generator (Android, Windows, Linux). The bash and .bat scripts stay in the repository
+  (`SnatchPark_Mainboard_Config_Generator`), with no release package.
+- The PySide6 Flasher stays until the desktop Flutter Flasher passes a real board flash.
+
 ## v1.1.0-rc15 (2026-12-16)
 - Flasher (PySide6 and Flutter): Download Firmwares gets only the 5 newest versions of each kind
   (Bootloader, Update, Application) for each board (4 Inch, 10 Inch LCD) and, for Application,

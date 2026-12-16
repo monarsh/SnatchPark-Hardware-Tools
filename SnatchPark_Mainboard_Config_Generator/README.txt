@@ -1,24 +1,11 @@
 SnatchPark Mainboard Config Generator
 =====================================
 
-Use the GUI or the scripts. Both give the same output.
-Both read list.csv in this folder and write to the Config_Files folder.
+The bash scripts here are the fallback of the Flutter Config Generator
+(the PySide6 GUI was removed in v1.1.0-rc16). They read list.csv in this
+folder and write to the Config_Files folder.
 
 1. Edit list.csv (one row for each pole). Keep the header row.
-
-
-GUI
----
-Windows: double-click SnatchPark_Mainboard_Config_Generator.exe
-Linux:   ./SnatchPark_Mainboard_Config_Generator
-macOS:   double-click SnatchPark_Mainboard_Config_Generator.app
-         (first time: see "macOS first start" below)
-
-  Tab "SD Card Config"           list.csv -> Config_Files/config-<PoleID>.txt
-                                 "Generate Config Files" also saves the table to list.csv.
-  Tab "Internal Config"          config-*.txt files -> Intel HEX (one file or many)
-                                 Uses the SD Card Output Directory: loads config-*.txt
-                                 when the tab opens and writes the .hex files there.
 
 
 Scripts
@@ -38,17 +25,6 @@ macOS:   install bash 4 or newer one time (brew install bash, from brew.sh),
     ./SnatchPark_Mainboard_Internal_Config_Generator.sh [-y] [-a ADDR] [-o DIR] [FILE|DIR ...]
       -a  base address (default 0x08004000)
       FILE|DIR  config files or folders (default Config_Files)
-
-
-macOS first start (one time)
-----------------------------
-The program is not signed by Apple. macOS blocks it, or runs it from a
-temporary copy that does not see the files next to it. After you unzip:
-  1. Open Terminal.
-  2. Type: xattr -dr com.apple.quarantine  (with a space at the end)
-  3. Drag the unzipped folder into the Terminal window. Press Enter.
-  4. Double-click the .app.
-Use the package for your Mac: AppleSilicon = M1 or newer, Intel = older Macs.
 
 
 Output

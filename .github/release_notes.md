@@ -10,13 +10,6 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 - Windows and Linux: `list.csv` and `Config_Files` are in the program folder. Load another CSV with Load CSV. Change the folder with the folder button.
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
-## Config Generator Fallback (PySide6 + bash scripts)
-Files: `SnatchPark_Mainboard_Config_Generator-Fallback-{TAG}-<platform>`
-
-Use it if the Flutter app fails. Each package has the GUI and the bash scripts. See README.txt.
-- Windows: unzip. Run the .exe (GUI) or the .bat files (need Git Bash).
-- Linux: untar. Run `./SnatchPark_Mainboard_Config_Generator` (GUI) or the .sh files.
-
 ## Flasher (PySide6)
 Files: `SnatchPark_Mainboard_Flasher-{TAG}-<platform>`
 

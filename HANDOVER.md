@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc15` (2026-12-16, user: "download firmwares only 5 newest latest for bootloader,
+- Latest: `v1.1.0-rc16` (2026-12-16, user: "since flutter version has completed, remove pyside6
+  version. both version config and flasher"; answers: "Flasher after a test", "Keep the scripts"):
+  PySide6 Config Generator GUI removed (files and CI job `build`, release notes "Fallback" section).
+  Scripts, list.csv and README.txt stay (fixture reference for `tools/make_fixtures.py`).
+  OPEN: remove the PySide6 Flasher (`SnatchPark_Mainboard_Flasher`, CI job `flasher`) after the user's
+  first real board flash with the desktop Flutter Flasher passes. Note: tools/make_flow_fixture.py and
+  make_fixtures.py use the Python `flasher_core.py`: keep the fixtures (or move the Python core to
+  tools/) when the Flasher folder goes. Tag by `tag-release.yml` from commit "Release v1.1.0-rc16". Publish: pending.
+- `v1.1.0-rc15` (2026-12-16, user: "download firmwares only 5 newest latest for bootloader,
   update and application", "configs download all"; answers: "5 versions per board", "Delete them"):
   `newestFirmwares` (Dart) / `newest_firmwares` (Python): group = kind + display_type + system, the 5
   highest version numbers (same number: newer upload), all formats of a kept version. After the

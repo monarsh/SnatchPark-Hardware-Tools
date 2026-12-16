@@ -1,5 +1,10 @@
 # Handover — SnatchPark Mainboard Config Generator
 
+**2026-12-16 (v1.1.0-rc16): the PySide6 GUI is removed (user: "remove pyside6 version"). This folder
+keeps only the bash/.bat scripts, `list.csv` and `README.txt` (user: "Keep the scripts"). They are the
+reference for the Flutter Config Generator fixtures (`tools/make_fixtures.py`). No release package.
+The GUI is in the Flutter app `flutter/apps/config_generator`. The text below is history.**
+
 Date: 2026-12-01, updated 2026-12-02 (Flutter phase 3).
 Repo: `git@github.com:monarsh/SnatchPark-Hardware-Tools.git` (private), branch `main`.
 Local folder: `~/SnatchPark/SnatchPark RnD/Codes/SnatchPark Hardware Tools` (renamed from `SnatchPark Tools`).

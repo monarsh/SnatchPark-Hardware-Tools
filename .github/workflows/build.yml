@@ -61,148 +61,6 @@ jobs:
               --title "SnatchPark Hardware Tools $GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md"
           fi
 
-  build:
-    name: Config Generator (${{ matrix.label }})
-    needs: [draft]
-    if: ${{ !cancelled() && needs.draft.result != 'failure' }}
-    permissions:
-      contents: write
-    runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # label = package name suffix. macOS: one build per CPU (no universal2 build).
-        include:
-          - { os: ubuntu-latest, label: Linux, container: "ubuntu:22.04" }
-          - { os: windows-latest, label: Windows }
-    defaults:
-      run:
-        shell: bash
-        working-directory: SnatchPark_Mainboard_Config_Generator
-    steps:
-      # Linux jobs run in an ubuntu:22.04 container (glibc 2.35, so the Linux packages run on older
-      # Linux PCs). Windows: put Git Bash, 7-Zip and the GitHub CLI first on the job PATH ("bash" may
-      # be WSL), and add jq and an unzip shim for flutter-action.
-      - name: Windows tools on PATH
-        if: runner.os == 'Windows'
-        shell: powershell
-        working-directory: ${{ github.workspace }}
-        run: |
-          $dirs = 'C:\Program Files\Git\bin', 'C:\Program Files\Git\usr\bin', 'C:\Program Files\7-Zip', 'C:\Program Files\GitHub CLI'
-          foreach ($d in $dirs) { if (Test-Path $d) { Add-Content -Path $env:GITHUB_PATH -Value $d } else { Write-Output "::warning::Not found: $d" } }
-          # flutter-action needs jq. Keep one copy in the runner tool cache.
-          $jq = Join-Path $env:RUNNER_TOOL_CACHE 'jq'
-          if (-not (Test-Path "$jq\jq.exe")) {
-            New-Item -ItemType Directory -Force -Path $jq | Out-Null
-            Invoke-WebRequest -UseBasicParsing -Uri 'https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-windows-amd64.exe' -OutFile "$jq\jq.exe"
-          }
-          # flutter-action also runs "unzip", which Git Bash does not have. This shim uses 7-Zip.
-          $shim = @'
-          #!/usr/bin/env bash
-          # unzip shim for CI: unzip [-q] [-o] FILE [-d DIR]  ->  7z x
-          dir=.; file=
-          while [ $# -gt 0 ]; do case "$1" in -d) dir=$2; shift 2;; -*) shift;; *) file=$1; shift;; esac; done
-          exec 7z x -y -bso0 -bsp0 "-o$dir" "$file"
-          '@
-          $shim = $shim -replace "`r", ''   # bash needs LF line ends
-          [IO.File]::WriteAllText("$jq\unzip", $shim)
-          Add-Content -Path $env:GITHUB_PATH -Value $jq
-
-      - name: Container setup
-        if: runner.os == 'Linux'
-        working-directory: ${{ github.workspace }}
-        run: |
-          [ -f /.dockerenv ] || exit 0   # not in a container (Windows runner): nothing to do
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends git curl ca-certificates sudo jq unzip zip xz-utils p7zip-full file python3 build-essential libgl1 libegl1 libxkbcommon0 libxkbcommon-x11-0 libfontconfig1 libfreetype6 libdbus-1-3 libglib2.0-0 libx11-xcb1 libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0 libxcb-xinerama0 libxcb-xkb1 libxrender1 libxi6 libsm6 libice6 binutils >/dev/null
-          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg -o /usr/share/keyrings/githubcli-archive-keyring.gpg
-          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" > /etc/apt/sources.list.d/github-cli.list
-          apt-get update -qq && apt-get install -y -qq gh >/dev/null
-          git config --global --add safe.directory '*'
-
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        if: runner.os == 'macOS'
-        with:
-          python-version: "3.12"
-
-      # Windows and Linux: uv gets a standalone Python 3.12 and a venv (.venv, on PATH). No installer.
-      # Linux: the setup-python build needs glibc 2.38+ and does not run in the ubuntu:22.04 container.
-      - uses: astral-sh/setup-uv@v6
-        if: runner.os != 'macOS'
-        with:
-          python-version: "3.12"
-          activate-environment: true
-
-      - name: Install dependencies
-        run: |
-          # uv venv has no pip: use "uv pip" there. Linux container: the setup-python launchers point to
-          # the host tool cache path, so run pip with "python -m".
-          PIP="python -m pip"; [ -n "$VIRTUAL_ENV" ] && command -v uv >/dev/null && PIP="uv pip"
-          $PIP install "PySide6==6.11.2" "pyinstaller==6.22.2" "cryptography==51.0.1"
-          # macOS: PyInstaller needs Pillow to make the .icns icon from icon.ico.
-          if [ "$RUNNER_OS" == "macOS" ]; then $PIP install "pillow==11.3.0"; fi
-
-      - name: Set version
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V=${GITHUB_REF_NAME#v}; else V=dev-${GITHUB_SHA::7}; fi
-          echo "VERSION = \"$V\"" > _version.py
-          cat _version.py
-
-      - name: Build
-        run: python -m PyInstaller --noconfirm --clean SnatchPark_Mainboard_Config_Generator.spec
-
-      # One package: GUI binary + bash scripts + .bat + list.csv + README.
-      - name: Package
-        run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then VER=$GITHUB_REF_NAME; else VER=${GITHUB_SHA::7}; fi
-          # PySide6 GUI + bash scripts: the fallback for the Flutter Config Generator.
-          PKG=SnatchPark_Mainboard_Config_Generator-Fallback-$VER-${{ matrix.label }}
-          mkdir -p "package/$PKG"
-          if [ "$RUNNER_OS" == "macOS" ]; then
-            cp -R dist/*.app list.csv README.txt *.sh "package/$PKG/"
-          else
-            cp dist/* list.csv README.txt *.sh *.bat "package/$PKG/"
-          fi
-          chmod +x "package/$PKG/"*.sh
-          cd package
-          if [ "$RUNNER_OS" == "Windows" ]; then
-            7z a -tzip "$PKG.zip" "$PKG" >/dev/null
-          elif [ "$RUNNER_OS" == "macOS" ]; then
-            # ditto keeps the .app symlinks and permissions.
-            ditto -c -k --keepParent "$PKG" "$PKG.zip"
-          else
-            chmod +x "$PKG/SnatchPark_Mainboard_Config_Generator"
-            tar -czf "$PKG.tar.gz" "$PKG"
-          fi
-          ls -l
-
-      # Tag build: upload to the draft release (release files do not use the artifact quota).
-      # Other builds: see "Upload artifact".
-      - name: Upload to the draft release
-        if: startsWith(github.ref, 'refs/tags/v')
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          shopt -s nullglob
-          FILES=(package/*.zip package/*.tar.gz)
-          [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
-          for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
-
-      # Builds without a tag: GitHub artifact, kept 7 days (public repo: no storage cost).
-      - name: Upload artifact
-        if: ${{ !startsWith(github.ref, 'refs/tags/v') }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ github.job }}-${{ strategy.job-index }}
-          path: SnatchPark_Mainboard_${{ github.job == 'build' && 'Config_Generator' || 'Flasher' }}/package/*.*
-          retention-days: 7
-          if-no-files-found: error
-
   flasher:
     name: Flasher (${{ matrix.label }})
     needs: [draft]
@@ -385,7 +243,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ${{ github.job }}-${{ strategy.job-index }}
-          path: SnatchPark_Mainboard_${{ github.job == 'build' && 'Config_Generator' || 'Flasher' }}/package/*.*
+          path: SnatchPark_Mainboard_Flasher/package/*.*
           retention-days: 7
           if-no-files-found: error
 
@@ -709,7 +567,7 @@ jobs:
   release:
     name: Publish GitHub Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [draft, build, flasher, flutter-test, flutter-build]
+    needs: [draft, flasher, flutter-test, flutter-build]
     runs-on: ubuntu-latest
     container: ubuntu:22.04
     permissions:
