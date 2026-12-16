@@ -86,8 +86,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   again: remove the "#" and the release notes line "no package in this release".
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc21". Tag run 49776462429: all passed.
   Published 2026-12-16 10:44 UTC (pre-release, 6 files). Tag on GitHub and Bitbucket.
-  rc18 published after a rerun. rc19 and rc20 (built with macOS) waited for macOS runners: drafts
-  until their macOS jobs pass (rerun-failed-jobs), else they stay drafts (rc21 has all their changes).
+  rc18 published after a rerun (macOS runner). rc19 published 10:47 UTC (12 files). rc20: Android
+  jobs failed (Gradle plugin download error), rerun passed, published 10:54 UTC (8 files).
 - `v1.1.0-rc20` (2026-12-16, user: "Desktop Flutter Flasher testing 1. ok ... 7. ok"):
   desktop Flasher PASSED, so (decision rc16 "Flasher after a test") the PySide6 Flasher GUI is removed:
   `SnatchPark_Mainboard_Flasher.py`, `.spec`, icons, CI job `flasher` (release needs draft,
