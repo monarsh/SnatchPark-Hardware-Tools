@@ -2,12 +2,14 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 7 status (2026-12-16) — code done, user check open
+## Phase 7 status (2026-12-16) — PASSED
 User: "start phase 7". `v1.1.0-rc12`: release notes section "Flasher (Flutter, Android)" (install
 and use steps, no "test build"), phase comments removed from the app code, README updated. The APK
 was already release-signed (secrets ANDROID_KEYSTORE_*) and its versionCode is the run number.
 User check: install rc12 over rc11 (update keeps the files), Download Firmwares not needed again,
 one full flash, board starts. Then phase 7 PASSED; the production release comes when the user asks.
+Result (user, 2026-12-16): rc17 (V8.8.0 Application_GatedANPR, System Gated/ANPR) flash OK, board
+starts. Phase 7 PASSED. All Flutter phases (0-7) are done for Android.
 
 ## Phase 6d status (2026-12-16) — PASSED
 Code in `v1.1.0-rc9` (user: "start phase 6d. Add clear log button too"):
