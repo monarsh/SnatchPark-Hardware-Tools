@@ -4,8 +4,8 @@
 /// API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
 ///   GET `<base>/api/flasher/firmwares`            list of all files, newest first
 ///   GET `<base>/api/flasher/firmwares/<id>/file`  one file (X-Firmware-SHA256 header)
-///   GET `<base>/api/flasher/configs`              list of the pole configs
-///   GET `<base>/api/flasher/configs/<pole>/hex`   `InternalConfig-<pole>.hex` (X-Config-CRC16)
+///   GET `<base>/api/flasher/configs`              list of the mainboard configs (`mb_id`)
+///   GET `<base>/api/flasher/configs/<mb_id>/hex`  `InternalConfig-<mb_id>.hex` (X-Config-CRC16)
 /// Every request sends "Authorization: Bearer spf_...".
 ///
 /// Pure Dart: the app gives the HTTP transport and the folder (see [HttpTransport], [FileStore]).
@@ -259,7 +259,7 @@ Future<DownloadCount> downloadAll(
   return DownloadCount(downloaded, same, failed);
 }
 
-/// Download the internal config HEX of every pole into [folder] `(InternalConfig-<pole>.hex).`
+/// Download the internal config HEX of every mainboard (Mainboard ID `mb_id`) into [folder] `(InternalConfig-<mb_id>.hex).`
 /// Only HEX files (no `config-<ID>.txt).` A file with the same bytes is not written again.
 Future<DownloadCount> downloadConfigs(
   HttpTransport http,
@@ -280,18 +280,19 @@ Future<DownloadCount> downloadConfigs(
     }
     progress?.call(n - 1, items.length);
     final cfg = items[n - 1];
-    final raw = cfg is Map ? cfg['pole_id'] : null;
-    final pole = raw == null ? '' : '$raw'.trim();
-    if (pole.isEmpty || safeName(pole) != pole) {
-      log('SKIP  config without a valid pole_id: $cfg');
+    // Server v2.0.0+: mb_id (Mainboard ID). Older servers: pole_id.
+    final raw = cfg is Map ? (cfg['mb_id'] ?? cfg['pole_id']) : null;
+    final mbId = raw == null ? '' : '$raw'.trim();
+    if (mbId.isEmpty || safeName(mbId) != mbId) {
+      log('SKIP  config without a valid mb_id: $cfg');
       failed++;
       continue;
     }
-    final name = 'InternalConfig-$pole.hex';
+    final name = 'InternalConfig-$mbId.hex';
     try {
       final a = await _get(
         http,
-        '${_strip(base)}/api/flasher/configs/${Uri.encodeComponent(pole)}/hex',
+        '${_strip(base)}/api/flasher/configs/${Uri.encodeComponent(mbId)}/hex',
         key,
       );
       final crc = a.headers['x-config-crc16'];

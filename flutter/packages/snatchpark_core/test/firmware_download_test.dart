@@ -219,35 +219,38 @@ void main() {
     );
   });
 
-  test('download_configs: HEX only, CRC, SAME, SKIP', () async {
-    final hex = utf8.encode(':020000040800F2\n:00000001FF\n');
-    final s = FakeServer()
-      ..json('/firmware/api/flasher/configs', [
-        {'pole_id': 2016},
-        {'pole_id': '2017'},
-        {'pole_id': '../x'},
-        {'pole_id': null},
-        'junk',
-      ])
-      ..file('/firmware/api/flasher/configs/2016/hex', hex, {
-        'x-config-crc16': crcHex(hex),
-      })
-      ..file('/firmware/api/flasher/configs/2017/hex', hex, {
-        'x-config-crc16': '0x0001',
-      });
-    final store = MemoryStore();
-    final log = <String>[];
-    final r = await downloadConfigs(s, 'k', store, base: base, log: log.add);
-    expect([r.downloaded, r.same, r.failed], [1, 0, 4]);
-    expect(store.files.keys, ['InternalConfig-2016.hex']);
-    expect(s.asked.where((p) => p.endsWith('/txt')), isEmpty);
-    expect(
-      log,
-      contains('FAIL  InternalConfig-2017.hex: CRC16 does not match'),
-    );
-    final r2 = await downloadConfigs(s, 'k', store, base: base, log: log.add);
-    expect([r2.downloaded, r2.same], [0, 1]);
-  });
+  test(
+    'download_configs: mb_id (old server: pole_id), HEX only, CRC, SAME, SKIP',
+    () async {
+      final hex = utf8.encode(':020000040800F2\n:00000001FF\n');
+      final s = FakeServer()
+        ..json('/firmware/api/flasher/configs', [
+          {'mb_id': 2016},
+          {'pole_id': '2017'},
+          {'mb_id': '../x'},
+          {'mb_id': null},
+          'junk',
+        ])
+        ..file('/firmware/api/flasher/configs/2016/hex', hex, {
+          'x-config-crc16': crcHex(hex),
+        })
+        ..file('/firmware/api/flasher/configs/2017/hex', hex, {
+          'x-config-crc16': '0x0001',
+        });
+      final store = MemoryStore();
+      final log = <String>[];
+      final r = await downloadConfigs(s, 'k', store, base: base, log: log.add);
+      expect([r.downloaded, r.same, r.failed], [1, 0, 4]);
+      expect(store.files.keys, ['InternalConfig-2016.hex']);
+      expect(s.asked.where((p) => p.endsWith('/txt')), isEmpty);
+      expect(
+        log,
+        contains('FAIL  InternalConfig-2017.hex: CRC16 does not match'),
+      );
+      final r2 = await downloadConfigs(s, 'k', store, base: base, log: log.add);
+      expect([r2.downloaded, r2.same], [0, 1]);
+    },
+  );
 
   test('DirectoryStore writes and reads', () async {
     final tmp = await Directory.systemTemp.createTemp('fw');

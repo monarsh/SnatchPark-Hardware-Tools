@@ -81,7 +81,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc13` (2026-12-16, user asked if the download follows FLASHER_API.md of
+- Latest: `v1.1.0-rc14` (2026-12-16, user: "flasher api has changed. update"): OTA server
+  v2.0.0-rc.1 (monarsh/Mainboard-OTA-Firmware commit 8b5c556) renamed pole to mainboard: config list
+  field `mb_id` (was `pole_id`; the `?pole_id=` filter gives 400). Both Flashers read `mb_id`, then
+  `pole_id` (older server). The Flashers send no config filter. Tag by `tag-release.yml` from commit
+  "Release v1.1.0-rc14". Publish: pending.
+- `v1.1.0-rc13` (2026-12-16, user asked if the download follows FLASHER_API.md of
   monarsh/Mainboard-OTA-Firmware): base URL `/mbfirmware` (was `/firmware`, 308 redirect), old saved
   default URL changed (`serverBase` / `server_base`), 502 message. Checked as before: list without
   filter (all kinds, formats, versions), SHA-256 of X-Firmware-SHA256 and of the list, CRC16, configs:

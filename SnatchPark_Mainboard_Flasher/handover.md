@@ -107,7 +107,7 @@ MCU: STM32F407ZG (ID 0x413) or STM32F427IG (ID 0x419). Other IDs are refused.
 - CLI search order: `STM32_PROGRAMMER_CLI` env, `<app dir>/STM32CubeProgrammer/bin`, PATH, default install.
 
 ## Firmware download (OTA server)
-- API: `monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md`. Base `https://fware.snatchpark.com/mbfirmware`
+- API: `monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md` (v2.0.0: configs by `mb_id`). Base `https://fware.snatchpark.com/mbfirmware`
   (env `SNATCHPARK_FIRMWARE_URL` changes it). `GET /api/flasher/firmwares`, `GET .../<id>/file`,
   header `Authorization: Bearer spf_...`.
 - "Download Firmwares" button (background `QThread`, `DownloadWorker`). Key asked one time and saved

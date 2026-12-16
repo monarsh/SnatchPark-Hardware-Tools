@@ -10,8 +10,8 @@ Other files in the folder stay. The server data of each file (kind, version,
 display type, ...) goes into firmware_index.json, so the flasher
 can list a file with any name under the correct region and board.
 
-Internal configs (HEX only): GET <base>/api/flasher/configs lists the pole configs,
-GET <base>/api/flasher/configs/<pole_id>/hex gives InternalConfig-<pole_id>.hex
+Internal configs (HEX only): GET <base>/api/flasher/configs lists the mainboard configs (mb_id),
+GET <base>/api/flasher/configs/<mb_id>/hex gives InternalConfig-<mb_id>.hex
 (X-Config-CRC16 header). They go into InternalConfigs.
 
 Since v1.1.0-rc4 the folder is the hidden, encrypted store (firmware_store.py): each file
@@ -203,9 +203,9 @@ def list_configs(key, base=BASE_URL):
 
 
 def download_configs(key, folder, base=BASE_URL, log=print, progress=None, should_stop=None):
-    """Download the internal config HEX of every pole into folder. Returns (downloaded, same, failed).
+    """Download the internal config HEX of every mainboard (mb_id) into folder. Returns (downloaded, same, failed).
 
-    Only InternalConfig-<pole_id>.hex is downloaded (no config-<ID>.txt).
+    Only InternalConfig-<mb_id>.hex is downloaded (no config-<ID>.txt).
     A file with the same bytes is not written again. Other files stay.
     """
     folder = Path(folder)
@@ -219,15 +219,18 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
             break
         if progress:
             progress(n - 1, len(items))
-        pole = cfg.get("pole_id") if isinstance(cfg, dict) else None
-        pole = "" if pole is None else str(pole).strip()
-        if not pole or safe_name(pole) != pole:
-            log(f"SKIP  config without a valid pole_id: {cfg!r}")
+        # Server v2.0.0+: mb_id (Mainboard ID). Older servers: pole_id.
+        mb = None
+        if isinstance(cfg, dict):
+            mb = cfg.get("mb_id") if cfg.get("mb_id") is not None else cfg.get("pole_id")
+        mb = "" if mb is None else str(mb).strip()
+        if not mb or safe_name(mb) != mb:
+            log(f"SKIP  config without a valid mb_id: {cfg!r}")
             failed += 1
             continue
-        name = f"InternalConfig-{pole}.hex"
+        name = f"InternalConfig-{mb}.hex"
         try:
-            body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{urllib.parse.quote(pole)}/hex", key)
+            body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{urllib.parse.quote(mb)}/hex", key)
             crc = headers.get("X-Config-CRC16")
             if crc and int(str(crc), 16) != crc16_modbus(body):
                 raise DownloadError("CRC16 does not match")

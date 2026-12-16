@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc14 (2026-12-16)
+- Flasher (PySide6 and Flutter): follows the new flasher API of the OTA server (v2.0.0, "pole" is now
+  "mainboard"). The config list gives the Mainboard ID in `mb_id`. The Flasher reads `mb_id` and
+  downloads `InternalConfig-<mb_id>.hex`. With an older server it still reads `pole_id`.
+  Without this change, Download Firmwares skipped every config of the new server.
+
 ## v1.1.0-rc13 (2026-12-16)
 - Flasher (PySide6 and Flutter): the download server is now `https://fware.snatchpark.com/mbfirmware`,
   as in FLASHER_API.md. The old path `/firmware` worked only through a 308 redirect. A saved server
