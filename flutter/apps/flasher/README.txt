@@ -1,0 +1,156 @@
+SnatchPark Mainboard Flasher
+============================
+
+Flashes the SnatchPark mainboard (STM32F407 / STM32F427) with an ST-LINK (SWD).
+The package has STM32_Programmer_CLI in the STM32CubeProgrammer folder.
+You do not need to install STM32CubeProgrammer.
+
+
+Flash map (default addresses)
+-----------------------------
+  Bootloader       0x08000000   16 KB   sector 0
+  Internal Config  0x08004000   16 KB   sector 1    (never erased)
+  Update           0x08008000  352 KB   sectors 2-6
+  Application      0x08060000  640 KB   sectors 7-11
+
+Sector 1 has the internal config and the application metadata:
+  0x08004000  config CRC16 (2 bytes, LE)        = Internal Config address - 4
+  0x08004002  config size (2 bytes, LE)         = Internal Config address - 2
+  0x08004004  config text (LF line ends)        = Internal Config address (editable)
+  0x08005000  application CRC16 (2 bytes, LE)  CRC-16/Modbus of the exact .bin
+  0x08005002  application size (4 bytes, LE)
+  0x08005006  application version (15 bytes, text with a null at the end)
+An erase removes the full sector. So the flasher reads sector 1, changes only the
+selected part, erases sector 1 and writes the full 16 KB back. The other part stays.
+Before the erase, the flasher checks the config CRC in the sector 1 read. If it is bad,
+it reads again. A good second read is used. The same bad data in 2 reads is the data on
+the board: the flash continues. 2 different bad reads: the flash stops, nothing is written.
+The sector 1 read and write files go to the Backups folder next to the program.
+The flasher deletes the Backups folder when you exit. If the last flash or erase
+failed, it asks first, so you can keep the backup to restore sector 1.
+
+The Internal Config address is editable (default 0x08004004). It must be a
+multiple of 4, inside sector 1, and not on the metadata (0x08005000-0x08005014).
+The config area ends at the metadata, or at the sector end if the config is
+after the metadata. An InternalConfig-<ID>.hex must start at the address - 4.
+
+You can change the start address of each region. Each region ends where the
+next one starts. A start address must be a sector start. "Default Setting"
+sets the values above (and 0x08004004 for the Internal Config) again. It ticks
+Bootloader, Update and Application, and unticks Internal Config. Each region erases only its own sectors.
+
+
+Use
+---
+Windows: double-click SnatchPark_Mainboard_Flasher.exe
+Linux:   ./SnatchPark_Mainboard_Flasher  (needs GTK 3)
+macOS:   double-click "SnatchPark Mainboard Flasher.app"
+         (first time: see "macOS first start" below)
+
+1. Connect the ST-LINK to the mainboard SWD port. Power the board.
+2. Click "Detect Board". When the flasher starts, no files are selected.
+   Detect Board sets Board from the MCU and selects the downloaded files
+   (see "Firmware store" below):
+     V<version>_Bootloader_<file name part>.<hex|bin>
+     V<version>_Update_<file name part>.<hex|bin>
+     V<version>_Application_<file name part>.<hex|bin>
+   Each region has a drop-down list with all versions in the folder, highest
+   version first. The highest version is selected. Select another version in
+   the list if you need it.
+   If "Detect Board" fails, set Mode to "Under Reset" and try again.
+3. Select System (Gated/ANPR or Baylock). It selects the Application file:
+     V<version>_Application_GatedANPR_<file name part>  (also the old name
+     V<version>_Application_<file name part>)
+     V<version>_Application_Baylock_<file name part>
+   Select Format (HEX or BIN). The files change to the new format.
+   You can also select other files with "Browse...".
+4. Untick the regions that you do not want to flash.
+   Internal Config: select InternalConfig-<ID>.hex in the drop-down list.
+   The list shows the downloaded internal configs (from "Download Firmwares"). Nothing is selected at start. "Browse..." selects
+   another config-<ID>.txt or InternalConfig-<ID>.hex (from the Config Generator).
+   Application: the version comes from the file name (V7.1.2_... -> 7.1.2).
+   The flasher always writes the CRC16, size and version at 0x08005000 with
+   the Application. A file name with no version cannot be flashed.
+5. Click "Flash Selected Regions".
+
+The release package has no firmware files. Click "Download Firmwares" first
+(it needs the flasher API key).
+
+Firmware store: the downloaded files are encrypted (AES-256) in a hidden
+folder of the user, not next to the program:
+  Windows  %LOCALAPPDATA%\SnatchPark\Flasher\FirmwareFiles
+  Linux    ~/.local/share/SnatchPark/Flasher/FirmwareFiles
+  macOS    ~/Library/Application Support/SnatchPark/Flasher/FirmwareFiles
+Each file is <name>.spf. Only the Flasher on the same PC opens them: a copy on
+another PC does not open. For a flash, the Flasher writes plain copies to a
+temporary folder for STM32_Programmer_CLI and deletes them after the flash.
+"Browse..." still selects any .hex or .bin file (not encrypted).
+
+Download Firmwares: downloads the firmware files from the SnatchPark server
+(https://fware.snatchpark.com/mbfirmware) and the internal config of every mainboard
+(InternalConfig-<ID>.hex only, no .txt) into the firmware store. Each config is checked with its CRC16. The first
+time, it asks for the flasher API key (spf_...). An admin makes the key in
+Mainboard OTA Update: Settings > Mainboard flasher > New flasher key. Change the server URL
+or the key with the Server Settings button. The Default button sets the URL above
+again. Clear Key deletes the saved key.
+  - Files keep the server file name. A file with the same name is overwritten.
+  - Firmwares: the 5 newest versions of Bootloader, Update and Application
+    for each board (and system). Older firmware files are deleted from the
+    store, but only if all downloads passed.
+  - Internal configs: all.
+  - A file that is already the same (SHA-256) is not downloaded again.
+  - Each file is checked with its SHA-256 and CRC16 before it is saved.
+  - The server data of each file (type, version, display) goes into
+    firmware_index.json (encrypted too). So a server file with any name shows
+    in the correct list, with its version.
+  - After Detect Board, the lists show the new files.
+  - A FirmwareFiles folder next to the program (before v1.1.0-rc4) is not used.
+    Download the firmwares again, then delete that folder.
+
+Erase Chip: erases all sectors (Bootloader, Internal Config, metadata, Update,
+Application). Sector 1 is read to the Backups folder first. The board does not
+start until you flash it again.
+
+10 Inch LCD Version: the Internal Config row is off. This board reads its
+config from the SD card. The application metadata is still written.
+
+File checks:
+  .hex: all data must be inside the region.
+  .bin: written at the region start. The reset vector must be inside the region.
+  A file for STM32F407 cannot go to an STM32F427 board (and the other way).
+
+Boards:
+  4 Inch LCD Version    STM32F407ZGT (ID 0x413)   file name part STM32F407ZGT_4InchLCD
+  10 Inch LCD Version   STM32F427IGT (ID 0x419)   file name part STM32F427IGT_10InchLCD
+
+Keep the STM32CubeProgrammer folder next to the program.
+macOS: STM32CubeProgrammer and Backups are next to the .app.
+
+
+macOS first start (one time)
+----------------------------
+The program is not signed by Apple. macOS blocks it, or runs it from a
+temporary copy that does not see the files next to it. After you unzip:
+  1. Open Terminal.
+  2. Type: xattr -dr com.apple.quarantine  (with a space at the end)
+  3. Drag the unzipped folder into the Terminal window. Press Enter.
+  4. Double-click the .app.
+Use the package for your Mac: AppleSilicon = M1 or newer, Intel = older Macs.
+
+
+ST-LINK driver
+--------------
+Windows: if Windows does not find the ST-LINK, install the ST-LINK USB driver
+         (STSW-LINK009 from st.com).
+Linux:   to use the ST-LINK without sudo, copy the USB rules one time:
+           sudo cp STM32CubeProgrammer/Drivers/rules/*.rules /etc/udev/rules.d/
+           sudo udevadm control --reload-rules
+         Then plug the ST-LINK in again.
+macOS:   no driver. If an Apple Silicon Mac asks to install Rosetta, click Install.
+
+
+License
+-------
+STM32_Programmer_CLI is (c) STMicroelectronics, license SLA0048.
+See STM32CubeProgrammer/LICENSE_STM32CubeProgrammer.txt.
+Use it only with STMicroelectronics devices.

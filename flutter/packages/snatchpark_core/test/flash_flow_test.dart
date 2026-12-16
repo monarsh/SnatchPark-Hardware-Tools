@@ -1,5 +1,5 @@
 // Dart flash flow + CliProgrammer = PySide6 Flasher (tests/fixtures/flasher_flow, fake CLI).
-// The fixture is made by tools/make_flow_fixture.py (needs PySide6).
+// The fixture was made by tools/make_flow_fixture.py (PySide6 Flasher, removed in v1.1.0-rc20). It is frozen.
 @TestOn('linux || mac-os')
 library;
 

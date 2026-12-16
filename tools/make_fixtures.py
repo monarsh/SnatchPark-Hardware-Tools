@@ -133,7 +133,7 @@ def build(dest):
     flasher_fixtures.build(dest)
 
 
-# Made by tools/make_flow_fixture.py (needs PySide6): not built or checked here.
+# Made by the removed tools/make_flow_fixture.py (PySide6 Flasher, before v1.1.0-rc20): frozen, not built here.
 OWN_TOOL = ["flasher_flow"]
 
 

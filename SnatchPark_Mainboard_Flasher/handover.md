@@ -267,3 +267,9 @@ Same logic as `flasher_core.py` + `firmware_download.py`, in `flutter/packages/s
   decrypts store files into a temp folder for the CLI; `flash_done` and exit delete it.
 - Browse never starts in the store folder; tool tips show only the name of a store file.
 - Limit: the key is in the program. This stops copying and casual reading, not an expert.
+
+## v1.1.0-rc20 (2026-12-16): GUI removed
+- The desktop Flutter Flasher passed the user's real board tests (7 of 7). The PySide6 GUI
+  (SnatchPark_Mainboard_Flasher.py, .spec, icons), CI job `flasher` and tools/make_flow_fixture.py
+  are removed. README.txt moved to flutter/apps/flasher/README.txt (updated: System, 5 newest,
+  /mbfirmware, mb_id). The Python core and scripts stay (see README.txt in this folder).

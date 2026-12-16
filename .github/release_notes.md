@@ -10,25 +10,16 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 - Windows and Linux: `list.csv` and `Config_Files` are in the program folder. Load another CSV with Load CSV. Change the folder with the folder button.
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
-## Flasher (PySide6)
-Files: `SnatchPark_Mainboard_Flasher-{TAG}-<platform>`
-
-Each package has the flasher and STM32_Programmer_CLI. You do not need to install STM32CubeProgrammer.
-- Windows: unzip. Run the .exe.
-- Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. See README.txt for the ST-LINK udev rule.
-- macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Double-click `SnatchPark_Mainboard_Flasher.app`.
-  The app is not signed by Apple. First start: see "macOS first start" in README.txt (`xattr -dr com.apple.quarantine`).
-  Not tested on a Mac yet.
-- No firmware files in the package. Click "Download Firmwares" first: it gets the firmwares (the 5 newest versions of Bootloader, Update and Application for each board; older ones are deleted from the store) and all internal config HEX files from the OTA server (API key needed). They are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
-
-## Flasher (Flutter, desktop) — test build
+## Flasher (Flutter, desktop)
 Files: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-<platform>`
 
-Same flash flow as the PySide6 Flasher, with the same STM32_Programmer_CLI in the package. Not tested on a real board yet: use the PySide6 Flasher for production.
+Each package has the Flasher, STM32_Programmer_CLI and README.txt. You do not need to install STM32CubeProgrammer.
+Tested on a real board on Windows and Linux (flash, erase, recovery, log).
 - Windows: unzip. Run `SnatchPark_Mainboard_Flasher.exe`.
-- Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see the PySide6 Flasher README.txt).
-- macOS: use `-macOS-AppleSilicon` or `-macOS-Intel` (the app is the same, the CLI differs). Unzip. Run `xattr -dr com.apple.quarantine` on the folder, then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
-- `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app). Downloaded files: the same encrypted store as the PySide6 Flasher.
+- Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see README.txt).
+- macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Run `xattr -dr com.apple.quarantine` on the folder (see "macOS first start" in README.txt), then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
+- First use: click "Download Firmwares" (API key needed). It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs. Older firmware files are deleted. The files are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
+- `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
 
 ## Flasher (Flutter, Android)
 File: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-Android.apk`

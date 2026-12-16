@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc20 (2026-12-16)
+- Flasher (Flutter, desktop): real board tests passed on Windows and Linux (7 of 7). It is now the
+  desktop Flasher. Each desktop package has README.txt (user guide).
+- Flasher (PySide6): removed. Use the Flutter Flasher (same firmware store, same downloads).
+- The Python scripts stay: `tools/download_firmware.py` and the test fixture tools.
+
 ## v1.1.0-rc19 (2026-12-16)
 - Flasher (Flutter and PySide6, Windows): the log shows no "�" lines. The Windows CLI writes its
   progress bar as code page 437 blocks. The Flasher now reads them and hides the block lines.

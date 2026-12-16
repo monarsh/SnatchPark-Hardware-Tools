@@ -2,6 +2,14 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
+## Desktop Flasher status (2026-12-16) — PASSED
+User test of the desktop Flutter Flasher (`v1.1.0-rc17`..`rc19`, Windows and Linux, real board):
+tests 1-7 OK. Fixes from the test: short window log (rc18), Windows CLI bar characters (rc19).
+Then (`v1.1.0-rc20`): the PySide6 Flasher GUI, its CI job `flasher` and `tools/make_flow_fixture.py`
+were removed. `flasher_core.py`, `firmware_store.py`, `firmware_download.py` and the CLI bundle
+tools stay (fixtures and scripts). The flow fixture is frozen. The desktop user guide is
+`flutter/apps/flasher/README.txt` (in each desktop package).
+
 ## Phase 7 status (2026-12-16) — PASSED
 User: "start phase 7". `v1.1.0-rc12`: release notes section "Flasher (Flutter, Android)" (install
 and use steps, no "test build"), phase comments removed from the app code, README updated. The APK
