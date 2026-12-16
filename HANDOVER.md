@@ -88,7 +88,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   combo in both Flashers (setting `fw/system`). Fixtures: Gated and Baylock files. Live check with the
   user's flasher key (key not stored anywhere): 24 files, 4 configs (`mb_id`), V8.8.0 GatedANPR
   selected. The user pasted the key in the chat: advise to delete it and make a new one.
-  Tag by `tag-release.yml` from commit "Release v1.1.0-rc17". Publish: pending.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc17".
+  Tag run 49761179753: macOS-AppleSilicon cancelled (no runner); rerun: all passed. Published
+  2026-12-16 09:35 UTC (pre-release, 12 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc16` (2026-12-16, user: "since flutter version has completed, remove pyside6
   version. both version config and flasher"; answers: "Flasher after a test", "Keep the scripts"):
   PySide6 Config Generator GUI removed (files and CI job `build`, release notes "Fallback" section).
