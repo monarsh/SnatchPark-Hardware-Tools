@@ -2,7 +2,7 @@
 
 Date: 2026-12-14. Status: phases 0–4 done, phase 5 code done, phase 6a GO (real phone test passed 2026-12-14), phase 6b PASSED 2026-12-15 (phone read = st-flash read), phase 6c-1 PASSED 2026-12-15, phase 6c-2 code done 2026-12-15 (user test open) (phase 3: v0.3.0-rc4 pre-release passed 2026-12-03; phase 4: Dart flasher core = Python, 2026-12-03; phase 5: fake CLI test = PySide6, 2026-12-04, a real board flash is still to do).
 
-## Phase 6d status (2026-12-15) — code done, user test open
+## Phase 6d status (2026-12-16) — PASSED
 Code in `v1.1.0-rc9` (user: "start phase 6d. Add clear log button too"):
 - `stlink.dart` `_session`: the first error stays the error in the log (clean-up steps lock, NRST,
   exit debug go through `_quiet`). `StlinkUsbLost` (Android code "usb_gone"/"not_open"): "The ST-LINK
@@ -59,7 +59,8 @@ Detect): all regions verified, "OK    Flash complete." Board starts (user). Full
 metadata before empty, all regions verified, "OK    Flash complete." Board starts (user). Full flashes OK: 7 of 20.
 Tests 1-6 PASSED (recovery and messages).
 7. OK (user, 2026-12-16): Clear Log empties the log and is off during a run. Tests 1-7 PASSED.
-Open: 13 more full flashes (7 of 20 OK).
+13 more full flashes OK, 0 failed (user, 2026-12-16): 20 of 20 full flashes OK.
+Phase 6d PASSED 2026-12-16 (rc9..rc11). Next: phase 7 (Android production APK), when the user says go.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
