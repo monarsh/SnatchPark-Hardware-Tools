@@ -3,6 +3,11 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc18 (2026-12-16)
+- Flutter Flasher (desktop): in a short window the page scrolls. The log keeps a height of 260 px
+  and stays visible. In a high window the log fills the rest of the window, as before.
+- The ST-LINK Tests page stays Android only. The desktop Flasher uses STM32_Programmer_CLI.
+
 ## v1.1.0-rc17 (2026-12-16)
 - Flasher (PySide6 and Flutter): new selection "System" (Gated/ANPR or Baylock) next to Board. It
   selects the Application file. The Application files have new names, for example

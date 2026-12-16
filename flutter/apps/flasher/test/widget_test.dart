@@ -4,6 +4,7 @@ import 'dart:ui' show Size;
 
 import 'package:flasher/flasher_state.dart';
 import 'package:flasher/main.dart';
+import 'package:material_ui/material_ui.dart' show SelectionArea, Offset, Rect;
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,6 +48,33 @@ void main() {
       '0x08060000',
     ]);
     expect(s.regionError, isNull);
+  });
+
+  testWidgets('desktop: short window scrolls, the log keeps its height', (
+    tester,
+  ) async {
+    Future<Rect> logRect(Size window) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      final s = await newState();
+      await tester.pumpWidget(App(state: s));
+      await tester.pump();
+      // Scroll to the end (a short window scrolls; a high window does not move).
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -3000));
+      await tester.pump();
+      return tester.getRect(find.byType(SelectionArea).last);
+    }
+
+    addTearDown(tester.view.reset);
+    // High window: the log fills the rest of the window, no scroll.
+    final big = await logRect(const Size(1400, 1300));
+    expect(big.height, greaterThan(minLog + 20));
+    // Short window (laptop 1366x768 less the title bar and task bar): the page scrolls and the
+    // whole log is visible with its smallest height.
+    final small = await logRect(const Size(1366, 600));
+    expect(small.height, greaterThanOrEqualTo(minLog - 40));
+    expect(small.bottom, lessThanOrEqualTo(600));
+    expect(small.top, greaterThanOrEqualTo(0));
   });
 
   testWidgets('phone screen says flashing is not ready', (tester) async {
@@ -277,3 +305,6 @@ class _NoUsb implements UsbTransport {
   @override
   Future<Uint8List> read(int length) async => Uint8List(length);
 }
+
+/// The smallest desktop log height (main.dart).
+const minLog = 260.0;

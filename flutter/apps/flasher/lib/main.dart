@@ -445,21 +445,49 @@ class _HomePageState extends State<HomePage> {
     overflow: TextOverflow.ellipsis,
   );
 
-  /// Desktop: the region table, the log fills the rest of the window.
-  Widget _wide(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _connection(),
-        _firmware(),
-        _regions(),
-        ..._flashControls(context),
-        Expanded(child: _log()),
-        const SizedBox(height: 4),
-        _statusLine(context),
-      ],
-    ),
+  /// Smallest log height (desktop). A shorter window scrolls the page.
+  static const minLogHeight = 260.0;
+
+  /// Desktop: the region table, the log fills the rest of the window. When the window is too
+  /// short, the page scrolls and the log keeps [minLogHeight].
+  Widget _wide(BuildContext context) => CustomScrollView(
+    slivers: [
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+        sliver: SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _connection(),
+              _firmware(),
+              _regions(),
+              ..._flashControls(context),
+            ],
+          ),
+        ),
+      ),
+      SliverLayoutBuilder(
+        builder: (context, c) {
+          final rest = c.viewportMainAxisExtent - c.precedingScrollExtent;
+          return SliverToBoxAdapter(
+            child: SizedBox(
+              height: rest > minLogHeight ? rest : minLogHeight,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(child: _log()),
+                    const SizedBox(height: 4),
+                    _statusLine(context),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    ],
   );
 
   /// Phone (narrow window): one card per region, the page scrolls, the log has a fixed height.

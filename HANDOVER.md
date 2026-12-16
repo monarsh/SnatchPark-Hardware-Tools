@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc17` (2026-12-16, user: "application firmware has renamed. format like
+- Latest: `v1.1.0-rc18` (2026-12-16, user: "log area hidden because of window resolution. i need
+  to maximise the window or extend window height"): desktop `_wide` in `apps/flasher/lib/main.dart`
+  is a `CustomScrollView`; the log sliver height is max(260, rest of the window). Widget test
+  "desktop: short window scrolls, the log keeps its height". User asked "why no st-link tests
+  button?": answer: Android only (it tests the phone USB ST-LINK code); desktop uses STM32_Programmer_CLI.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc18".
+- `v1.1.0-rc17` (2026-12-16, user: "application firmware has renamed. format like
   Application_GatedANPR. Later upcoming new application firmware Application_Baylock. need handle
   both"): `SYSTEMS`/`systems` (Gated/ANPR -> GatedANPR, Baylock -> Baylock), `file_part`/`filePartFor`,
   `firmware_files(..., system)` (old name = Gated/ANPR; index system empty = Gated/ANPR), "System"
