@@ -32,6 +32,8 @@ EVENTS = [
     ("line", 7.5, BAR),
     ("line", 8.0, "File download complete"),
     ("line", 8.1, "Read progress:"),
+    ("line", 8.2, "\u2588" * 50),
+    ("line", 8.4, "\u2588" * 30),
     ("tick", 9.0),
     ("line", 9.5, "Download verified successfully"),
     ("line", 10.0, "Erasing internal memory sector 1"),

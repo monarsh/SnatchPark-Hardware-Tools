@@ -131,12 +131,28 @@
   "text": "Step 4 of 7: Verifying (8 s)"
  },
  {
+  "event": "line",
+  "time": 8.2,
+  "arg": "\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588",
+  "logged": false,
+  "value": 0.5,
+  "text": "Step 4 of 7: Verifying 50 % (8 s)"
+ },
+ {
+  "event": "line",
+  "time": 8.4,
+  "arg": "\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588",
+  "logged": false,
+  "value": 0.542857,
+  "text": "Step 4 of 7: Verifying 80 % (8 s)"
+ },
+ {
   "event": "tick",
   "time": 9.0,
   "arg": null,
   "logged": null,
-  "value": 0.465017,
-  "text": "Step 4 of 7: Verifying (9 s)"
+  "value": 0.542857,
+  "text": "Step 4 of 7: Verifying 80 % (9 s)"
  },
  {
   "event": "line",

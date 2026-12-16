@@ -5,6 +5,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:snatchpark_core/flasher_io.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 import 'package:test/test.dart';
 
@@ -43,6 +44,12 @@ void main() {
     expect(progressPercent('███▒▒ 100%'), 100);
     expect(progressPercent('Erasing 50%'), isNull);
     expect(progressPercent('Device ID   : 0x413'), isNull);
+    expect(blockCount('\u2588' * 50), 50);
+    expect(blockCount('Read progress:'), isNull);
+    expect(blockCount(''), isNull);
+    // Windows CLI bytes: 0xDB = block (code page 437).
+    final w = CliProgrammer.decodeWindowsCli([0x41, 0xDB, 0xDB, 0x0A]);
+    expect(w, 'A\u2588\u2588\n');
     expect(runActions(['-c', 'port=SWD']), ['Connecting']);
     expect(runActions(['-e', 'all']), ['Erasing the full chip']);
   });

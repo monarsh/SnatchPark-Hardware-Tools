@@ -738,7 +738,7 @@ class MainWindow(QMainWindow):
         self.proc.start(str(self.cli), args)
 
     def read_output(self):
-        text = ANSI.sub("", bytes(self.proc.readAllStandardOutput()).decode(errors="replace"))
+        text = ANSI.sub("", core.decode_cli(bytes(self.proc.readAllStandardOutput()), sys.platform == "win32"))
         self.output += text
         for line in text.replace("\r", "\n").splitlines():
             line = line.rstrip()

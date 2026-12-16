@@ -693,6 +693,27 @@ def parse_device_id(text):
 STEP_LINES = ("Erasing internal memory sector", "File download complete", "Download verified successfully")
 _PERCENT = re.compile(r"(\d{1,3})\s*%")
 _LETTER = re.compile(r"[A-Za-z]")
+# Windows CLI bar: block characters only, no percent. About 100 blocks = 100 % (in more lines).
+BLOCKS = "\u2588\u2593\u2592\u2591\u25a0"
+# Code page 437 bytes of the block characters (Windows console output of the CLI).
+CP437_BLOCKS = {0xDB: "\u2588", 0xB2: "\u2593", 0xB1: "\u2592", 0xB0: "\u2591", 0xFE: "\u25a0",
+                0xDC: "\u2584", 0xDF: "\u2580"}
+
+
+def decode_cli(data, windows):
+    """CLI output bytes to text. Windows: ASCII and code page 437 blocks; other: UTF-8."""
+    if not windows:
+        return data.decode(errors="replace")
+    return "".join(chr(b) if b < 0x80 else CP437_BLOCKS.get(b, bytes([b]).decode("latin-1"))
+                   for b in data)
+
+
+def block_count(line):
+    """The number of blocks of a Windows bar line, or None if the line is not only blocks."""
+    t = line.strip()
+    if not t or any(c not in BLOCKS for c in t):
+        return None
+    return len(t)
 
 
 def progress_percent(line):
@@ -733,6 +754,7 @@ class Progress:
         self._run_base = 0
         self._tau = 3.0
         self._shown = 0.0
+        self._blocks = 0
 
     @property
     def action(self):
@@ -748,6 +770,7 @@ class Progress:
         self._run_base = self.done
         self.steps = max(self.steps, self._run_base + len(self._actions))
         self.percent = None
+        self._blocks = 0
         self._step_start = now
         self._tau = 10.0 if self.action == "Erasing the full chip" else 3.0
 
@@ -757,9 +780,15 @@ class Progress:
         if p is not None:
             self.percent = p
             return True
+        b = block_count(line)
+        if b is not None:
+            self._blocks += b
+            self.percent = min(self._blocks, 100)
+            return True
         if any(s in line for s in STEP_LINES) and self._actions != ["Starting"]:
             self.done = min(self.done + 1, self._run_base + len(self._actions), self.steps)
             self.percent = None
+            self._blocks = 0
             self._step_start = now
         return False
 

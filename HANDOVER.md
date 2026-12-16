@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc18` (2026-12-16, user: "log area hidden because of window resolution. i need
+- Latest: `v1.1.0-rc19` (2026-12-16, user: "why windows version got strange characters in log?
+  linux version no issue"): cause: Windows STM32_Programmer_CLI writes the bar as byte 0xDB (code
+  page 437), decoded as UTF-8 -> "�". Fix: `CliProgrammer.decodeWindowsCli` (flasher_io.dart) and
+  `decode_cli` (flasher_core.py) on Windows; `blockCount`/`block_count`: a line of only blocks is a
+  bar line (hidden, percent = blocks in the step, max 100). Progress vector has 2 block lines.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc19".
+- `v1.1.0-rc18` (2026-12-16, user: "log area hidden because of window resolution. i need
   to maximise the window or extend window height"): desktop `_wide` in `apps/flasher/lib/main.dart`
   is a `CustomScrollView`; the log sliver height is max(260, rest of the window). Widget test
   "desktop: short window scrolls, the log keeps its height". User asked "why no st-link tests

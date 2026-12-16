@@ -193,6 +193,22 @@ class CliProgrammer implements Programmer {
   String _backup(String tag) =>
       '$backupsDir${Platform.pathSeparator}sector1-$_stamp-$tag.bin';
 
+  /// The Windows CLI writes its bar in code page 437 (0xDB = block), not UTF-8.
+  static String decodeWindowsCli(List<int> b) => String.fromCharCodes([
+    for (final c in b) c < 0x80 ? c : (cp437Blocks[c] ?? c),
+  ]);
+
+  /// Code page 437 bytes of the block characters.
+  static const cp437Blocks = {
+    0xDB: 0x2588,
+    0xB2: 0x2593,
+    0xB1: 0x2592,
+    0xB0: 0x2591,
+    0xFE: 0x25A0,
+    0xDC: 0x2584,
+    0xDF: 0x2580,
+  };
+
   Future<StepResult> run(List<String> args) async {
     onCommand?.call(args);
     final out = StringBuffer();
@@ -201,13 +217,14 @@ class CliProgrammer implements Programmer {
       _running = p;
       final done = <Future<void>>[
         for (final stream in [p.stdout, p.stderr])
-          stream.transform(const Utf8Decoder(allowMalformed: true)).forEach((
-            t,
-          ) {
-            final clean = t.replaceAll(_ansi, '');
-            out.write(clean);
-            onOutput?.call(clean);
-          }),
+          (Platform.isWindows
+                  ? stream.map(decodeWindowsCli)
+                  : stream.transform(const Utf8Decoder(allowMalformed: true)))
+              .forEach((t) {
+                final clean = t.replaceAll(_ansi, '');
+                out.write(clean);
+                onOutput?.call(clean);
+              }),
       ];
       final code = await p.exitCode;
       await Future.wait(done);

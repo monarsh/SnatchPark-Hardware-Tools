@@ -27,6 +27,16 @@ int? progressPercent(String line) {
   return int.parse(m.last.group(1)!).clamp(0, 100);
 }
 
+/// Windows CLI bar: block characters only, no percent. About 100 blocks = 100 % (in more lines).
+const barBlocks = '\u2588\u2593\u2592\u2591\u25a0';
+
+/// The number of blocks of a Windows bar line, or null if the line is not only blocks.
+int? blockCount(String line) {
+  final t = line.trim();
+  if (t.isEmpty || t.split('').any((c) => !barBlocks.contains(c))) return null;
+  return t.length;
+}
+
 /// The steps (actions) of one CLI run.
 List<String> runActions(List<String> args) {
   final out = <String>[];
@@ -60,6 +70,7 @@ class RunProgress {
   int _runBase = 0;
   double _tau = 3;
   double _shown = 0;
+  int _blocks = 0;
 
   bool get _noRun => _actions.length == 1 && _actions.first == 'Starting';
 
@@ -78,6 +89,7 @@ class RunProgress {
     _runBase = 0;
     _tau = 3;
     _shown = 0;
+    _blocks = 0;
   }
 
   /// A CLI run starts: the steps of the run before it are done.
@@ -89,6 +101,7 @@ class RunProgress {
     _runBase = done;
     steps = math.max(steps, _runBase + _actions.length);
     percent = null;
+    _blocks = 0;
     _stepStart = now;
     _tau = action == 'Erasing the full chip' ? 10 : 3;
   }
@@ -100,9 +113,16 @@ class RunProgress {
       percent = p;
       return true;
     }
+    final b = blockCount(line);
+    if (b != null) {
+      _blocks += b;
+      percent = math.min(_blocks, 100);
+      return true;
+    }
     if (stepLines.any(line.contains) && !_noRun) {
       done = math.min(math.min(done + 1, _runBase + _actions.length), steps);
       percent = null;
+      _blocks = 0;
       _stepStart = now;
     }
     return false;

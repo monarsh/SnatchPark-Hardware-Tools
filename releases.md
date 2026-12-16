@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc19 (2026-12-16)
+- Flasher (Flutter and PySide6, Windows): the log shows no "�" lines. The Windows CLI writes its
+  progress bar as code page 437 blocks. The Flasher now reads them and hides the block lines.
+- The progress bar moves by the block count on Windows (about 100 blocks = 100 %), as by the
+  percent on Linux and macOS.
+
 ## v1.1.0-rc18 (2026-12-16)
 - Flutter Flasher (desktop): in a short window the page scrolls. The log keeps a height of 260 px
   and stays visible. In a high window the log fills the rest of the window, as before.
