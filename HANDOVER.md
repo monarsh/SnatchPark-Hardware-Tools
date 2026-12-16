@@ -94,7 +94,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   `newestFirmwares` (Dart) / `newest_firmwares` (Python): group = kind + display_type + system, the 5
   highest version numbers (same number: newer upload), all formats of a kept version. After the
   download, index files not kept are deleted (`FileStore.delete`), only with 0 failures and not
-  stopped. Configs: all. Tag by `tag-release.yml` from commit "Release v1.1.0-rc15". Publish: pending.
+  stopped. Configs: all. Tag by `tag-release.yml` from commit "Release v1.1.0-rc15".
+  Tag run 49749874702: macOS-Intel cancelled (no runner in 15 min); rerun: all passed. Published
+  2026-12-16 08:36 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc14` (2026-12-16, user: "flasher api has changed. update"): OTA server
   v2.0.0-rc.1 (monarsh/Mainboard-OTA-Firmware commit 8b5c556) renamed pole to mainboard: config list
   field `mb_id` (was `pole_id`; the `?pole_id=` filter gives 400). Both Flashers read `mb_id`, then
