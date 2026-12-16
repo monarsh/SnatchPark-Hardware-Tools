@@ -1,5 +1,6 @@
 #include <flutter/dart_project.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter_windows.h>
 #include <windows.h>
 
 #include "flutter_window.h"
@@ -25,8 +26,16 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   project.set_dart_entrypoint_arguments(std::move(command_line_arguments));
 
   FlutterWindow window(project);
-  Win32Window::Point origin(10, 10);
-  Win32Window::Size size(1280, 720);
+  // Height: 960 so "Flash Selected Regions" and part of the log show without a scroll. A smaller
+  // screen: the work area height (no task bar). Win32Window scales these values by the DPI.
+  RECT work{0, 0, 1280, 1000};
+  ::SystemParametersInfo(SPI_GETWORKAREA, 0, &work, 0);
+  HMONITOR monitor = ::MonitorFromPoint(POINT{work.left, work.top}, MONITOR_DEFAULTTOPRIMARY);
+  const double scale = FlutterDesktopGetDpiForMonitor(monitor) / 96.0;
+  const int top = static_cast<int>(work.top / scale) + 10;
+  const int room = static_cast<int>((work.bottom - work.top) / scale) - 20;
+  Win32Window::Point origin(10, top);
+  Win32Window::Size size(1280, room < 960 ? (room > 600 ? room : 600) : 960);
   if (!window.Create(L"SnatchPark Mainboard Flasher", origin, size)) {
     return EXIT_FAILURE;
   }

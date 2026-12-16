@@ -22,7 +22,19 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  // Height: 920 so "Flash Selected Regions" and part of the log show without a scroll. A smaller
+  // screen: the monitor work area height (no panels) less the title bar.
+  int height = 920;
+  GdkDisplay* display = gdk_display_get_default();
+  GdkMonitor* monitor = display ? gdk_display_get_primary_monitor(display) : nullptr;
+  if (monitor == nullptr && display) monitor = gdk_display_get_monitor(display, 0);
+  if (monitor) {
+    GdkRectangle work;
+    gdk_monitor_get_workarea(monitor, &work);
+    const int room = work.height - 60;
+    if (room < height) height = room > 600 ? room : 600;
+  }
+  gtk_window_set_default_size(window, 1280, height);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and

@@ -3,6 +3,11 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc22 (2026-12-16)
+- Flasher (Flutter, Windows and Linux): the window opens higher (Windows 960, Linux 920, was 720).
+  "Flash Selected Regions" and part of the log show without a scroll. On a smaller screen the
+  window takes the screen height (no task bar).
+
 ## v1.1.0-rc21 (2026-12-16)
 - Build: no macOS packages for now. The macOS runners were often not free, so the release waited.
   Windows, Linux and Android packages do not change.
