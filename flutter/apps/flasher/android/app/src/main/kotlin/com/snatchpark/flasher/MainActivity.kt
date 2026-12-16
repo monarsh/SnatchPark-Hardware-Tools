@@ -22,7 +22,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
 
 /**
- * USB host access for the ST-LINK/V2 (phases 6a-6b). The ST-LINK protocol is in Dart
+ * USB host access for the ST-LINK/V2. The ST-LINK protocol is in Dart
  * (snatchpark_core stlink.dart). This class only opens the device and moves bytes.
  *
  * Channel "snatchpark/usb":

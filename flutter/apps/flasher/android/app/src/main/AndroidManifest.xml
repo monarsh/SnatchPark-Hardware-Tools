@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- ST-LINK/V2 over USB OTG (phase 6a). Phones without USB host can still install the app. -->
+    <!-- ST-LINK/V2 over USB OTG. Phones without USB host can still install the app. -->
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
     <!-- Download Firmwares (OTA server). -->
     <uses-permission android:name="android.permission.INTERNET" />

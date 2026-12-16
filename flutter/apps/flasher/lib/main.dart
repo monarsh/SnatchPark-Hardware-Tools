@@ -26,7 +26,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final desktop = Platform.isLinux || Platform.isWindows || Platform.isMacOS;
   if (Platform.isAndroid) {
-    // Android: the same Flasher with the ST-LINK/V2 over USB OTG (phase 6c-2).
+    // Android: the same Flasher with the ST-LINK/V2 over USB OTG (UsbProgrammer).
     // The store key uses the ID of the phone (as the ID of the PC on the desktop).
     storeMachineId = await AndroidUsb.deviceId();
     final usb = AndroidProgrammer();

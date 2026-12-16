@@ -36,5 +36,17 @@ Same flash flow as the PySide6 Flasher, with the same STM32_Programmer_CLI in th
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see the PySide6 Flasher README.txt).
 - macOS: use `-macOS-AppleSilicon` or `-macOS-Intel` (the app is the same, the CLI differs). Unzip. Run `xattr -dr com.apple.quarantine` on the folder, then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
 - `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app). Downloaded files: the same encrypted store as the PySide6 Flasher.
-- Android (`-Android.apk`): TEST build for phase 6d (failure recovery). The full Flasher screen: Download Firmwares, Detect Board, Flash Selected Regions and Erase Chip over the ST-LINK/V2 (USB OTG). Not for production yet. The tool button opens the ST-LINK tests (Erase/Write Test of sector 1). Sector 1 backups are in `Android/data/com.snatchpark.flasher/files/backups`. Save Log writes the log to `Logs` in the same folder.
-  Install: open the APK on the phone. Connect the ST-LINK/V2 with a USB OTG cable, then allow USB access when Android asks.
+
+## Flasher (Flutter, Android)
+File: `SnatchPark_Mainboard_Flasher_Flutter-{TAG}-Android.apk`
+
+Flashes the mainboard from a phone with an ST-LINK/V2 and a USB OTG cable. No PC and no STM32_Programmer_CLI.
+Tested on the 4 Inch (STM32F407) and 10 Inch (STM32F42x) boards.
+- Install: open the APK on the phone. Allow "Install unknown apps" for your browser or file manager.
+- Connect the ST-LINK/V2 with a USB OTG cable. Allow USB access when Android asks.
+- First use: click "Download Firmwares" (API key needed). The files are stored encrypted in the app.
+- Then: Detect Board, select the regions, Flash Selected Regions. Erase Chip erases the full flash.
+- The board needs its own power (2.7 V or more). Use mode Under Reset if Normal cannot connect.
+- If the flash stops (cable out, power off), the log says why. Fix the cause and flash again.
+- Files: `Android/data/com.snatchpark.flasher/files` (sector 1 backups in `backups`, saved logs in `Logs`).
+  Save Log opens the share menu. The tool button at the top opens the ST-LINK tests.

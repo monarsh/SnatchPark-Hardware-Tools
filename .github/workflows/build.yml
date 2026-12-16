@@ -686,7 +686,6 @@ jobs:
       # Tag build: upload to the draft release (release files do not use the artifact quota).
       # Other builds: see "Upload artifact".
       - name: Upload to the draft release
-        # The Flutter Flasher for Android is a test build (phase 6a: Detect Board only).
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ github.token }}

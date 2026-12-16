@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc12 (2026-12-16)
+- Flasher (Flutter, Android): production APK (phase 7). Phase 6d passed on the 4 Inch and 10 Inch
+  boards: 20 of 20 full flashes, and the flash after a cable out or a power off.
+- The release notes have their own section for the Android Flasher, with the install and use
+  steps. The "test build" text is removed for Android. The desktop Flutter Flasher stays a test build.
+
 ## v1.1.0-rc11 (2026-12-16)
 - Flasher (Flutter, Android): when the USB cable goes out, the app now waits up to 1 s for Android
   to remove the ST-LINK. Then the log says "The ST-LINK USB connection was lost". In the phase 6d

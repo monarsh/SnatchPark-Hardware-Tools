@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc11` (2026-12-16, after phase 6d test 6): cable out is found also when Android
+- Latest: `v1.1.0-rc12` (2026-12-16, user: "start phase 7"): Android production APK: release notes
+  section "Flasher (Flutter, Android)", no "test build" text, phase comments removed. See "Phase 7
+  status" in `PLAN_Flutter.md`. Tag by `tag-release.yml` from commit "Release v1.1.0-rc12". Publish: pending.
+- `v1.1.0-rc11` (2026-12-16, after phase 6d test 6): cable out is found also when Android
   removes the ST-LINK late (device list checked up to 1 s); other USB errors end with "Check the USB
   OTG cable and the ST-LINK." Tag by `tag-release.yml` from commit "Release v1.1.0-rc11".
   Tag run 49734031461: all jobs passed. Published 2026-12-16 06:32 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
@@ -204,7 +207,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
    6c-1 test: Result OK in Normal and Under Reset; SHA-256 after = before (7dfc1a2e...), config CRC
    good, board starts. Phase 6c-2 (flash the regions from the phone): PASSED 2026-12-15, in
    `v1.1.0-rc7`. User test 2026-12-15, Normal: full flash OK on 4 Inch (F407, about 26 s) and 10 Inch (F42x, about 20 s). Both boards
-   start (user). Read Sector 1 after: OK on both (config, metadata 7.1.2). Erase Chip + flash again (10 Inch): OK. Board starts after it: OK. Under Reset flash: OK (first UR connect showed Flash size 0 KBytes). Board starts after it: OK. Phase 6d: PASSED 2026-12-16 (code in `v1.1.0-rc9`..`rc11`, test list in `PLAN_Flutter.md`). Test 1: OK. Tests 2 and 3 (UR, flash size fix, Erase Chip + flash, board starts): OK. Full flashes: 2 of 20. Test 4 (cable out, flash again): OK. Test 5 (power off): recovery OK, message fixed in rc10. Test 6 (cable out in Erase Chip): recovery OK, message fixed in rc11. Board starts after tests 4-6. Full flashes OK: 5 of 20. Test 5 with rc11: message OK, board starts. Full flashes OK: 6 of 20. Test 6 with rc11: message OK, board starts. Tests 1-6 PASSED. Full flashes OK: 7 of 20. Test 7 (Clear Log): OK. Tests 1-7 PASSED. 20 of 20 full flashes OK, 0 failed. Next: phase 7 (Android production APK) when the user says go. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
+   start (user). Read Sector 1 after: OK on both (config, metadata 7.1.2). Erase Chip + flash again (10 Inch): OK. Board starts after it: OK. Under Reset flash: OK (first UR connect showed Flash size 0 KBytes). Board starts after it: OK. Phase 6d: PASSED 2026-12-16 (code in `v1.1.0-rc9`..`rc11`, test list in `PLAN_Flutter.md`). Test 1: OK. Tests 2 and 3 (UR, flash size fix, Erase Chip + flash, board starts): OK. Full flashes: 2 of 20. Test 4 (cable out, flash again): OK. Test 5 (power off): recovery OK, message fixed in rc10. Test 6 (cable out in Erase Chip): recovery OK, message fixed in rc11. Board starts after tests 4-6. Full flashes OK: 5 of 20. Test 5 with rc11: message OK, board starts. Full flashes OK: 6 of 20. Test 6 with rc11: message OK, board starts. Tests 1-6 PASSED. Full flashes OK: 7 of 20. Test 7 (Clear Log): OK. Tests 1-7 PASSED. 20 of 20 full flashes OK, 0 failed. Phase 7: code in `v1.1.0-rc12`, user check open. Cause of the bad PC reads: a loose wire on the ST-LINK (user, 2026-12-15), now fixed.
    Config CRC check of the sector 1 read (both Flashers): done in `v1.1.0-rc3` (user asked 2026-12-14).
    Encrypted firmware store (both Flashers, user decision 2026-12-14: encrypted files in a hidden
    folder, keep Browse): code done for `v1.1.0-rc4`. Details: "Firmware store" in

@@ -1,6 +1,6 @@
 /// ST-LINK test page of the Android Flasher (USB OTG). Opened with the Tests button.
-/// Phase 6a: "Detect Board". Phase 6b: "Read Sector 1" (read only).
-/// Phase 6c-1: "Erase/Write Test" (sector 1: erase, then write the same data back).
+/// ST-LINK Tests page (Android): "Detect Board", "Read Sector 1" (read only) and
+/// "Erase/Write Test" (sector 1: erase, then write the same data back).
 library;
 
 import 'package:crypto/crypto.dart';
@@ -98,7 +98,7 @@ class _PhonePageState extends State<PhonePage> {
     });
   }
 
-  /// Phase 6c-1: erase sector 1 and write its data back (the board data stays the same).
+  /// Erase/Write Test: erase sector 1 and write its data back (the board data stays the same).
   Future<void> _writeTest() async {
     final p = widget.programmer;
     if (p is! UsbProgrammer) return;
