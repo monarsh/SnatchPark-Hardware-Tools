@@ -1,7 +1,7 @@
 name: Build Linux, Windows, macOS and Android
 # Runners (2026-12-10): the repo is public, so all jobs run on GitHub-hosted runners.
 # Targets: Config Generator = Android APK, Linux, Windows. Flasher = Android APK and desktop
-# (Linux, Windows, macOS Apple Silicon, macOS Intel). No iOS or web (the iOS/web branches stay).
+# (Linux, Windows; macOS Apple Silicon and Intel are off for now, see the matrix). No iOS or web (the iOS/web branches stay).
 
 on:
   push:
@@ -160,8 +160,10 @@ jobs:
           # but ST has one CLI per CPU: one macOS package per CPU.
           - { app: flasher, target: linux, cli: Linux, os: ubuntu-latest, container: "ubuntu:22.04" }
           - { app: flasher, target: windows, cli: Windows, os: windows-latest }
-          - { app: flasher, target: macos, cli: macOS-AppleSilicon, os: macos-15 }
-          - { app: flasher, target: macos, cli: macOS-Intel, os: macos-15 }
+          # macOS: OFF for now (user 2026-12-16: "can exclude macos for temporary?"). The macOS runners
+          # were often not free, so tag builds waited or were cancelled. Remove the "#" to build again.
+          # - { app: flasher, target: macos, cli: macOS-AppleSilicon, os: macos-15 }
+          # - { app: flasher, target: macos, cli: macOS-Intel, os: macos-15 }
     defaults:
       run:
         shell: bash

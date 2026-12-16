@@ -81,7 +81,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc20` (2026-12-16, user: "Desktop Flutter Flasher testing 1. ok ... 7. ok"):
+- Latest: `v1.1.0-rc21` (2026-12-16, user: "can exclude macos for temporary?"): the 2 macOS entries of
+  the `flutter-build` matrix in `build.yml` are commented out (note in the file). To build macOS
+  again: remove the "#" and the release notes line "no package in this release".
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc21".
+- `v1.1.0-rc20` (2026-12-16, user: "Desktop Flutter Flasher testing 1. ok ... 7. ok"):
   desktop Flasher PASSED, so (decision rc16 "Flasher after a test") the PySide6 Flasher GUI is removed:
   `SnatchPark_Mainboard_Flasher.py`, `.spec`, icons, CI job `flasher` (release needs draft,
   flutter-test, flutter-build), `tools/make_flow_fixture.py` (flow fixture frozen). Kept:

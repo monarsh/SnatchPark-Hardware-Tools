@@ -17,7 +17,7 @@ Each package has the Flasher, STM32_Programmer_CLI and README.txt. You do not ne
 Tested on a real board on Windows and Linux (flash, erase, recovery, log).
 - Windows: unzip. Run `SnatchPark_Mainboard_Flasher.exe`.
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see README.txt).
-- macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Run `xattr -dr com.apple.quarantine` on the folder (see "macOS first start" in README.txt), then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
+- macOS: no package in this release (macOS builds are off for now). When on: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Run `xattr -dr com.apple.quarantine` on the folder (see "macOS first start" in README.txt), then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
 - First use: click "Download Firmwares" (API key needed). It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs. Older firmware files are deleted. The files are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
 - `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
 
