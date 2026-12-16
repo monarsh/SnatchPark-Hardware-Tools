@@ -48,6 +48,9 @@ Results (rc9): 1. OK (user, 2026-12-16).
    listed the ST-LINK just after the failed write, so no "connection was lost". Fix in
    `v1.1.0-rc11`: `MainActivity.kt` checks the device list for up to 1 s; other USB errors end with
    "Check the USB OTG cable and the ST-LINK." Board start: not yet confirmed.
+Board starts after the flash again of tests 4, 5 and 6 (user, 2026-12-16). Recovery: PASSED for
+cable out (write, Erase Chip) and power off. Open: messages of tests 5 and 6 with rc11.
+Full flashes OK: 5 of 20 (tests 1, 2+3, and the flash again of 4, 5, 6).
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
