@@ -83,7 +83,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
 - Latest: `v1.1.0-rc11` (2026-12-16, after phase 6d test 6): cable out is found also when Android
   removes the ST-LINK late (device list checked up to 1 s); other USB errors end with "Check the USB
-  OTG cable and the ST-LINK." Tag by `tag-release.yml` from commit "Release v1.1.0-rc11". Publish: pending.
+  OTG cable and the ST-LINK." Tag by `tag-release.yml` from commit "Release v1.1.0-rc11".
+  Tag run 49734031461: all jobs passed. Published 2026-12-16 06:32 UTC (pre-release, 14 files). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc10` (2026-12-16, after phase 6d test 5): SWD status names in the log
   (`StlinkSwdError`), line "The board does not answer on SWD ..." after an SWD error, voltage read up
   to 3 times. Tag by `tag-release.yml` from commit "Release v1.1.0-rc10".
