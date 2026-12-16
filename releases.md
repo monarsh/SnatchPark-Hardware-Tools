@@ -3,6 +3,13 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc10 (2026-12-16)
+- Flasher (Flutter, Android): an SWD error of the ST-LINK now has its name in the log, for example
+  "ST-LINK status 0x16: SWD DP error". After an SWD error the log says: "The board does not answer
+  on SWD. The board power can be off, or a wire (SWDIO, SWCLK, GND) is loose." In the phase 6d
+  test, the board power went off and the ST-LINK still read a voltage, so the rc9 power message did
+  not come. The voltage is now read up to 3 times (200 ms apart).
+
 ## v1.1.0-rc9 (2026-12-15)
 - Flasher (Flutter, Android): failure recovery for phase 6d. When the USB cable goes out during a
   run, the log says "The ST-LINK USB connection was lost". When the board loses its power, the log

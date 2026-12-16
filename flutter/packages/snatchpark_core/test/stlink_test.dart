@@ -390,7 +390,9 @@ void main() {
     expect(r.data, isNull);
     expect(
       r.step.output,
-      contains('Read memory at 0x08004000 failed (ST-LINK status 0x14)'),
+      contains(
+        'Read memory at 0x08004000 failed (ST-LINK status 0x14: SWD DP wait)',
+      ),
     );
     expect(fake.commands.last.sublist(0, 2), [0xF2, 0x21]);
   });
@@ -663,6 +665,19 @@ void main() {
       expect(r.output, contains('erase started'));
     });
 
+    test('SWD error with power on: SWD note, status name', () async {
+      final fake = FakeStlink(srError: 0);
+      final r = await UsbProgrammer(
+        _SwdFailAfter(fake, 25),
+        readFile: (path) => files[path],
+      ).flash(const Connection(), [(boot, '/f/V1.0_Bootloader_X.hex')]);
+      expect(r.ok, isFalse);
+      expect(r.output, contains('(ST-LINK status 0x16: SWD DP error)'));
+      expect(r.output, contains('The board does not answer on SWD'));
+      expect(r.output, isNot(contains('no power')));
+      expect(r.output, contains('erase started'));
+    });
+
     test('power off during Erase Chip: power note', () async {
       final r = await UsbProgrammer(FakeStlink(powerOffAfter: 22))
           .eraseAll(const Connection());
@@ -700,4 +715,30 @@ void main() {
       expect(b.single.$2, bin);
     });
   });
+}
+
+/// Fake ST-LINK whose debug register writes fail with SWD DP error after [after] commands
+/// (the board power is off, but the ST-LINK still reads a voltage).
+class _SwdFailAfter implements UsbTransport {
+  _SwdFailAfter(this.fake, this.after);
+  final FakeStlink fake;
+  final int after;
+  bool _fail = false;
+
+  @override
+  Future<void> write(Uint8List data) async {
+    _fail =
+        data.length == 16 &&
+        data[0] == 0xF2 &&
+        data[1] == 0x35 &&
+        fake.commands.length >= after;
+    await fake.write(data);
+  }
+
+  @override
+  Future<Uint8List> read(int length) async {
+    final r = await fake.read(length);
+    if (_fail) return Uint8List.fromList([0x16, ...r.sublist(1)]);
+    return r;
+  }
 }

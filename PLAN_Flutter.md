@@ -15,6 +15,7 @@ Code in `v1.1.0-rc9` (user: "start phase 6d. Add clear log button too"):
   low); then the core runs again (DEMCR VC off, DHCSR run).
 - Clear Log button (Flasher screen and ST-LINK Tests page), off while busy.
 - Tests: fake ST-LINK with `cutAfter` (cable out) and `powerOffAfter` (voltage 0, SWD status 0x14).
+- `v1.1.0-rc10`: SWD error names and the "does not answer on SWD" line (after test 5).
 
 Phase 6d test list (phone, rc9). Save Log after each test that fails.
 1. Full flash, Normal, 4 Inch: OK, board starts.
@@ -35,6 +36,12 @@ Results (rc9): 1. OK (user, 2026-12-16).
    "The ST-LINK USB connection was lost" + "erase started" note + backup path. Cable in, Detect
    (ST-LINK mode DFU after the replug: handled), flash again: all regions verified, "OK    Flash
    complete." Board start: not yet confirmed.
+5. Recovery OK (2026-12-16, 10 Inch, Normal): power off during the Application write: "Write
+   0x40023C10 failed (ST-LINK status 0x16)" + "erase started" note. Power on, Detect, flash again:
+   all regions verified, "OK    Flash complete." Message gap: no "no power now" line (the ST-LINK
+   still read a voltage, about 3 V, from the ST-LINK side). Fix in `v1.1.0-rc10`: SWD status names,
+   `StlinkSwdError`, line "The board does not answer on SWD ...", voltage read up to 3 times.
+   Board start: not yet confirmed.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)

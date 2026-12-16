@@ -46,6 +46,30 @@ class StlinkUsbLost extends StlinkException {
   ]);
 }
 
+/// The target does not answer on SWD (ST-LINK status 0x10-0x1A): no board power,
+/// or a loose SWDIO, SWCLK or GND wire.
+class StlinkSwdError extends StlinkException {
+  StlinkSwdError(super.message);
+}
+
+/// Names of the ST-LINK SWD status codes.
+const stlinkSwdStatusNames = {
+  0x10: 'SWD AP wait',
+  0x11: 'SWD AP fault',
+  0x12: 'SWD AP error',
+  0x13: 'SWD AP parity error',
+  0x14: 'SWD DP wait',
+  0x15: 'SWD DP fault',
+  0x16: 'SWD DP error',
+  0x17: 'SWD DP parity error',
+  0x18: 'SWD AP write data error',
+  0x19: 'SWD AP sticky error',
+  0x1A: 'SWD AP sticky overrun error',
+};
+
+/// Wait between the voltage reads after an SWD error.
+const swdErrorVoltageWait = Duration(milliseconds: 200);
+
 /// Run a clean-up step after an error: its own error must not hide the first error.
 Future<void> _quiet(Future<void> Function() step) async {
   try {
@@ -189,10 +213,14 @@ class Stlink {
   }
 
   void _checkStatus(Uint8List answer, String what) {
-    if (answer[0] != _statusOk) {
-      throw StlinkException(
-        '$what failed (ST-LINK status 0x${answer[0].toRadixString(16).padLeft(2, '0')}).',
-      );
+    final st = answer[0];
+    if (st != _statusOk) {
+      final code = '0x${st.toRadixString(16).padLeft(2, '0')}';
+      final name = stlinkSwdStatusNames[st];
+      if (name != null) {
+        throw StlinkSwdError('$what failed (ST-LINK status $code: $name).');
+      }
+      throw StlinkException('$what failed (ST-LINK status $code).');
     }
   }
 
@@ -526,6 +554,7 @@ class UsbProgrammer implements Programmer {
     final st = Stlink(usb);
     _writeStarted = false;
     double? noPower;
+    var swdError = false;
     try {
       final v = await st.version();
       line('ST-LINK version : ${v.label}');
@@ -597,14 +626,22 @@ class UsbProgrammer implements Programmer {
         }
       } on StlinkUsbLost {
         rethrow;
-      } on Exception {
-        // A lost board power gives SWD errors: check it before the clean-up.
+      } on Exception catch (e) {
+        // A lost board power gives SWD errors: check it before the clean-up. The voltage
+        // can need some time to go down: read it up to 3 times.
         try {
-          final v = await st.targetVoltage();
-          if (v < 1.6) noPower = v;
+          for (var i = 0; i < 3; i++) {
+            if (i > 0) await Future<void>.delayed(swdErrorVoltageWait);
+            final v = await st.targetVoltage();
+            if (v < 1.6) {
+              noPower = v;
+              break;
+            }
+          }
         } on Exception {
           // No answer: the first error says enough.
         }
+        swdError = e is StlinkSwdError;
         rethrow;
       } finally {
         if (resetLow) await _quiet(() => st.driveReset(false));
@@ -624,6 +661,11 @@ class UsbProgrammer implements Programmer {
         line(
           'Error: The board has no power now (${v.toStringAsFixed(2)} V). '
           'Check the board power and the VCC wire of the ST-LINK.',
+        );
+      } else if (swdError) {
+        line(
+          'Error: The board does not answer on SWD. The board power can be off, or a '
+          'wire (SWDIO, SWCLK, GND) is loose. Check them, then click Detect Board.',
         );
       }
       if (_writeStarted) {
