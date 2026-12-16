@@ -51,6 +51,9 @@ Results (rc9): 1. OK (user, 2026-12-16).
 Board starts after the flash again of tests 4, 5 and 6 (user, 2026-12-16). Recovery: PASSED for
 cable out (write, Erase Chip) and power off. Open: messages of tests 5 and 6 with rc11.
 Full flashes OK: 5 of 20 (tests 1, 2+3, and the flash again of 4, 5, 6).
+5 again (rc11, 2026-12-16): power off during the Application write: "status 0x16: SWD DP error" +
+"The board does not answer on SWD ..." + "erase started" note. Message: PASSED. Flash again (without
+Detect): all regions verified, "OK    Flash complete." Board start: not yet confirmed.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
