@@ -27,6 +27,7 @@ Phase 6d test list (phone, rc9). Save Log after each test that fails.
 6. Pull the USB OTG cable during Erase Chip. Connect again, flash again: OK, board starts.
 7. Clear Log empties the log; it is off during a run.
 Pass: tests 1-7 pass, and 20 full flashes (tests 1-3, both boards) pass without a failure.
+Results (rc9): 1. OK (user, 2026-12-16).
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
