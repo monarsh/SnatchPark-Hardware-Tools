@@ -4,6 +4,18 @@
     "kind": "application",
     "version": "2.5.0"
   },
+  "app-baylock.hex": {
+    "display_type": "4 Inch LCD",
+    "kind": "application",
+    "system": "Baylock",
+    "version": "9.5"
+  },
+  "app-gated.hex": {
+    "display_type": "4 Inch LCD",
+    "kind": "application",
+    "system": "Gated/ANPR",
+    "version": "2.6"
+  },
   "app-server-only.hex": {
     "display_type": "4 Inch LCD",
     "kind": "Application",

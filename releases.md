@@ -3,6 +3,16 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc17 (2026-12-16)
+- Flasher (PySide6 and Flutter): new selection "System" (Gated/ANPR or Baylock) next to Board. It
+  selects the Application file. The Application files have new names, for example
+  `V8.8.0_Application_GatedANPR_STM32F427IGT_10InchLCD.hex` and later `..._Application_Baylock_...`.
+- Gated/ANPR also uses the old name without a system (`V7.1.2_Application_STM32F427IGT_10InchLCD.hex`).
+  A file from the server is selected by its server data (kind, board, system).
+- Bootloader and Update files do not change.
+- Checked with the OTA server: 24 firmware files and 4 configs downloaded; Gated/ANPR selects
+  V8.8.0 for both boards.
+
 ## v1.1.0-rc16 (2026-12-16)
 - Config Generator: the PySide6 version (the "Fallback" package) is removed. Use the Flutter Config
   Generator (Android, Windows, Linux). The bash and .bat scripts stay in the repository

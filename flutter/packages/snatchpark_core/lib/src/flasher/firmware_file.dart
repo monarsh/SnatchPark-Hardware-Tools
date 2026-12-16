@@ -124,27 +124,50 @@ int _compareKeys(List<int> a, List<int> b) {
   return a.length.compareTo(b.length);
 }
 
+bool _isApp(String regionName) => regionName.toLowerCase() == 'application';
+
+/// Name part of a file: `<Region>_<board part>`; Application: `Application_<system>_<board part>`.
+String filePartFor(
+  String regionName,
+  String board, [
+  String system = defaultSystem,
+]) => _isApp(regionName)
+    ? '${regionName}_${systems[system]}_${boards[board]!.filePart}'
+    : '${regionName}_${boards[board]!.filePart}';
+
 /// All files for a region and board, highest version first. Files with no version are last.
 ///
-/// [names]: the file names in the firmware folder. A file is in the list when its
-/// name has `"<Region>_<file name part>",` or when the server index says the same
-/// kind and display type (a file from the server with another name).
+/// [names]: the file names in the firmware folder. A file is in the list when its name has
+/// [filePartFor], or when the server index says the same kind and display type (a file from
+/// the server with another name). Application: also the same [system]; the old name
+/// `Application_<board part>` and a server file with no system are Gated/ANPR files.
 List<String> firmwareFiles(
   Iterable<String> names,
   FirmwareIndex index,
   String regionName,
   String board,
-  String ext,
-) {
-  final key = '${regionName}_${boards[board]!.filePart}'.toLowerCase();
+  String ext, [
+  String system = defaultSystem,
+]) {
+  final keys = [filePartFor(regionName, board, system).toLowerCase()];
+  if (_isApp(regionName) && system == defaultSystem) {
+    keys.add('${regionName}_${boards[board]!.filePart}'.toLowerCase());
+  }
   final sorted = names.toList()..sort();
   final files = <String>[];
   for (final f in sorted) {
     if (suffixOf(f).toLowerCase() != '.$ext') continue;
     final info = indexEntry(index, f);
-    if (stemOf(f).toLowerCase().contains(key) ||
+    final stem = stemOf(f).toLowerCase();
+    var sameSystem = true;
+    if (_isApp(regionName)) {
+      final got = _text(info['system']).trim();
+      sameSystem = (got.isEmpty ? defaultSystem : got) == system;
+    }
+    if (keys.any(stem.contains) ||
         ('${info['kind'] ?? ''}'.toLowerCase() == regionName.toLowerCase() &&
-            info['display_type'] == boards[board]!.displayType)) {
+            info['display_type'] == boards[board]!.displayType &&
+            sameSystem)) {
       files.add(f);
     }
   }
@@ -171,12 +194,13 @@ String firmwareFile(
   FirmwareIndex index,
   String regionName,
   String board,
-  String ext,
-) {
-  final files = firmwareFiles(names, index, regionName, board, ext);
+  String ext, [
+  String system = defaultSystem,
+]) {
+  final files = firmwareFiles(names, index, regionName, board, ext, system);
   return files.isNotEmpty
       ? files.first
-      : 'V0.0.0_${regionName}_${boards[board]!.filePart}.$ext';
+      : 'V0.0.0_${filePartFor(regionName, board, system)}.$ext';
 }
 
 /// Device ID that a file is built for, from its name (STM32F407 / STM32F427). Null if unknown.

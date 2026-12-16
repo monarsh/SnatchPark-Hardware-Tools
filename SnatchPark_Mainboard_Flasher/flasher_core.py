@@ -99,6 +99,12 @@ BOARDS = {
     "4 Inch LCD Version": ("STM32F407ZGT_4InchLCD", 0x413, True, "4 Inch LCD"),
     "10 Inch LCD Version": ("STM32F427IGT_10InchLCD", 0x419, False, "10 Inch LCD"),
 }
+# Application firmware per system (server field "system"). File name:
+# V<version>_Application_<system part>_<board part>.hex, for example
+# V8.8.0_Application_GatedANPR_STM32F427IGT_10InchLCD.hex. The old name without a system part
+# (V7.1.2_Application_STM32F427IGT_10InchLCD.hex) is a Gated/ANPR file.
+SYSTEMS = {"Gated/ANPR": "GatedANPR", "Baylock": "Baylock"}
+DEFAULT_SYSTEM = "Gated/ANPR"
 FIRMWARE_DIR = "FirmwareFiles"
 OLD_FIRMWARE_DIR = "HexBinFiles"          # name before v1.1: renamed at start
 CONFIG_DIR = "InternalConfigs"            # FirmwareFiles/InternalConfigs: InternalConfig-<ID>.hex
@@ -180,15 +186,30 @@ def file_version(path):
         raise
 
 
-def firmware_files(folder, region_name, board, ext):
+def _is_app(region_name):
+    return region_name.lower() == "application"
+
+
+def file_part(region_name, board, system=DEFAULT_SYSTEM):
+    """Name part of a file: "<Region>_<board part>", Application: "Application_<system>_<board part>"."""
+    if _is_app(region_name):
+        return f"{region_name}_{SYSTEMS[system]}_{BOARDS[board][0]}"
+    return f"{region_name}_{BOARDS[board][0]}"
+
+
+def firmware_files(folder, region_name, board, ext, system=DEFAULT_SYSTEM):
     """All files for a region and board, highest version first. Files with no version are last.
 
-    A file is in the list when its name has "<Region>_<file name part>" (for example
-    V7.1.2_Application_STM32F407ZGT_4InchLCD.hex), or when the server index says
-    the same kind and display type (a file from the server with another name).
+    A file is in the list when its name has file_part() (for example
+    V8.8.0_Application_GatedANPR_STM32F407ZGT_4InchLCD.hex), or when the server index says
+    the same kind and display type (a file from the server with another name). Application:
+    also the same system; the old name V7.1.2_Application_<board part> and a server file with
+    no system are Gated/ANPR files.
     """
     folder = Path(folder)
-    key = f"{region_name}_{BOARDS[board][0]}".lower()
+    keys = [file_part(region_name, board, system).lower()]
+    if _is_app(region_name) and system == DEFAULT_SYSTEM:
+        keys.append(f"{region_name}_{BOARDS[board][0]}".lower())
     files = []
     if folder.is_dir():
         for f in sorted(folder.iterdir()):
@@ -196,9 +217,14 @@ def firmware_files(folder, region_name, board, ext):
             if not f.is_file() or plain.suffix.lower() != f".{ext}":
                 continue
             info = file_index(f)
-            if key in plain.stem.lower() or (
+            stem = plain.stem.lower()
+            same_system = True
+            if _is_app(region_name):
+                got = str(info.get("system") or "").strip() or DEFAULT_SYSTEM
+                same_system = got == system
+            if any(k in stem for k in keys) or (
                     str(info.get("kind", "")).lower() == region_name.lower()
-                    and info.get("display_type") == BOARDS[board][3]):
+                    and info.get("display_type") == BOARDS[board][3] and same_system):
                 files.append(f)
     versioned, other = [], []
     for f in files:
@@ -210,10 +236,10 @@ def firmware_files(folder, region_name, board, ext):
     return [f for _, f in versioned] + other
 
 
-def firmware_file(folder, region_name, board, ext):
+def firmware_file(folder, region_name, board, ext, system=DEFAULT_SYSTEM):
     """The file with the highest version (see firmware_files), or a path that does not exist."""
-    files = firmware_files(folder, region_name, board, ext)
-    return files[0] if files else Path(folder) / f"V0.0.0_{region_name}_{BOARDS[board][0]}.{ext}"
+    files = firmware_files(folder, region_name, board, ext, system)
+    return files[0] if files else Path(folder) / f"V0.0.0_{file_part(region_name, board, system)}.{ext}"
 
 def file_device_id(path):
     """Device ID that a file is built for, from its name (STM32F407 / STM32F427). None if unknown."""

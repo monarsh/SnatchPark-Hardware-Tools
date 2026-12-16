@@ -81,14 +81,24 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc16` (2026-12-16, user: "since flutter version has completed, remove pyside6
+- Latest: `v1.1.0-rc17` (2026-12-16, user: "application firmware has renamed. format like
+  Application_GatedANPR. Later upcoming new application firmware Application_Baylock. need handle
+  both"): `SYSTEMS`/`systems` (Gated/ANPR -> GatedANPR, Baylock -> Baylock), `file_part`/`filePartFor`,
+  `firmware_files(..., system)` (old name = Gated/ANPR; index system empty = Gated/ANPR), "System"
+  combo in both Flashers (setting `fw/system`). Fixtures: Gated and Baylock files. Live check with the
+  user's flasher key (key not stored anywhere): 24 files, 4 configs (`mb_id`), V8.8.0 GatedANPR
+  selected. The user pasted the key in the chat: advise to delete it and make a new one.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc17". Publish: pending.
+- `v1.1.0-rc16` (2026-12-16, user: "since flutter version has completed, remove pyside6
   version. both version config and flasher"; answers: "Flasher after a test", "Keep the scripts"):
   PySide6 Config Generator GUI removed (files and CI job `build`, release notes "Fallback" section).
   Scripts, list.csv and README.txt stay (fixture reference for `tools/make_fixtures.py`).
   OPEN: remove the PySide6 Flasher (`SnatchPark_Mainboard_Flasher`, CI job `flasher`) after the user's
   first real board flash with the desktop Flutter Flasher passes. Note: tools/make_flow_fixture.py and
   make_fixtures.py use the Python `flasher_core.py`: keep the fixtures (or move the Python core to
-  tools/) when the Flasher folder goes. Tag by `tag-release.yml` from commit "Release v1.1.0-rc16". Publish: pending.
+  tools/) when the Flasher folder goes. Tag by `tag-release.yml` from commit "Release v1.1.0-rc16".
+  Tag run 49753644935: macOS-AppleSilicon jobs cancelled 2 times (no runner); third run passed.
+  Published 2026-12-16 09:10 UTC (pre-release, 12 files: no Fallback packages). Tag on GitHub and Bitbucket.
 - `v1.1.0-rc15` (2026-12-16, user: "download firmwares only 5 newest latest for bootloader,
   update and application", "configs download all"; answers: "5 versions per board", "Delete them"):
   `newestFirmwares` (Dart) / `newest_firmwares` (Python): group = kind + display_type + system, the 5

@@ -128,6 +128,8 @@ FOLDER_FILES = [
     "app-2.5.hex", "app-server-only.hex", "boot-from-server.hex", "update-x.hex",
     "release.1.2.3.hex", "x1.2_Application_STM32F407ZGT_4InchLCD.hex", "V1.2.3.4.5_Application_STM32F407ZGT_4InchLCD.hex",
     "V7.1.2_Update_STM32F427IGT_10InchLCD.hex", ".hex", "notes.txt",
+    f"V8.9.0_Application_GatedANPR_{F407}.hex", f"V9.0.0_Application_Baylock_{F407}.hex",
+    f"V9.1.0_Application_Baylock_{F427}.bin", "app-baylock.hex", "app-gated.hex",
 ]
 FOLDER_INDEX = {
     "app-2.5.hex": {"kind": "application", "version": "2.5.0", "display_type": "4 Inch LCD"},
@@ -135,6 +137,10 @@ FOLDER_INDEX = {
     "boot-from-server.hex": {"kind": "bootloader", "version": None, "display_type": "4 Inch LCD"},
     "update-x.hex": {"kind": "update", "version": 3, "display_type": "10 Inch LCD"},
     "release.1.2.3.hex": {"kind": "application", "display_type": "10 Inch LCD"},
+    "app-baylock.hex": {"kind": "application", "version": "9.5", "display_type": "4 Inch LCD",
+                        "system": "Baylock"},
+    "app-gated.hex": {"kind": "application", "version": "2.6", "display_type": "4 Inch LCD",
+                      "system": "Gated/ANPR"},
     "broken.hex": "not a dict",
 }
 
@@ -257,10 +263,11 @@ def build(dest):
     for board in core.BOARDS:
         for rname in core.REGION_NAMES:
             for ext in ("hex", "bin"):
-                out["firmware_files"].append({
-                    "board": board, "region": rname, "ext": ext,
-                    "result": [f.name for f in core.firmware_files(folder, rname, board, ext)],
-                    "first": core.firmware_file(folder, rname, board, ext).name})
+                for system in core.SYSTEMS:
+                    out["firmware_files"].append({
+                        "board": board, "region": rname, "ext": ext, "system": system,
+                        "result": [f.name for f in core.firmware_files(folder, rname, board, ext, system)],
+                        "first": core.firmware_file(folder, rname, board, ext, system).name})
     out["file_version"] = [{"name": n, "result": _try(lambda n=n: core.file_version(folder / n))}
                            for n in FOLDER_FILES + ["broken.hex"]]
     out["file_device_id"] = [{"name": n, "result": core.file_device_id(folder / n)}

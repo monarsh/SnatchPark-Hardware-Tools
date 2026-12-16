@@ -193,6 +193,12 @@ class MainWindow(QMainWindow):
         self.fmt = QComboBox()
         self.fmt.addItems(["HEX", "BIN"])
         self.fmt.setCurrentText(self.settings.value("fw/format", "HEX"))
+        # Application firmware system: Gated/ANPR or Baylock (selects the Application file).
+        self.system = QComboBox()
+        self.system.addItems(list(core.SYSTEMS))
+        sys_saved = self.settings.value("fw/system", core.DEFAULT_SYSTEM)
+        self.system.setCurrentText(sys_saved if sys_saved in core.SYSTEMS else core.DEFAULT_SYSTEM)
+        self.system.setToolTip("Application firmware: Gated/ANPR or Baylock")
         self.download_btn = QPushButton("Download Firmwares")
         self.download_btn.setToolTip(f"Download all firmware files and internal config HEX files from the server "
                                      f"(Config > Server Settings) into {core.FIRMWARE_DIR}")
@@ -201,6 +207,8 @@ class MainWindow(QMainWindow):
         fl.addSpacing(16)
         fl.addWidget(QLabel("Board:"))
         fl.addWidget(self.board)
+        fl.addWidget(QLabel("System:"))
+        fl.addWidget(self.system)
         fl.addWidget(QLabel("Format:"))
         fl.addWidget(self.fmt)
         fw_note = QLabel(f"Files from {core.FIRMWARE_DIR}. Click \"Detect Board\" to select them.")
@@ -303,6 +311,7 @@ class MainWindow(QMainWindow):
         self.board.currentTextChanged.connect(lambda _: self.update_board_ui())
         self.update_board_ui()
         self.fmt.currentTextChanged.connect(lambda _: self.reload_firmware())
+        self.system.currentTextChanged.connect(lambda _: self.reload_firmware())
 
         # Options and Flash button.
         opt = QHBoxLayout()
@@ -543,15 +552,16 @@ class MainWindow(QMainWindow):
     def load_firmware(self):
         # Fill each region with V<version>_<Region>_<Board>.<hex|bin> from the folder.
         board, ext = self.board.currentText(), self.fmt.currentText().lower()
+        system = self.system.currentText()
         found = 0
         for row in self.rows:
             # All versions in the drop-down list, the highest version selected.
-            files = core.firmware_files(self.fw_dir, row["name"], board, ext)
+            files = core.firmware_files(self.fw_dir, row["name"], board, ext, system)
             row["path"].set_files(files)
             row["enable"].setChecked(bool(files))
             found += bool(files)
             self.check_row(row)
-        self.status.showMessage(f"{found} of {len(self.rows)} files found for {board} ({ext.upper()})")
+        self.status.showMessage(f"{found} of {len(self.rows)} files found for {board}, {system} ({ext.upper()})")
 
     # ---- Files ----
     def browse(self, row):
@@ -671,6 +681,7 @@ class MainWindow(QMainWindow):
             name = row["name"]
             self.settings.setValue(f"addr/{name}", row["addr"].text().strip())
         self.settings.setValue("fw/format", self.fmt.currentText())
+        self.settings.setValue("fw/system", self.system.currentText())
         self.settings.setValue("cfg/addr", self.cfg_addr.text().strip())
 
     # ---- CLI runs ----

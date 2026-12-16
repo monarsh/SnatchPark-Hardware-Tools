@@ -154,6 +154,16 @@ const boards = <String, Board>{
   ),
 };
 
+/// Application firmware per system (server field "system"): system -> file name part.
+/// File name: `V<version>_Application_<system part>_<board part>.hex`, for example
+/// V8.8.0_Application_GatedANPR_STM32F427IGT_10InchLCD.hex. The old name without a system part
+/// (V7.1.2_Application_STM32F427IGT_10InchLCD.hex) is a Gated/ANPR file.
+const systems = <String, String>{
+  'Gated/ANPR': 'GatedANPR',
+  'Baylock': 'Baylock',
+};
+const defaultSystem = 'Gated/ANPR';
+
 const firmwareDirName = 'FirmwareFiles';
 
 /// Folder name before v1.1. The apps rename it to [firmwareDirName].

@@ -236,14 +236,28 @@ void main() {
 
     test('firmware_files and firmware_file', () {
       for (final c in cases('firmware_files')) {
-        final why = '${c['board']} ${c['region']} ${c['ext']}';
+        final why = '${c['board']} ${c['region']} ${c['ext']} ${c['system']}';
         expect(
-          firmwareFiles(names, index, c['region'], c['board'], c['ext']),
+          firmwareFiles(
+            names,
+            index,
+            c['region'],
+            c['board'],
+            c['ext'],
+            c['system'],
+          ),
           c['result'],
           reason: why,
         );
         expect(
-          firmwareFile(names, index, c['region'], c['board'], c['ext']),
+          firmwareFile(
+            names,
+            index,
+            c['region'],
+            c['board'],
+            c['ext'],
+            c['system'],
+          ),
           c['first'],
           reason: why,
         );

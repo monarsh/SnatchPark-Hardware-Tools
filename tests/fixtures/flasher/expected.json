@@ -1541,6 +1541,26 @@
    "result": null
   },
   {
+   "name": "V8.9.0_Application_GatedANPR_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V9.0.0_Application_Baylock_STM32F407ZGT_4InchLCD.hex",
+   "result": 1043
+  },
+  {
+   "name": "V9.1.0_Application_Baylock_STM32F427IGT_10InchLCD.bin",
+   "result": 1049
+  },
+  {
+   "name": "app-baylock.hex",
+   "result": 1043
+  },
+  {
+   "name": "app-gated.hex",
+   "result": 1043
+  },
+  {
    "name": "stm32f405_x.bin",
    "result": 1043
   },
@@ -1653,6 +1673,26 @@
    }
   },
   {
+   "name": "V8.9.0_Application_GatedANPR_STM32F407ZGT_4InchLCD.hex",
+   "result": "8.9.0"
+  },
+  {
+   "name": "V9.0.0_Application_Baylock_STM32F407ZGT_4InchLCD.hex",
+   "result": "9.0.0"
+  },
+  {
+   "name": "V9.1.0_Application_Baylock_STM32F427IGT_10InchLCD.bin",
+   "result": "9.1.0"
+  },
+  {
+   "name": "app-baylock.hex",
+   "result": "9.5"
+  },
+  {
+   "name": "app-gated.hex",
+   "result": "2.6"
+  },
+  {
    "name": "broken.hex",
    "result": {
     "error": "no version in the file name (for example V7.1.2_Application_....bin)"
@@ -1673,7 +1713,24 @@
     "V2.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
     "Bootloader_STM32F407ZGT_4InchLCD.hex",
     "boot-from-server.hex"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+   "region": "Bootloader",
+   "result": [
+    "V10.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "v3.0.0.1_Bootloader_STM32F407ZGT_4InchLCD.HEX",
+    "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "V3.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "V2.0.0_Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "Bootloader_STM32F407ZGT_4InchLCD.hex",
+    "boot-from-server.hex"
+   ],
+   "system": "Baylock"
   },
   {
    "board": "4 Inch LCD Version",
@@ -1682,21 +1739,50 @@
    "region": "Bootloader",
    "result": [
     "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin",
+   "region": "Bootloader",
+   "result": [
+    "V3.0.0_Bootloader_STM32F407ZGT_4InchLCD.bin"
+   ],
+   "system": "Baylock"
   },
   {
    "board": "4 Inch LCD Version",
    "ext": "hex",
    "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.hex",
    "region": "Update",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.hex",
+   "region": "Update",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "4 Inch LCD Version",
    "ext": "bin",
    "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.bin",
    "region": "Update",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Update_STM32F407ZGT_4InchLCD.bin",
+   "region": "Update",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "4 Inch LCD Version",
@@ -1705,19 +1791,42 @@
    "region": "Application",
    "result": [
     "app-server-only.hex",
+    "V8.9.0_Application_GatedANPR_STM32F407ZGT_4InchLCD.hex",
     "V8.8.0_Application_STM32F407ZGT_4InchLCD.hex",
     "V7.1.2_Application_STM32F407ZGT_4InchLCD.hex",
+    "app-gated.hex",
     "app-2.5.hex",
     "V1.2.3.4.5_Application_STM32F407ZGT_4InchLCD.hex",
     "x1.2_Application_STM32F407ZGT_4InchLCD.hex"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "hex",
+   "first": "app-baylock.hex",
+   "region": "Application",
+   "result": [
+    "app-baylock.hex",
+    "V9.0.0_Application_Baylock_STM32F407ZGT_4InchLCD.hex"
+   ],
+   "system": "Baylock"
   },
   {
    "board": "4 Inch LCD Version",
    "ext": "bin",
-   "first": "V0.0.0_Application_STM32F407ZGT_4InchLCD.bin",
+   "first": "V0.0.0_Application_GatedANPR_STM32F407ZGT_4InchLCD.bin",
    "region": "Application",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "4 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Application_Baylock_STM32F407ZGT_4InchLCD.bin",
+   "region": "Application",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
@@ -1726,14 +1835,34 @@
    "region": "Bootloader",
    "result": [
     "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex",
+   "region": "Bootloader",
+   "result": [
+    "V3.0.0_Bootloader_STM32F427IGT_10InchLCD.hex"
+   ],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
    "ext": "bin",
    "first": "V0.0.0_Bootloader_STM32F427IGT_10InchLCD.bin",
    "region": "Bootloader",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Bootloader_STM32F427IGT_10InchLCD.bin",
+   "region": "Bootloader",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
@@ -1743,14 +1872,35 @@
    "result": [
     "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
     "update-x.hex"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+   "region": "Update",
+   "result": [
+    "V7.1.2_Update_STM32F427IGT_10InchLCD.hex",
+    "update-x.hex"
+   ],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
    "ext": "bin",
    "first": "V0.0.0_Update_STM32F427IGT_10InchLCD.bin",
    "region": "Update",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V0.0.0_Update_STM32F427IGT_10InchLCD.bin",
+   "region": "Update",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
@@ -1760,14 +1910,34 @@
    "result": [
     "V8.8.0_Application_STM32F427IGT_10InchLCD.hex",
     "release.1.2.3.hex"
-   ]
+   ],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "hex",
+   "first": "V0.0.0_Application_Baylock_STM32F427IGT_10InchLCD.hex",
+   "region": "Application",
+   "result": [],
+   "system": "Baylock"
   },
   {
    "board": "10 Inch LCD Version",
    "ext": "bin",
-   "first": "V0.0.0_Application_STM32F427IGT_10InchLCD.bin",
+   "first": "V0.0.0_Application_GatedANPR_STM32F427IGT_10InchLCD.bin",
    "region": "Application",
-   "result": []
+   "result": [],
+   "system": "Gated/ANPR"
+  },
+  {
+   "board": "10 Inch LCD Version",
+   "ext": "bin",
+   "first": "V9.1.0_Application_Baylock_STM32F427IGT_10InchLCD.bin",
+   "region": "Application",
+   "result": [
+    "V9.1.0_Application_Baylock_STM32F427IGT_10InchLCD.bin"
+   ],
+   "system": "Baylock"
   }
  ],
  "flash_args": [

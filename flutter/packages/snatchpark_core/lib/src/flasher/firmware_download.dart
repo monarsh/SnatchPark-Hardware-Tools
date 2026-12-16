@@ -196,7 +196,8 @@ List<Object?> newestFirmwares(List<Object?> items, {int keep = keepVersions}) {
   String text(Object? v) => v == null ? '' : '$v'.trim();
   String group(Map m) =>
       '${text(m['kind'])}|${text(m['display_type'])}|${text(m['system'])}';
-  final versions = <String, List<String>>{}; // group: versions, first seen first
+  final versions =
+      <String, List<String>>{}; // group: versions, first seen first
   for (final it in items) {
     if (it is! Map) continue;
     final list = versions.putIfAbsent(group(it), () => []);

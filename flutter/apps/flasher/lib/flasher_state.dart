@@ -56,6 +56,8 @@ class FlasherState extends ChangeNotifier {
     mode = prefs.getString('mode') ?? 'Normal';
     freq = prefs.getInt('freq') ?? 4000;
     format = prefs.getString('fw/format') ?? 'HEX';
+    final sys = prefs.getString('fw/system');
+    system = systems.containsKey(sys) ? sys! : defaultSystem;
     for (final n in regionNames) {
       rows.add(
         RegionRow(n, prefs.getString('addr/$n') ?? hex8(defaultStarts[n]!)),
@@ -101,6 +103,9 @@ class FlasherState extends ChangeNotifier {
   // Firmware.
   String board = boards.keys.first;
   late String format;
+
+  /// Application firmware system: Gated/ANPR or Baylock (selects the Application file).
+  late String system;
   bool detected = false;
 
   // Regions.
@@ -323,14 +328,15 @@ class FlasherState extends ChangeNotifier {
     final index = indexFor('$fwDir${Platform.pathSeparator}x');
     var found = 0;
     for (final row in rows) {
-      final files = firmwareFiles(names, index, row.name, board, ext);
+      final files = firmwareFiles(names, index, row.name, board, ext, system);
       row.files = [for (final f in files) '$fwDir${Platform.pathSeparator}$f'];
       row.path = row.files.isEmpty ? '' : row.files.first;
       row.enabled = files.isNotEmpty;
       if (files.isNotEmpty) found++;
       checkRow(row);
     }
-    status = '$found of ${rows.length} files found for $board ($format)';
+    status =
+        '$found of ${rows.length} files found for $board, $system ($format)';
     notifyListeners();
   }
 
@@ -343,6 +349,13 @@ class FlasherState extends ChangeNotifier {
     if (!boardUsesConfig(b)) configEnabled = false;
     reloadFirmware();
     checkConfig();
+    notifyListeners();
+  }
+
+  void setSystem(String v) {
+    system = v;
+    prefs.setString('fw/system', v);
+    reloadFirmware();
     notifyListeners();
   }
 

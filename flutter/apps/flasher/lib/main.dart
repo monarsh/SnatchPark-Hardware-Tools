@@ -708,6 +708,11 @@ class _HomePageState extends State<HomePage> {
         const SizedBox(width: 4),
         const Text('Board:'),
         _drop(s.board, boards.keys.toList(), s.setBoard),
+        const Text('System:'),
+        Tooltip(
+          message: 'Application firmware: Gated/ANPR or Baylock',
+          child: _drop(s.system, systems.keys.toList(), s.setSystem),
+        ),
         const Text('Format:'),
         _drop(s.format, const ['HEX', 'BIN'], s.setFormat),
         const Text(

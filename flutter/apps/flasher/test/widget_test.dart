@@ -115,6 +115,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text('Save Log'));
+    await tester.pump();
     await tester.runAsync(() async {
       await tester.tap(find.text('Save Log'));
       await Future<void>.delayed(const Duration(milliseconds: 300));
