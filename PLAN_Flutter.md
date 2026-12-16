@@ -31,6 +31,10 @@ Results (rc9): 1. OK (user, 2026-12-16).
 2. OK (2026-12-16, 10 Inch, Under Reset): first UR Detect shows "Flash size : 1 MBytes" (fix works).
    Run was Erase Chip (mass erase 8738 ms) + full flash, all regions verified, "OK    Flash complete."
    Board starts (user). Counts as test 3 too (Erase Chip + full flash). Full flashes OK: 2 of 20.
+4. OK (2026-12-16, 10 Inch, Normal): cable out during the Application write (after erase [7 11]):
+   "The ST-LINK USB connection was lost" + "erase started" note + backup path. Cable in, Detect
+   (ST-LINK mode DFU after the replug: handled), flash again: all regions verified, "OK    Flash
+   complete." Board start: not yet confirmed.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)
