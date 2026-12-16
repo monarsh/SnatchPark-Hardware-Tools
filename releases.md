@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc11 (2026-12-16)
+- Flasher (Flutter, Android): when the USB cable goes out, the app now waits up to 1 s for Android
+  to remove the ST-LINK. Then the log says "The ST-LINK USB connection was lost". In the phase 6d
+  test, the log said only "USB write failed (-1 of 16 bytes)".
+- Other USB errors end with "Check the USB OTG cable and the ST-LINK."
+
 ## v1.1.0-rc10 (2026-12-16)
 - Flasher (Flutter, Android): an SWD error of the ST-LINK now has its name in the log, for example
   "ST-LINK status 0x16: SWD DP error". After an SWD error the log says: "The board does not answer

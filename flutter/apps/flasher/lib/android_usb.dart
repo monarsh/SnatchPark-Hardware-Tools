@@ -56,6 +56,9 @@ class AndroidUsb implements UsbTransport {
 
 StlinkException _error(PlatformException e) => switch (e.code) {
   'usb_gone' || 'not_open' => StlinkUsbLost(),
+  'usb_error' => StlinkException(
+    '${e.message ?? e.code}. Check the USB OTG cable and the ST-LINK.',
+  ),
   _ => StlinkException(e.message ?? e.code),
 };
 

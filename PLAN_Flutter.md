@@ -42,6 +42,12 @@ Results (rc9): 1. OK (user, 2026-12-16).
    read after the error was 1.6 V or more; the cause is not known). Fix in `v1.1.0-rc10`: SWD status names,
    `StlinkSwdError`, line "The board does not answer on SWD ...", voltage read up to 3 times.
    Board start: not yet confirmed.
+6. Recovery OK (2026-12-16, 10 Inch, Normal): cable out during Erase Chip: "USB write failed (-1 of
+   16 bytes)" + "erase started" note. Cable in, Detect, flash: metadata before empty (the MCU ended
+   the mass erase alone), all regions verified, "OK    Flash complete." Message gap: Android still
+   listed the ST-LINK just after the failed write, so no "connection was lost". Fix in
+   `v1.1.0-rc11`: `MainActivity.kt` checks the device list for up to 1 s; other USB errors end with
+   "Check the USB OTG cable and the ST-LINK." Board start: not yet confirmed.
 
 ## Phase 6c-2 status (2026-12-15) — PASSED
 - Android runs the desktop Flasher screen and flow (`FlasherState`, `runFlash`, `runErase`, `runDetect`)

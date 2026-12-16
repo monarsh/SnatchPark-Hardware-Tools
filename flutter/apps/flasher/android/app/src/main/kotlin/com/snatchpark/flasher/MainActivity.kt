@@ -105,8 +105,15 @@ class MainActivity : FlutterActivity() {
                 val value = block()
                 main.post { result.success(value) }
             } catch (e: Exception) {
-                // Cable out: the ST-LINK is not in the device list any more.
-                val code = if (attached()) "usb_error" else "usb_gone"
+                // Cable out: the ST-LINK is not in the device list any more. Android can
+                // need some time to remove it from the list: check for up to 1 s.
+                var gone = !attached()
+                for (i in 0 until 10) {
+                    if (gone) break
+                    Thread.sleep(100)
+                    gone = !attached()
+                }
+                val code = if (gone) "usb_gone" else "usb_error"
                 main.post { result.error(code, e.message, null) }
             }
         }
