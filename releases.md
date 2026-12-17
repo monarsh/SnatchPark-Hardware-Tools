@@ -3,6 +3,16 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc29 (2026-12-17)
+- Config Generator: new tab "Baylock Config". Baylock mainboard list -> `config-<MainboardID>.txt`
+  with Baylock keys (System `baylock`, Baylock Log Domain and Baylock Log TCP Port, no Begate or
+  RS485 keys). Defaults and key order are the same as the sample `config-11.txt`
+  (`tests/fixtures/baylock/`). Same choices and checks as Gated/ANPR.
+- Config Generator: Baylock list is saved in `baylock_list.csv` (Gated/ANPR stays in `list.csv`).
+  Export ZIP adds `baylock_list.csv`. The Internal Config tab also converts Baylock config files.
+- Fetch from Server and Push to Server are only on the SD Card Config tab (the OTA server has no
+  Baylock configs yet).
+
 ## v1.1.0-rc28 (2026-12-17)
 - Config Generator: OTA server (Configs API). New buttons "Fetch from Server" and "Push to Server",
   and Server Settings (server button at the top: URL and Configs API key `spc_...`).

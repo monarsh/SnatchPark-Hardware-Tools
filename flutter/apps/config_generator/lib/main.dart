@@ -68,7 +68,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
-  late final tabs = TabController(length: 2, vsync: this);
+  late final tabs = TabController(length: 3, vsync: this);
 
   Workspace get ws => widget.ws;
 
@@ -167,6 +167,7 @@ class _HomePageState extends State<HomePage>
           controller: tabs,
           tabs: const [
             Tab(text: 'SD Card Config'),
+            Tab(text: 'Baylock Config'),
             Tab(text: 'Internal Config'),
           ],
         ),
@@ -176,7 +177,11 @@ class _HomePageState extends State<HomePage>
           Expanded(
             child: TabBarView(
               controller: tabs,
-              children: [SdCardTab(ws), InternalTab(ws)],
+              children: [
+                SdCardTab(ws),
+                SdCardTab(ws, table: ws.baylock),
+                InternalTab(ws),
+              ],
             ),
           ),
           ListenableBuilder(
@@ -186,7 +191,7 @@ class _HomePageState extends State<HomePage>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               color: Theme.of(context).colorScheme.surfaceContainer,
               child: Text(
-                '${ws.poles.length} mainboards · ${ws.configFiles.length} config files · ${ws.store.location}',
+                '${ws.poles.length} Gated/ANPR · ${ws.baylock.poles.length} Baylock · ${ws.configFiles.length} config files · ${ws.store.location}',
                 style: Theme.of(context).textTheme.bodySmall,
                 overflow: TextOverflow.ellipsis,
               ),

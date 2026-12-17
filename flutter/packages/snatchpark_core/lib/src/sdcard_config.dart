@@ -73,12 +73,95 @@ const configChoices = <String, List<String>>{
   'DHCP Enabled': ['0', '1'],
 };
 
+/// The rules of one config system: columns, defaults, file keys, choices.
+class ConfigSchema {
+  const ConfigSchema({
+    required this.name,
+    required this.headers,
+    required this.defaults,
+    required this.keys,
+    required this.choices,
+    this.aliases = const {'Pole ID': 'Mainboard ID'},
+  });
+
+  /// Shown in the app, for example "Gated/ANPR".
+  final String name;
+  final List<String> headers;
+  final Map<String, String> defaults;
+  final List<(String, String)> keys;
+  final Map<String, List<String>> choices;
+  final Map<String, String> aliases;
+}
+
+/// Gated/ANPR: list.csv, the bash script and the OTA server Configs API.
+const gatedSchema = ConfigSchema(
+  name: 'Gated/ANPR',
+  headers: configHeaders,
+  defaults: configDefaults,
+  keys: configKeys,
+  choices: configChoices,
+  aliases: configAliases,
+);
+
+/// Baylock: `baylock_list.csv` -> `config-<ID>.txt` (CRLF). Keys and order as the Baylock
+/// mainboard file (user sample config-11.txt, 2026-12-17). Choices as Gated/ANPR.
+const baylockSchema = ConfigSchema(
+  name: 'Baylock',
+  headers: [
+    'Mainboard ID', 'UDP Port Type', 'Language', 'System', //
+    'Controller Location', 'DHCP Enabled', 'IP Address', 'Subnet Mask',
+    'Default Gateway', 'Primary DNS', 'Controller Domain', 'Firmware Domain',
+    'Baylock Log Domain', 'Controller TCP Port', 'Firmware TCP Port',
+    'Baylock Log TCP Port',
+  ],
+  defaults: {
+    'Mainboard ID': '',
+    'UDP Port Type': 'A',
+    'Language': 'en',
+    'System': 'baylock',
+    'Controller Location': 'local',
+    'DHCP Enabled': '1',
+    'IP Address': '0.0.0.0',
+    'Subnet Mask': '0.0.0.0',
+    'Default Gateway': '0.0.0.0',
+    'Primary DNS': '0.0.0.0',
+    'Controller Domain': 'lprcontroller.snatchpark.com',
+    'Firmware Domain': 'fware.snatchpark.com',
+    'Baylock Log Domain': 'fware.snatchpark.com',
+    'Controller TCP Port': '8800',
+    'Firmware TCP Port': '5220',
+    'Baylock Log TCP Port': '5240',
+  },
+  keys: [
+    ('LANGUAGE', 'Language'), ('SYSTEM', 'System'), ('ID', 'Mainboard ID'), //
+    ('UDP_PORT_TYPE', 'UDP Port Type'), ('DHCP_ENABLED', 'DHCP Enabled'),
+    ('IP_ADDRESS', 'IP Address'), ('SUBNET_MASK', 'Subnet Mask'),
+    ('DEFAULT_GATEWAY', 'Default Gateway'), ('PRIMARY_DNS', 'Primary DNS'),
+    ('CONTROLLER_TCP_PORT', 'Controller TCP Port'),
+    ('FIRMWARE_TCP_PORT', 'Firmware TCP Port'),
+    ('BAYLOCK_LOG_TCP_PORT', 'Baylock Log TCP Port'),
+    ('CONTROLLER_LOCATION', 'Controller Location'),
+    ('CONTROLLER_DOMAIN', 'Controller Domain'),
+    ('FIRMWARE_DOMAIN', 'Firmware Domain'),
+    ('BAYLOCK_LOG_DOMAIN', 'Baylock Log Domain'),
+  ],
+  choices: {
+    'UDP Port Type': ['A', 'B', 'C', 'D'],
+    'Language': ['en', 'my'],
+    'System': ['baylock'],
+    'Controller Location': ['cloud', 'local', 'none'],
+    'DHCP Enabled': ['0', '1'],
+  },
+);
+
 /// One pole: column name -> value (all columns in [configHeaders]).
 class Pole {
   Pole(this.values, {this.line = 0});
 
   /// A pole with the default values.
-  Pole.defaults() : values = Map.of(configDefaults), line = 0;
+  Pole.defaults([ConfigSchema schema = gatedSchema])
+    : values = Map.of(schema.defaults),
+      line = 0;
 
   final Map<String, String> values;
 
@@ -181,11 +264,11 @@ String _noHash(String s) => s.startsWith('#') ? s.substring(1) : s;
 /// Header row: first cell "Mainboard ID" (or the old "Pole ID") (a "#" before it is allowed). No header = [configHeaders] order.
 /// Rows that start with "#" and empty rows are skipped. A missing column gets the default value.
 /// A cell that is there but empty stays empty. Quoted cells can have commas.
-PoleList parsePoleCsv(String text) {
+PoleList parsePoleCsv(String text, [ConfigSchema schema = gatedSchema]) {
   final poles = <Pole>[];
   final warnings = <ConfigWarning>[];
   final skipped = <ConfigWarning>[];
-  var map = List<String>.of(configHeaders);
+  var map = List<String>.of(schema.headers);
 
   final lines = text.split('\n');
   if (lines.isNotEmpty && lines.last.isEmpty) lines.removeLast();
@@ -196,13 +279,13 @@ PoleList parsePoleCsv(String text) {
     final cols = splitCsvLine(line);
 
     final first = trimSpace(_noHash(cols[0]));
-    if ((configAliases[first] ?? first) == 'Mainboard ID') {
+    if ((schema.aliases[first] ?? first) == 'Mainboard ID') {
       map = [];
       final unknown = <String>[];
       for (final raw in cols) {
         var c = trimSpace(_noHash(raw));
-        c = configAliases[c] ?? c;
-        if (configDefaults.containsKey(c)) {
+        c = schema.aliases[c] ?? c;
+        if (schema.defaults.containsKey(c)) {
           map.add(c);
         } else {
           map.add('');
@@ -223,7 +306,7 @@ PoleList parsePoleCsv(String text) {
     if (cols[0].startsWith('#')) continue;
     if (cols.join(' ').replaceAll(' ', '').isEmpty) continue;
 
-    final values = Map.of(configDefaults);
+    final values = Map.of(schema.defaults);
     for (var i = 0; i < cols.length && i < map.length; i++) {
       if (map[i].isNotEmpty) values[map[i]] = cols[i];
     }
@@ -242,7 +325,11 @@ final _ip = RegExp(r'^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$');
 final _port = RegExp(r'^[0-9]{1,5}$');
 
 /// The problem with one value, or null if the value is good.
-String? checkValue(String column, String value) {
+String? checkValue(
+  String column,
+  String value, [
+  ConfigSchema schema = gatedSchema,
+]) {
   if (column == 'Mainboard ID') {
     return _digits.hasMatch(value) ? null : 'not a number';
   }
@@ -264,7 +351,7 @@ String? checkValue(String column, String value) {
         ? null
         : 'not a port (0-65535)';
   }
-  final choices = configChoices[column];
+  final choices = schema.choices[column];
   if (choices != null) {
     final v = value.toUpperCase();
     return choices.any((c) => c.toUpperCase() == v)
@@ -275,15 +362,16 @@ String? checkValue(String column, String value) {
 }
 
 /// Value problems of one pole (empty = all good).
-List<ConfigWarning> checkPole(Pole pole) => [
-  for (final h in configHeaders)
-    if (checkValue(h, pole[h]) case final p?)
-      ConfigWarning(
-        'Mainboard ${pole.id}: $h "${pole[h]}" is $p',
-        line: pole.line,
-        poleId: pole.id,
-      ),
-];
+List<ConfigWarning> checkPole(Pole pole, [ConfigSchema schema = gatedSchema]) =>
+    [
+      for (final h in schema.headers)
+        if (checkValue(h, pole[h], schema) case final p?)
+          ConfigWarning(
+            'Mainboard ${pole.id}: $h "${pole[h]}" is $p',
+            line: pole.line,
+            poleId: pole.id,
+          ),
+    ];
 
 /// Pole IDs that are in the list more than one time.
 Set<String> duplicateIds(Iterable<Pole> poles) {
@@ -295,9 +383,9 @@ Set<String> duplicateIds(Iterable<Pole> poles) {
 }
 
 /// `config-<PoleID>.txt` text: KEY=value lines with CRLF. UDP_PORT_TYPE is lower case.
-String configText(Pole pole) {
+String configText(Pole pole, [ConfigSchema schema = gatedSchema]) {
   final sb = StringBuffer();
-  for (final (key, column) in configKeys) {
+  for (final (key, column) in schema.keys) {
     var v = pole[column];
     if (key == 'UDP_PORT_TYPE') v = v.toLowerCase();
     sb.write('$key=$v\r\n');
@@ -311,10 +399,11 @@ String _csvField(String v) =>
     v.contains(RegExp('[",\r\n]')) ? '"${v.replaceAll('"', '""')}"' : v;
 
 /// Pole list CSV text (list.csv format: header + rows, CRLF). Same as the GUI csv.writer.
-String poleCsv(Iterable<Pole> poles) {
-  final sb = StringBuffer('${configHeaders.join(',')}\r\n');
+String poleCsv(Iterable<Pole> poles, [ConfigSchema schema = gatedSchema]) {
+  final headers = schema.headers;
+  final sb = StringBuffer('${headers.join(',')}\r\n');
   for (final p in poles) {
-    sb.write('${configHeaders.map((h) => _csvField(p[h])).join(',')}\r\n');
+    sb.write('${headers.map((h) => _csvField(p[h])).join(',')}\r\n');
   }
   return sb.toString();
 }

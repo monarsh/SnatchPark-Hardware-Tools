@@ -23,9 +23,12 @@ class MemoryStore implements Store {
   @override
   bool get canChooseFolder => false;
   @override
-  Future<String?> readListCsv() async => csv;
+  Future<String?> readListCsv([String name = 'list.csv']) async =>
+      name == 'list.csv' ? csv : other[name];
   @override
-  Future<void> writeListCsv(String text) async => csv = text;
+  Future<void> writeListCsv(String text, [String name = 'list.csv']) async =>
+      name == 'list.csv' ? csv = text : other[name] = text;
+  final other = <String, String>{};
   @override
   Future<Map<String, List<int>>> readOutputs() async => Map.of(outputs);
   @override
@@ -138,6 +141,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Baylock Config tab: own table, own CSV, file as the sample', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final store = MemoryStore()..csv = csv;
+    final ws = Workspace(store);
+    await ws.load();
+    await tester.pumpWidget(App(ws));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Baylock Config'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('No mainboards. Click Add Row or Load CSV.'),
+      findsOneWidget,
+    );
+    expect(find.text('Fetch from Server'), findsNothing);
+    await tester.tap(find.text('Add Row').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Baylock Log TCP Port'), findsOneWidget);
+    expect(find.text('Begate Domain'), findsNothing);
+    ws.baylock.setValue(ws.baylock.poles.single, 'Mainboard ID', '11');
+    final r = await ws.generateConfigs(ws.baylock);
+    expect(r.done, 1);
+    final sample = File('../../../tests/fixtures/baylock/config-11.txt')
+        .readAsBytesSync();
+    expect(store.outputs['config-11.txt'], sample);
+    expect(store.other['baylock_list.csv'], startsWith('Mainboard ID,'));
+    expect(ws.poles.length, 2); // Gated/ANPR table does not change
+  });
 
   testWidgets('Fetch from Server and Push to Server buttons', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);

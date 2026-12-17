@@ -24,8 +24,9 @@ abstract class Store {
   /// True on desktop: the user can select another work folder.
   bool get canChooseFolder;
 
-  Future<String?> readListCsv();
-  Future<void> writeListCsv(String text);
+  /// A table CSV in the work folder: list.csv (default) or baylock_list.csv.
+  Future<String?> readListCsv([String name = 'list.csv']);
+  Future<void> writeListCsv(String text, [String name = 'list.csv']);
 
   /// All files in Config_Files: name -> bytes.
   Future<Map<String, List<int>>> readOutputs();

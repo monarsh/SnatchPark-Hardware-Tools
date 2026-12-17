@@ -26,45 +26,27 @@ class Report {
   final List<String> messages;
 }
 
-class Workspace extends ChangeNotifier {
-  Workspace(this.store, {this.defaultCsv});
+/// One SD card config table (Gated/ANPR or Baylock) and its CSV file.
+class ConfigTable extends ChangeNotifier {
+  ConfigTable(this.schema, this.csvName);
 
-  final Store store;
+  final ConfigSchema schema;
 
-  /// Default pole list (app asset). Written to the work folder when it has no list.csv.
-  final String? defaultCsv;
+  /// The table file in the work folder: list.csv (Gated/ANPR) or baylock_list.csv.
+  final String csvName;
 
-  /// SD Card tab rows. Rows with no Mainboard ID stay in the table but get no file.
+  /// Rows. Rows with no Mainboard ID stay in the table but get no file.
   final List<Pole> poles = [];
 
-  /// Internal Config tab: config file name -> bytes (in list order).
-  final Map<String, List<int>> configFiles = {};
-
   /// Rows from the OTA server: row -> its Mainboard ID on the server (identity map).
-  /// A changed Pole ID of such a row is a rename on the server.
+  /// A changed Mainboard ID of such a row is a rename on the server.
   final Map<Pole, String> serverOrigin = Map.identity();
 
   /// Notes from the last CSV read (ignored columns).
   List<String> loadNotes = [];
 
-  String address = '0x08004000';
-
-  Future<void> load() async {
-    var csv = await store.readListCsv();
-    if (csv == null && defaultCsv != null) {
-      csv = defaultCsv;
-      try {
-        await store.writeListCsv(csv!);
-      } catch (_) {
-        // Folder not writable: the table still shows the default list.
-      }
-    }
-    if (csv != null) _setPoles(csv);
-    await reloadConfigFiles();
-  }
-
-  void _setPoles(String csv) {
-    final list = parsePoleCsv(csv);
+  void setCsv(String csv) {
+    final list = parsePoleCsv(csv, schema);
     serverOrigin.clear();
     poles
       ..clear()
@@ -75,11 +57,11 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load a CSV file (File > Load CSV). The table is replaced.
+  /// Load a CSV file (Load CSV). The table is replaced.
   void importCsv(List<int> bytes) =>
-      _setPoles(utf8.decode(bytes, allowMalformed: true));
+      setCsv(utf8.decode(bytes, allowMalformed: true));
 
-  String exportCsv() => poleCsv(poles);
+  String exportCsv() => poleCsv(poles, schema);
 
   /// Fetch from Server: the table gets the server configs (in server order).
   void setFromServer(Map<String, Map<String, String>> server) {
@@ -100,7 +82,7 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The row of a push item: the row with this Pole ID.
+  /// The row with this Mainboard ID.
   Pole? rowOf(String id) {
     for (final p in poles) {
       if (trimSpace(p.id) == id) return p;
@@ -109,7 +91,7 @@ class Workspace extends ChangeNotifier {
   }
 
   Pole addPole() {
-    final p = Pole.defaults();
+    final p = Pole.defaults(schema);
     poles.add(p);
     notifyListeners();
     return p;
@@ -139,9 +121,9 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Problems of one pole: bad values and a duplicate ID.
+  /// Problems of one row: bad values and a duplicate ID.
   List<String> problems(Pole p) {
-    final out = [for (final w in checkPole(p)) w.message];
+    final out = [for (final w in checkPole(p, schema)) w.message];
     if (p.id.isNotEmpty && poles.where((x) => x.id == p.id).length > 1) {
       out.add(
         'Mainboard ${p.id}: the ID is used more than one time. The file is overwritten.',
@@ -149,24 +131,84 @@ class Workspace extends ChangeNotifier {
     }
     return out;
   }
+}
 
-  /// SD Card "Generate Config Files".
-  Future<Report> generateConfigs() async {
+class Workspace extends ChangeNotifier {
+  Workspace(this.store, {this.defaultCsv}) {
+    gated.addListener(notifyListeners);
+    baylock.addListener(notifyListeners);
+  }
+
+  final Store store;
+
+  /// Default Gated/ANPR list (app asset). Written to the work folder when it has no list.csv.
+  final String? defaultCsv;
+
+  /// SD Card Config tab (Gated/ANPR): list.csv. OTA server: Fetch and Push.
+  final gated = ConfigTable(gatedSchema, 'list.csv');
+
+  /// Baylock Config tab: baylock_list.csv. No OTA server API yet.
+  final baylock = ConfigTable(baylockSchema, 'baylock_list.csv');
+
+  List<ConfigTable> get tables => [gated, baylock];
+
+  /// Gated/ANPR rows (short form for [gated]).
+  List<Pole> get poles => gated.poles;
+  Map<Pole, String> get serverOrigin => gated.serverOrigin;
+  List<String> get loadNotes => gated.loadNotes;
+  void importCsv(List<int> bytes) => gated.importCsv(bytes);
+  String exportCsv() => gated.exportCsv();
+  void setFromServer(Map<String, Map<String, String>> server) =>
+      gated.setFromServer(server);
+  void markPushed(Pole p, String id) => gated.markPushed(p, id);
+  Pole? rowOf(String id) => gated.rowOf(id);
+  Pole addPole() => gated.addPole();
+  Pole duplicatePole(Pole src) => gated.duplicatePole(src);
+  void removePole(Pole p) => gated.removePole(p);
+  void clearPoles() => gated.clearPoles();
+  void setValue(Pole p, String column, String value) =>
+      gated.setValue(p, column, value);
+  List<String> problems(Pole p) => gated.problems(p);
+
+  /// Internal Config tab: config file name -> bytes (in list order).
+  final Map<String, List<int>> configFiles = {};
+
+  String address = '0x08004000';
+
+  Future<void> load() async {
+    var csv = await store.readListCsv(gated.csvName);
+    if (csv == null && defaultCsv != null) {
+      csv = defaultCsv;
+      try {
+        await store.writeListCsv(csv!, gated.csvName);
+      } catch (_) {
+        // Folder not writable: the table still shows the default list.
+      }
+    }
+    if (csv != null) gated.setCsv(csv);
+    final b = await store.readListCsv(baylock.csvName);
+    if (b != null) baylock.setCsv(b);
+    await reloadConfigFiles();
+  }
+
+  /// "Generate Config Files" of one tab: saves the table CSV, then writes `config-<ID>.txt`.
+  Future<Report> generateConfigs([ConfigTable? table]) async {
+    final t = table ?? gated;
     final messages = <String>[];
-    await store.writeListCsv(poleCsv(poles));
+    await store.writeListCsv(t.exportCsv(), t.csvName);
     var done = 0;
     final seen = <String>{};
-    for (final p in poles) {
+    for (final p in t.poles) {
       final id = trimSpace(p.id);
       if (id.isEmpty) continue;
-      messages.addAll([for (final w in checkPole(p)) w.message]);
+      messages.addAll([for (final w in checkPole(p, t.schema)) w.message]);
       if (!seen.add(id)) {
         messages.add(
           'Mainboard $id: the ID is used more than one time. The file is overwritten.',
         );
       }
       final name = 'config-$id.txt';
-      final bytes = ascii.encode(configText(p));
+      final bytes = ascii.encode(configText(p, t.schema));
       try {
         await store.writeOutput(name, bytes);
         configFiles[name] = bytes;
@@ -249,8 +291,11 @@ class Workspace extends ChangeNotifier {
   /// ZIP with list.csv and Config_Files/* (for phones and the web).
   Future<Uint8List> exportZip() async {
     final archive = Archive();
-    final csv = utf8.encode(poleCsv(poles));
-    archive.addFile(ArchiveFile('list.csv', csv.length, csv));
+    for (final t in tables) {
+      if (t == baylock && t.poles.isEmpty) continue;
+      final csv = utf8.encode(t.exportCsv());
+      archive.addFile(ArchiveFile(t.csvName, csv.length, csv));
+    }
     final outputs = await store.readOutputs();
     for (final e in outputs.entries) {
       archive.addFile(
@@ -262,8 +307,9 @@ class Workspace extends ChangeNotifier {
 
   Future<bool> chooseFolder() async {
     if (!await store.chooseFolder()) return false;
-    poles.clear();
-    serverOrigin.clear();
+    for (final t in tables) {
+      t.clearPoles();
+    }
     configFiles.clear();
     _fromFolder.clear();
     await load();

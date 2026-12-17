@@ -11,6 +11,7 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 - Windows, Linux and macOS: `list.csv` and `Config_Files` are in the program folder (macOS: next to the .app). Load another CSV with Load CSV. Change the folder with the folder button.
 - OTA server: Fetch from Server gets the Gated/ANPR configs from the OTA portal. Edit or add rows, then Push to Server sends the new and changed configs (nothing is deleted on the server). Set the Configs API key (`spc_...`, OTA portal: Settings > Configs API) with the server button at the top.
 - The first column is "Mainboard ID" (old CSV files with "Pole ID" still load).
+- Baylock Config tab: Baylock mainboard list -> `config-<ID>.txt` with Baylock keys. The list is saved in `baylock_list.csv`.
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
 ## Flasher (desktop)

@@ -4,6 +4,9 @@ Same output as the PySide6 Config Generator and the bash scripts (checked with `
 
 - SD Card Config tab: mainboard list -> `config-<MainboardID>.txt` (CRLF). First column "Mainboard ID"
   (old files with "Pole ID" still load). "Generate Config Files" also saves `list.csv`.
+- Baylock Config tab: Baylock mainboard list -> `config-<MainboardID>.txt` with Baylock keys
+  (sample: `tests/fixtures/baylock/config-11.txt`). The list is saved in `baylock_list.csv`.
+  Schema: `baylockSchema` in `snatchpark_core/lib/src/sdcard_config.dart`. No server buttons.
 - Internal Config tab: `config-*.txt` -> `InternalConfig-<ID>.hex` (default address 0x08004000).
 
 ## OTA server (Configs API)

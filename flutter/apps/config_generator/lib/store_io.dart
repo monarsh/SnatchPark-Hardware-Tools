@@ -149,15 +149,15 @@ class IoStore implements Store {
   bool get canChooseFolder => _desktop || Platform.isAndroid;
 
   @override
-  Future<String?> readListCsv() async {
-    final f = File(_path('list.csv'));
+  Future<String?> readListCsv([String name = 'list.csv']) async {
+    final f = File(_path(name));
     return await f.exists() ? await f.readAsString() : null;
   }
 
   @override
-  Future<void> writeListCsv(String text) async {
+  Future<void> writeListCsv(String text, [String name = 'list.csv']) async {
     await Directory(_folder).create(recursive: true);
-    await File(_path('list.csv')).writeAsString(text, flush: true);
+    await File(_path(name)).writeAsString(text, flush: true);
   }
 
   @override

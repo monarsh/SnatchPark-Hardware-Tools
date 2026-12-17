@@ -28,10 +28,14 @@ class WebStore implements Store {
   bool get canChooseFolder => false;
 
   @override
-  Future<String?> readListCsv() async => _prefs.getString(_csvKey);
+  Future<String?> readListCsv([String name = 'list.csv']) async =>
+      _prefs.getString(_key(name));
 
   @override
-  Future<void> writeListCsv(String text) => _prefs.setString(_csvKey, text);
+  Future<void> writeListCsv(String text, [String name = 'list.csv']) =>
+      _prefs.setString(_key(name), text);
+
+  String _key(String name) => name == 'list.csv' ? _csvKey : 'csv/$name';
 
   @override
   Future<Map<String, List<int>>> readOutputs() async => Map.of(_outputs);

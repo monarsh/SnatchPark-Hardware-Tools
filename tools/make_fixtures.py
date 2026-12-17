@@ -135,8 +135,9 @@ def build(dest):
     flasher_fixtures.build(dest)
 
 
-# Made by the removed tools/make_flow_fixture.py (PySide6 Flasher, before v1.1.0-rc20): frozen, not built here.
-OWN_TOOL = ["flasher_flow"]
+# Not built here (frozen): flasher_flow was made by the removed tools/make_flow_fixture.py (PySide6
+# Flasher, before v1.1.0-rc20); baylock holds the sample Baylock config-11.txt from the user (v1.1.0-rc29).
+OWN_TOOL = ["flasher_flow", "baylock"]
 
 
 def same_tree(a, b):

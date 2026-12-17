@@ -81,7 +81,16 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc28` (2026-12-17, user: "config generator can fetch configs from ota portal. can add, edit
+- Latest: `v1.1.0-rc29` (2026-12-17, user uploaded `config-11.txt` "this is baylock config", chose
+  "Separate Baylock tab" and "Same as Gated/ANPR" choices): core `ConfigSchema` (`gatedSchema`,
+  `baylockSchema`; optional `schema` param on `Pole.defaults`, `parsePoleCsv`, `checkValue`,
+  `checkPole`, `configText`, `poleCsv`). Sample in `tests/fixtures/baylock/config-11.txt`, byte-exact
+  test `baylock_config_test.dart`. App: `ConfigTable` in `workspace.dart` (`ws.gated` = list.csv,
+  `ws.baylock` = baylock_list.csv), `SdCardTab(ws, table:)`, 3 tabs, server buttons only on Gated.
+  `Store.readListCsv/writeListCsv` take a file name. Tests: core 143, app 10. Server Baylock
+  (`/baylock`) is not in CONFIGS_API.md yet. Not tested by the user yet.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc29".
+- `v1.1.0-rc28` (2026-12-17, user: "config generator can fetch configs from ota portal. can add, edit
   and push back to ota server" (docs/CONFIGS_API.md of monarsh/Mainboard-OTA-Firmware, commit
   d3e2fe0), then '"Pole ID" column change to "Mainboard ID"' and 'edit Old CSV to use "Mainboard ID"'):
   core `configs_api.dart` (`serverFields`, `ConfigsApi.fetch/push`, `planPush`: add = POST, change =

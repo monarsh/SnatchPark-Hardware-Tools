@@ -7,11 +7,14 @@ import 'server_sync.dart';
 import 'ui_util.dart';
 import 'workspace.dart';
 
-/// SD Card Config tab: pole list + editor -> `config-<PoleID>.txt`.
+/// SD Card config tab (Gated/ANPR or Baylock): mainboard list + editor -> `config-<ID>.txt`.
 /// Wide screen: list and editor side by side. Narrow screen: tap a pole to open the editor.
 class SdCardTab extends StatefulWidget {
-  const SdCardTab(this.ws, {super.key});
+  const SdCardTab(this.ws, {this.table, super.key});
   final Workspace ws;
+
+  /// The table of this tab. null: Gated/ANPR ([Workspace.gated]).
+  final ConfigTable? table;
 
   @override
   State<SdCardTab> createState() => _SdCardTabState();
@@ -21,6 +24,8 @@ class _SdCardTabState extends State<SdCardTab> {
   Pole? selected;
 
   Workspace get ws => widget.ws;
+  ConfigTable get t => widget.table ?? ws.gated;
+  bool get server => identical(t, ws.gated);
   bool get wide => MediaQuery.sizeOf(context).width >= 900;
 
   void _select(Pole p) {
@@ -36,7 +41,7 @@ class _SdCardTabState extends State<SdCardTab> {
                     Text(p.id.isEmpty ? 'New mainboard' : 'Mainboard ${p.id}'),
               ),
             ),
-            body: PoleEditor(ws, p),
+            body: PoleEditor(ws, p, table: t),
           ),
         ),
       );
@@ -50,13 +55,13 @@ class _SdCardTabState extends State<SdCardTab> {
       folder: ws.store.dialogFolder,
     );
     if (files.isEmpty) return;
-    ws.importCsv(files.first.$2);
-    setState(() => selected = ws.poles.isEmpty ? null : ws.poles.first);
+    t.importCsv(files.first.$2);
+    setState(() => selected = t.poles.isEmpty ? null : t.poles.first);
     if (mounted) {
-      final note = ws.loadNotes.isEmpty ? '' : ' (${ws.loadNotes.join('; ')})';
+      final note = t.loadNotes.isEmpty ? '' : ' (${t.loadNotes.join('; ')})';
       showMessage(
         context,
-        'Loaded ${files.first.$1}: ${ws.poles.length} mainboards$note',
+        'Loaded ${files.first.$1}: ${t.poles.length} mainboards$note',
       );
     }
   }
@@ -64,21 +69,21 @@ class _SdCardTabState extends State<SdCardTab> {
   Future<void> _saveCsv() async {
     await saveBytes(
       context,
-      'list.csv',
-      utf8.encode(ws.exportCsv()),
+      t.csvName,
+      utf8.encode(t.exportCsv()),
       'text/csv',
       folder: ws.store.dialogFolder,
     );
   }
 
   Future<void> _clear() async {
-    if (ws.poles.isEmpty) return;
+    if (t.poles.isEmpty) return;
     if (await confirm(
       context,
       'Clear All',
-      'Remove all ${ws.poles.length} mainboards from the table?',
+      'Remove all ${t.poles.length} mainboards from the table?',
     )) {
-      ws.clearPoles();
+      t.clearPoles();
       setState(() => selected = null);
     }
   }
@@ -86,21 +91,21 @@ class _SdCardTabState extends State<SdCardTab> {
   void _remove() {
     final p = selected;
     if (p == null) return;
-    final i = ws.poles.indexOf(p);
-    ws.removePole(p);
+    final i = t.poles.indexOf(p);
+    t.removePole(p);
     setState(
-      () => selected = ws.poles.isEmpty
+      () => selected = t.poles.isEmpty
           ? null
-          : ws.poles[i.clamp(0, ws.poles.length - 1)],
+          : t.poles[i.clamp(0, t.poles.length - 1)],
     );
   }
 
   Future<void> _generate() async {
-    if (ws.poles.isEmpty) {
+    if (t.poles.isEmpty) {
       showMessage(context, 'Add at least one mainboard first.');
       return;
     }
-    final r = await ws.generateConfigs();
+    final r = await ws.generateConfigs(t);
     if (mounted) {
       await showReport(
         context,
@@ -116,20 +121,18 @@ class _SdCardTabState extends State<SdCardTab> {
     return ListenableBuilder(
       listenable: ws,
       builder: (context, _) {
-        if (selected != null && !ws.poles.contains(selected)) selected = null;
+        if (selected != null && !t.poles.contains(selected)) selected = null;
         final toolbar = Toolbar([
           ToolAction(
             Icons.add,
             'Add Row',
-            () => _select(ws.addPole()),
+            () => _select(t.addPole()),
             pinned: true,
           ),
           ToolAction(
             Icons.copy,
             'Duplicate',
-            selected == null
-                ? null
-                : () => _select(ws.duplicatePole(selected!)),
+            selected == null ? null : () => _select(t.duplicatePole(selected!)),
           ),
           ToolAction(
             Icons.delete_outline,
@@ -139,24 +142,26 @@ class _SdCardTabState extends State<SdCardTab> {
           ToolAction(
             Icons.clear_all,
             'Clear All',
-            ws.poles.isEmpty ? null : _clear,
+            t.poles.isEmpty ? null : _clear,
           ),
           ToolAction(Icons.file_open_outlined, 'Load CSV', _loadCsv),
           ToolAction(
             Icons.save_alt,
             'Save CSV',
-            ws.poles.isEmpty ? null : _saveCsv,
+            t.poles.isEmpty ? null : _saveCsv,
           ),
-          ToolAction(
-            Icons.cloud_download_outlined,
-            'Fetch from Server',
-            () => fetchFromServer(context, ws),
-          ),
-          ToolAction(
-            Icons.cloud_upload_outlined,
-            'Push to Server',
-            ws.poles.isEmpty ? null : () => pushToServer(context, ws),
-          ),
+          if (server)
+            ToolAction(
+              Icons.cloud_download_outlined,
+              'Fetch from Server',
+              () => fetchFromServer(context, ws),
+            ),
+          if (server)
+            ToolAction(
+              Icons.cloud_upload_outlined,
+              'Push to Server',
+              t.poles.isEmpty ? null : () => pushToServer(context, ws),
+            ),
           ToolAction(
             Icons.play_arrow,
             'Generate Config Files',
@@ -164,7 +169,7 @@ class _SdCardTabState extends State<SdCardTab> {
             primary: true,
           ),
         ]);
-        final list = _PoleList(ws, selected, _select);
+        final list = _PoleList(t, selected, _select, server: server);
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -190,6 +195,7 @@ class _SdCardTabState extends State<SdCardTab> {
                                   : PoleEditor(
                                       ws,
                                       selected!,
+                                      table: t,
                                       key: ObjectKey(selected),
                                     ),
                             ),
@@ -207,19 +213,22 @@ class _SdCardTabState extends State<SdCardTab> {
 }
 
 class _PoleList extends StatelessWidget {
-  const _PoleList(this.ws, this.selected, this.onTap);
-  final Workspace ws;
+  const _PoleList(this.ws, this.selected, this.onTap, {required this.server});
+  final ConfigTable ws;
+  final bool server;
   final Pole? selected;
   final void Function(Pole) onTap;
 
   @override
   Widget build(BuildContext context) {
     if (ws.poles.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(16),
+          padding: const EdgeInsets.all(16),
           child: Text(
-            'No mainboards. Click Add Row, Load CSV or Fetch from Server.',
+            server
+                ? 'No mainboards. Click Add Row, Load CSV or Fetch from Server.'
+                : 'No mainboards. Click Add Row or Load CSV.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -275,9 +284,13 @@ class _PoleList extends StatelessWidget {
 
 /// Editor for one pole. Drop-down lists for fixed values, text fields with checks for the rest.
 class PoleEditor extends StatelessWidget {
-  const PoleEditor(this.ws, this.pole, {super.key});
+  const PoleEditor(this.ws, this.pole, {this.table, super.key});
   final Workspace ws;
   final Pole pole;
+
+  /// null: Gated/ANPR.
+  final ConfigTable? table;
+  ConfigTable get t => table ?? ws.gated;
 
   static const _groups = <(String, List<String>)>[
     ('Mainboard', ['Mainboard ID', 'UDP Port Type', 'Language', 'System']),
@@ -300,6 +313,7 @@ class PoleEditor extends StatelessWidget {
         'Controller Image Domain',
         'Firmware Domain',
         'Gated Log Domain',
+        'Baylock Log Domain',
       ],
     ),
     (
@@ -310,6 +324,7 @@ class PoleEditor extends StatelessWidget {
         'Controller Image TCP Port',
         'Firmware TCP Port',
         'Gated Log TCP Port',
+        'Baylock Log TCP Port',
       ],
     ),
   ];
@@ -327,24 +342,29 @@ class PoleEditor extends StatelessWidget {
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            for (final (title, fields) in _groups) ...[
-              Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleSmall,
+            for (final (title, all) in _groups)
+              if ([
+                    for (final f in all)
+                      if (t.schema.headers.contains(f)) f,
+                  ]
+                  case final fields when fields.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleSmall,
+                  ),
                 ),
-              ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final f in fields)
-                    SizedBox(width: fieldWidth, child: _field(f)),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  children: [
+                    for (final f in fields)
+                      SizedBox(width: fieldWidth, child: _field(f)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+              ],
             Text(
               'Preview: config-${pole.id.isEmpty ? '<ID>' : pole.id}.txt',
               style: Theme.of(context).textTheme.titleSmall,
@@ -359,7 +379,10 @@ class PoleEditor extends StatelessWidget {
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: SelectableText(
-                  configText(pole).replaceAll('\r\n', '\n').trimRight(),
+                  configText(
+                    pole,
+                    t.schema,
+                  ).replaceAll('\r\n', '\n').trimRight(),
                   style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
                 ),
               ),
@@ -371,7 +394,7 @@ class PoleEditor extends StatelessWidget {
   }
 
   Widget _field(String column) {
-    final choices = configChoices[column];
+    final choices = t.schema.choices[column];
     if (choices != null) {
       final value = pole[column];
       final match = choices.where(
@@ -384,22 +407,22 @@ class PoleEditor extends StatelessWidget {
           labelText: column,
           border: const OutlineInputBorder(),
           isDense: true,
-          errorText: match.isEmpty ? checkValue(column, value) : null,
+          errorText: match.isEmpty ? checkValue(column, value, t.schema) : null,
         ),
         items: [
           for (final c in items)
             DropdownMenuItem(value: c, child: Text(c.isEmpty ? '(empty)' : c)),
         ],
-        onChanged: (v) => ws.setValue(pole, column, v ?? ''),
+        onChanged: (v) => t.setValue(pole, column, v ?? ''),
       );
     }
-    return _CheckedField(ws, pole, column);
+    return _CheckedField(t, pole, column);
   }
 }
 
 class _CheckedField extends StatefulWidget {
   const _CheckedField(this.ws, this.pole, this.column);
-  final Workspace ws;
+  final ConfigTable ws;
   final Pole pole;
   final String column;
 
@@ -420,7 +443,7 @@ class _CheckedFieldState extends State<_CheckedField> {
 
   @override
   Widget build(BuildContext context) {
-    final error = checkValue(widget.column, controller.text);
+    final error = checkValue(widget.column, controller.text, widget.ws.schema);
     final dup =
         widget.column == 'Mainboard ID' &&
         controller.text.isNotEmpty &&
