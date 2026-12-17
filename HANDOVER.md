@@ -86,6 +86,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   write:repository:bitbucket, Basic auth). Credential goes to curl by a config file (`-K`), not on
   the command line. Open: user adds the 2 secrets; then rerun the release job of the newest tag.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc27".
+  Published 2026-12-17 09:17 UTC (9 files). rc24 08:44, rc25 08:57 (Android rerun after Maven 429,
+  9 files with macOS), rc26 09:09. Tags on GitHub and Bitbucket. No Bitbucket upload yet (no secret).
 - `v1.1.0-rc26` (2026-12-17, user: "possible to push successful build to bitbucket?" then "Upload in
   GitHub CI"): `build.yml` job `release`, step "Upload to Bitbucket Downloads" after Publish:
   `gh release download`, then `curl -F files=@...` to api.bitbucket.org downloads with
