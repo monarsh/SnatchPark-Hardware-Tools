@@ -81,7 +81,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc34` (2026-12-17, user: "server url textbox is empty for flasher but for config
+- Latest: `v1.1.0-rc35` (2026-12-17): Bitbucket upload step exits at the first 401/403. Test of
+  the user's secrets (rerun of rc33 release job 154280944290): HTTP 401 "API token must be used
+  with an atlassian registered email" for every file -> the user must set BITBUCKET_USER to the
+  Atlassian account email. After that: rerun the release job of the newest tag.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc35".
+- `v1.1.0-rc34` (2026-12-17, user: "server url textbox is empty for flasher but for config
   generator got https://fware.snatchpark.com/mbfirmware"): Flasher `_account` shows
   `s.serverUrl`; `setServer` saves `serverBase(url)` (the sign-in dialog passed '' when no URL was
   saved). rc32 and rc33 published 2026-12-17 (9 files each). Bitbucket upload test: rerun of the

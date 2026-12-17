@@ -531,7 +531,13 @@ jobs:
               code=$(curl -sS -K "$CFG" -o "$RUNNER_TEMP/bb.out" -w '%{http_code}' -X POST \
                 -F "files=@$f" "$URL") || code=000
               if [ "$code" = 201 ] || [ "$code" = 200 ]; then ok=1; break; fi
-              echo "Upload $n: HTTP $code $(head -c 300 "$RUNNER_TEMP/bb.out")"; sleep 20
+              echo "Upload $n: HTTP $code $(head -c 300 "$RUNNER_TEMP/bb.out")"
+              # A wrong credential does not get better: stop at once.
+              if [ "$code" = 401 ] || [ "$code" = 403 ]; then
+                echo "::error::Bitbucket refused the credential (HTTP $code). BITBUCKET_USER must be the email of the Atlassian account (not the user name), BITBUCKET_TOKEN its API token with scope write:repository:bitbucket. Nothing was uploaded after this."
+                rm -f "$CFG"; exit 1
+              fi
+              sleep 20
             done
             if [ $ok = 1 ]; then echo "OK    $n"; else echo "::error::Bitbucket upload failed: $n"; FAILED=1; fi
           done

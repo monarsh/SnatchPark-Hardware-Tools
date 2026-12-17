@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc35 (2026-12-17)
+- Build (Bitbucket Downloads upload): stops at the first HTTP 401 or 403 with a clear error (it
+  tried each file 3 times before). First test with the user's secrets: HTTP 401 "API token must
+  be used with an atlassian registered email": `BITBUCKET_USER` must be the Atlassian account
+  email.
+
 ## v1.1.0-rc34 (2026-12-17)
 - Flasher: the Server URL box in Server Settings was empty (user: "server url textbox is empty
   for flasher"). The sign-in dialog saved an empty URL. Now an empty URL is saved as the default
