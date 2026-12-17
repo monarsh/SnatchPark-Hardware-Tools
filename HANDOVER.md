@@ -81,7 +81,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc26` (2026-12-17, user: "possible to push successful build to bitbucket?" then "Upload in
+- Latest: `v1.1.0-rc27` (2026-12-17, user: "i am not an admin for repository bitbucket"): the upload step
+  also takes `BITBUCKET_USER` + `BITBUCKET_TOKEN` (personal Atlassian API token, scope
+  write:repository:bitbucket, Basic auth). Credential goes to curl by a config file (`-K`), not on
+  the command line. Open: user adds the 2 secrets; then rerun the release job of the newest tag.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc27".
+- `v1.1.0-rc26` (2026-12-17, user: "possible to push successful build to bitbucket?" then "Upload in
   GitHub CI"): `build.yml` job `release`, step "Upload to Bitbucket Downloads" after Publish:
   `gh release download`, then `curl -F files=@...` to api.bitbucket.org downloads with
   `Authorization: Bearer $BITBUCKET_TOKEN` (3 tries per file). No secret: warning, exit 0. The

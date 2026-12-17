@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc27 (2026-12-17)
+- Build (Bitbucket Downloads upload): also works with a personal Atlassian API token. Secrets
+  `BITBUCKET_USER` (Atlassian account email) and `BITBUCKET_TOKEN` (API token with scope
+  `write:repository:bitbucket`). No repository admin needed. `BITBUCKET_TOKEN` alone is still a
+  repository access token.
+
 ## v1.1.0-rc26 (2026-12-17)
 - Build: after the GitHub release is published, CI copies its files to Bitbucket Downloads
   (bitbucket.org/bayzlinkapplication/hardwaretools/downloads). It needs the GitHub secret

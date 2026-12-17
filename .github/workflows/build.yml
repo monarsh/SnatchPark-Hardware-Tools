@@ -444,18 +444,26 @@ jobs:
           gh release edit "$GITHUB_REF_NAME" --draft=false
 
       # Copy the published files to Bitbucket Downloads (user 2026-12-17: "Upload in GitHub CI").
-      # Secret BITBUCKET_TOKEN: a Bitbucket repository access token with "Repositories: Write".
+      # Secrets, one of:
+      #   BITBUCKET_TOKEN only: a repository access token ("Repositories: Write"; needs a repo admin).
+      #   BITBUCKET_USER (Atlassian account email) + BITBUCKET_TOKEN: a personal Atlassian API token
+      #   with scope write:repository:bitbucket (the user needs write access to the repository).
       # No secret: the step only warns. The GitHub release is published before this step.
       - name: Upload to Bitbucket Downloads
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           BB_TOKEN: ${{ secrets.BITBUCKET_TOKEN }}
+          BB_USER: ${{ secrets.BITBUCKET_USER }}
           BB_REPO: bayzlinkapplication/hardwaretools
         run: |
           if [ -z "$BB_TOKEN" ]; then
             echo "::warning::Secret BITBUCKET_TOKEN is not set: no upload to Bitbucket Downloads."; exit 0
           fi
+          # curl reads the credential from a file, so it is not on the command line.
+          CFG=$RUNNER_TEMP/bb.curl
+          if [ -n "$BB_USER" ]; then printf 'user = "%s:%s"\n' "$BB_USER" "$BB_TOKEN" > "$CFG"
+          else printf 'header = "Authorization: Bearer %s"\n' "$BB_TOKEN" > "$CFG"; fi
           D=$RUNNER_TEMP/bb; mkdir -p "$D"
           gh release download "$GITHUB_REF_NAME" -D "$D"
           URL="https://api.bitbucket.org/2.0/repositories/$BB_REPO/downloads"
@@ -463,11 +471,12 @@ jobs:
           for f in "$D"/*; do
             n=$(basename "$f"); ok=0
             for i in 1 2 3; do
-              code=$(curl -sS -o "$RUNNER_TEMP/bb.out" -w '%{http_code}' -X POST \
-                -H "Authorization: Bearer $BB_TOKEN" -F "files=@$f" "$URL") || code=000
+              code=$(curl -sS -K "$CFG" -o "$RUNNER_TEMP/bb.out" -w '%{http_code}' -X POST \
+                -F "files=@$f" "$URL") || code=000
               if [ "$code" = 201 ] || [ "$code" = 200 ]; then ok=1; break; fi
               echo "Upload $n: HTTP $code $(head -c 300 "$RUNNER_TEMP/bb.out")"; sleep 20
             done
             if [ $ok = 1 ]; then echo "OK    $n"; else echo "::error::Bitbucket upload failed: $n"; FAILED=1; fi
           done
+          rm -f "$CFG"
           exit $FAILED
