@@ -92,7 +92,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   (SPI_GETWORKAREA / DPI). `linux/runner/my_application.cc`: 1280x920 (content), clamped to the
   monitor work area - 60. Tag by `tag-release.yml` from commit "Release v1.1.0-rc22".
   Tag run 49785572132: all passed. Published 2026-12-16 11:39 UTC (pre-release, 6 files). Tag on
-  GitHub and Bitbucket. Open: user check of the window height on Windows.
+  GitHub and Bitbucket. User check (rc23, Windows, 2026-12-17): window height OK, button visible.
 - `v1.1.0-rc21` (2026-12-16, user: "can exclude macos for temporary?"): the 2 macOS entries of
   the `flutter-build` matrix in `build.yml` are commented out (note in the file). To build macOS
   again: remove the "#" and the release notes line "no package in this release".
