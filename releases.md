@@ -3,6 +3,11 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc34 (2026-12-17)
+- Flasher: the Server URL box in Server Settings was empty (user: "server url textbox is empty
+  for flasher"). The sign-in dialog saved an empty URL. Now an empty URL is saved as the default
+  `https://fware.snatchpark.com/mbfirmware`, and the box shows the URL in use.
+
 ## v1.1.0-rc33 (2026-12-17)
 - Flasher and Config Generator: OTA server v2.0.0-rc.12 (one user, one session). When the same
   user signs in somewhere else, the server ends this session with 401 "Signed in elsewhere". The

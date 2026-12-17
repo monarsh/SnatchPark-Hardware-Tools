@@ -186,9 +186,7 @@ class _HomePageState extends State<HomePage> {
   /// User account for the OTA portal (FLASHER_API.md section 1). [settings]: the Server
   /// Settings dialog (with the URL). Returns the user name and password, or null (Cancel).
   Future<(String, String)?> _account({required bool settings}) async {
-    final url = TextEditingController(
-      text: s.prefs.getString('server/url') ?? defaultFirmwareUrl,
-    );
+    final url = TextEditingController(text: s.serverUrl);
     final user = TextEditingController(text: s.serverUser);
     final password = TextEditingController(text: s.serverPassword);
     var remember = s.serverPassword.isNotEmpty || s.serverUser.isEmpty;
@@ -256,7 +254,7 @@ class _HomePageState extends State<HomePage> {
     );
     if (ok != true) return null;
     await s.setServer(
-      settings ? url.text : s.prefs.getString('server/url') ?? '',
+      settings ? url.text : s.serverUrl,
       user.text,
       remember ? password.text : null,
     );

@@ -153,7 +153,8 @@ class FlasherState extends ChangeNotifier {
 
   /// [password] null: not saved (asked at each download).
   Future<void> setServer(String url, String user, String? password) async {
-    await prefs.setString('server/url', url.trim());
+    // An empty URL gives the default (FLASHER_API.md: /mbfirmware).
+    await prefs.setString('server/url', serverBase(url));
     await prefs.setString('server/user', user.trim());
     if (password == null || password.isEmpty) {
       await prefs.remove('server/password');

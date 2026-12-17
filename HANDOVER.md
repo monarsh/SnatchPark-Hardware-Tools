@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc33` (2026-12-17, user: "config and flasher api have been changed. check";
+- Latest: `v1.1.0-rc34` (2026-12-17, user: "server url textbox is empty for flasher but for config
+  generator got https://fware.snatchpark.com/mbfirmware"): Flasher `_account` shows
+  `s.serverUrl`; `setServer` saves `serverBase(url)` (the sign-in dialog passed '' when no URL was
+  saved). rc32 and rc33 published 2026-12-17 (9 files each). Bitbucket upload test: rerun of the
+  rc33 release job (secrets BITBUCKET_USER + BITBUCKET_TOKEN added by the user).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc34".
+- `v1.1.0-rc33` (2026-12-17, user: "config and flasher api have been changed. check";
   Mainboard-OTA-Firmware a18008f v2.0.0-rc.12 "one user, one session"): `ServerSession.send` does
   not sign in again on 401 `Signed in elsewhere` (`isSignedInElsewhere`); `firmware_download.dart`
   and `configs_api.dart` show `signedInElsewhereText`. Python `SIGNED_IN_ELSEWHERE`. README texts:
