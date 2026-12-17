@@ -10,11 +10,21 @@ const _folderKey = 'workFolder';
 
 bool get _desktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 
+/// The program on disk: the .app on macOS (`X.app/Contents/MacOS/X`), else the executable.
+String programPath(String exe) {
+  final sep = Platform.pathSeparator;
+  final i = exe.lastIndexOf('.app${sep}Contents${sep}MacOS$sep');
+  return i < 0 ? exe : exe.substring(0, i + 4);
+}
+
+/// The folder of the program (macOS: the folder of the .app).
+String programFolder(String exe) => File(programPath(exe)).parent.path;
+
 /// Desktop default: the program folder (list.csv and Config_Files next to the program).
 /// If that folder is not writable: Documents/SnatchPark Mainboard Config Generator.
 Future<String> _defaultFolder() async {
   if (_desktop) {
-    final exeDir = File(Platform.resolvedExecutable).parent.path;
+    final exeDir = programFolder(Platform.resolvedExecutable);
     if (await _writable(exeDir)) return exeDir;
     return '${(await getApplicationDocumentsDirectory()).path}${Platform.pathSeparator}SnatchPark Mainboard Config Generator';
   }
@@ -53,7 +63,7 @@ Future<Store> createStore() async {
 
 /// True if [folder] is not the folder of [exe] but has a program with the same file name.
 bool isOtherProgramFolder(String folder, String exe) {
-  final exeFile = File(exe);
+  final exeFile = File(programPath(exe));
   final sep = Platform.pathSeparator;
   String norm(String p) {
     var t = p.replaceAll('\\', '/');
@@ -65,7 +75,8 @@ bool isOtherProgramFolder(String folder, String exe) {
 
   if (norm(folder) == norm(exeFile.parent.path)) return false;
   final name = exeFile.uri.pathSegments.last;
-  return File('$folder$sep$name').existsSync();
+  final other = '$folder$sep$name';
+  return File(other).existsSync() || Directory(other).existsSync();
 }
 
 class IoStore implements Store {

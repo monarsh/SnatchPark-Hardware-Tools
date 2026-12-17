@@ -3,7 +3,8 @@ import 'dart:io';
 
 import 'package:configgenerator/main.dart';
 import 'package:configgenerator/store.dart';
-import 'package:configgenerator/store_io.dart' show isOtherProgramFolder;
+import 'package:configgenerator/store_io.dart'
+    show isOtherProgramFolder, programFolder;
 import 'package:configgenerator/workspace.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -52,6 +53,27 @@ void main() {
     expect(isOtherProgramFolder(now.path, exe), isFalse);
     expect(isOtherProgramFolder('${now.path}$sep', exe), isFalse);
     expect(isOtherProgramFolder(docs.path, exe), isFalse);
+  });
+  test('macOS: the program folder is the folder of the .app', () {
+    final root = Directory.systemTemp.createTempSync('cg');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final sep = Platform.pathSeparator;
+    const app = 'SnatchPark Mainboard Config Generator.app';
+    String exeIn(String dir) => [
+      dir,
+      app,
+      'Contents',
+      'MacOS',
+      'SnatchPark Mainboard Config Generator',
+    ].join(sep);
+    final old = '${root.path}${sep}old';
+    final now = '${root.path}${sep}new';
+    for (final d in [old, now]) {
+      Directory(File(exeIn(d)).parent.path).createSync(recursive: true);
+    }
+    expect(programFolder(exeIn(now)), now);
+    expect(isOtherProgramFolder(old, exeIn(now)), isTrue);
+    expect(isOtherProgramFolder(now, exeIn(now)), isFalse);
   });
   test('generate config files, then HEX', () async {
     final store = MemoryStore()..csv = csv;

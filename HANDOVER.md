@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc24` (2026-12-17, user: "config generator use wrong directory for load and save csv. it
+- Latest: `v1.1.0-rc25` (2026-12-17, user: "add back macos build for config generator and flasher"): the 2
+  Flasher macOS matrix entries are on again; new entry `config_generator` / `macos` (macos-15,
+  package `-macOS.zip`, universal .app). Config Generator `store_io.dart`: `programPath`/`programFolder`
+  (macOS: the folder of the .app); `isOtherProgramFolder` also finds an old .app. Release notes:
+  macOS rows for both apps. macOS runners can be slow or cancelled: rerun-failed-jobs.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc25".
+- `v1.1.0-rc24` (2026-12-17, user: "config generator use wrong directory for load and save csv. it
   went to SnatchPark_Mainboard_Config_Generator-v0.3.0-rc5 directory"): causes: prefs `workFolder`
   (saved by Choose Folder in an old version) was kept; the file dialogs had no start folder (Windows
   opens the last used folder). Fix: `isOtherProgramFolder` in `store_io.dart` (saved folder with the
