@@ -81,7 +81,14 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc31` (2026-12-17, user: "flasher and config generator no longer use key. use
+- Latest: `v1.1.0-rc32` (2026-12-17, user: "list.csv still use rc3 directory"): `store_io.dart`
+  `isOldWorkFolder(folder, exe)` replaces the check in `createStore`: drop the saved `workFolder`
+  if it does not exist (before, `_writable` made a deleted folder again), has a program of any
+  version name (`_programNames`, v0.3.0-rc4/rc5 used `SnatchPark_Config_Generator`), or a path
+  part matches `SnatchPark_(Mainboard_)?Config_Generator-v\d`. The program folder and its
+  subfolders stay OK. Cause not confirmed with the user (version and OS not known). Tests: app 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc32".
+- `v1.1.0-rc31` (2026-12-17, user: "flasher and config generator no longer use key. use
   user account. read back flasher and config api"; Mainboard-OTA-Firmware commit 2d2f2d1
   v2.0.0-rc.11): core `server_session.dart`: `ApiTransport` (moved from configs_api.dart),
   `serverRoot()`, `ServerSession` (POST /api/auth/login with `X-SP-Request: 1`, token from

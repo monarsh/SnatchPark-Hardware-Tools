@@ -6,7 +6,7 @@ import 'package:configgenerator/main.dart';
 import 'package:configgenerator/server_sync.dart';
 import 'package:configgenerator/store.dart';
 import 'package:configgenerator/store_io.dart'
-    show isOtherProgramFolder, programFolder;
+    show isOldWorkFolder, isOtherProgramFolder, programFolder;
 import 'package:configgenerator/workspace.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -61,6 +61,31 @@ void main() {
     expect(isOtherProgramFolder('${now.path}$sep', exe), isFalse);
     expect(isOtherProgramFolder(docs.path, exe), isFalse);
   });
+  test('old work folders: gone, old program name, old package folder', () {
+    final root = Directory.systemTemp.createTempSync('cg');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final sep = Platform.pathSeparator;
+    Directory mk(String n) => Directory('${root.path}$sep$n')..createSync();
+    const name = 'SnatchPark_Mainboard_Config_Generator';
+    final now = mk('SnatchPark_Mainboard_Config_Generator-v1.1.0-rc32-Windows');
+    File('${now.path}$sep$name').writeAsStringSync('x');
+    final exe = '${now.path}$sep$name';
+    // v0.3.0-rc5: other program name.
+    final rc5 = mk('Gen-v0.3.0-rc5');
+    File('${rc5.path}${sep}SnatchPark_Config_Generator.exe')
+        .writeAsStringSync('x');
+    // Old package folder without the program (only list.csv left).
+    final rc3 = mk('SnatchPark_Mainboard_Config_Generator-v1.1.0-rc3-Windows');
+    final docs = mk('Documents');
+    expect(isOldWorkFolder(rc5.path, exe), isTrue);
+    expect(isOldWorkFolder(rc3.path, exe), isTrue);
+    expect(isOldWorkFolder('${rc3.path}${sep}Config', exe), isTrue); // gone
+    expect(isOldWorkFolder('${root.path}${sep}deleted', exe), isTrue);
+    expect(isOldWorkFolder(docs.path, exe), isFalse);
+    expect(isOldWorkFolder(now.path, exe), isFalse);
+    expect(isOldWorkFolder('${now.path}${sep}lists', exe), isFalse);
+  });
+
   test('macOS: the program folder is the folder of the .app', () {
     final root = Directory.systemTemp.createTempSync('cg');
     addTearDown(() => root.deleteSync(recursive: true));

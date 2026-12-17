@@ -97,9 +97,9 @@ Future<Store> createStore() async {
   var folder = prefs.getString(_folderKey);
   if (folder != null &&
       _desktop &&
-      isOtherProgramFolder(folder, Platform.resolvedExecutable)) {
-    // A saved folder with the program in it is the folder of another (older) version: use the
-    // folder of this version. A folder without the program (for example Documents) stays.
+      isOldWorkFolder(folder, Platform.resolvedExecutable)) {
+    // The saved folder is (in) the folder of another (older) version, or it is gone: use the
+    // folder of this version. A folder the user selected (for example Documents) stays.
     folder = null;
     await prefs.remove(_folderKey);
   }
@@ -109,22 +109,62 @@ Future<Store> createStore() async {
   return IoStore(prefs, folder);
 }
 
+String _norm(String p) {
+  var t = p.replaceAll('\\', '/');
+  while (t.length > 1 && t.endsWith('/')) {
+    t = t.substring(0, t.length - 1);
+  }
+  return Platform.isWindows ? t.toLowerCase() : t;
+}
+
+/// Program names of all versions (v0.3.0-rc4 and rc5: SnatchPark_Config_Generator).
+const _programNames = [
+  'SnatchPark_Mainboard_Config_Generator',
+  'SnatchPark_Config_Generator',
+  'SnatchPark Mainboard Config Generator.app',
+];
+
+/// Folder name of a release package, for example
+/// `SnatchPark_Mainboard_Config_Generator-v1.1.0-rc3-Windows`.
+final _packageName = RegExp(
+  r'^SnatchPark_(Mainboard_)?Config_Generator-v\d',
+  caseSensitive: false,
+);
+
 /// True if [folder] is not the folder of [exe] but has a program with the same file name.
 bool isOtherProgramFolder(String folder, String exe) {
   final exeFile = File(programPath(exe));
   final sep = Platform.pathSeparator;
-  String norm(String p) {
-    var t = p.replaceAll('\\', '/');
-    while (t.length > 1 && t.endsWith('/')) {
-      t = t.substring(0, t.length - 1);
-    }
-    return Platform.isWindows ? t.toLowerCase() : t;
-  }
-
-  if (norm(folder) == norm(exeFile.parent.path)) return false;
+  if (_norm(folder) == _norm(exeFile.parent.path)) return false;
   final name = exeFile.uri.pathSegments.last;
   final other = '$folder$sep$name';
   return File(other).existsSync() || Directory(other).existsSync();
+}
+
+/// True if the saved work [folder] must not be used by the program [exe]:
+/// - it does not exist (the app does not make a deleted folder again),
+/// - it has a program of another version (any program name, see [isOtherProgramFolder]),
+/// - it is, or is in, the folder of another release package (name `...Config_Generator-v...`).
+/// The folder of [exe] and the folders in it are always OK.
+bool isOldWorkFolder(String folder, String exe) {
+  final here = _norm(programFolder(exe));
+  final f = _norm(folder);
+  if (f == here || f.startsWith('$here/')) return false;
+  if (!Directory(folder).existsSync()) return true;
+  if (isOtherProgramFolder(folder, exe)) return true;
+  final sep = Platform.pathSeparator;
+  for (final n in _programNames) {
+    final p = '$folder$sep$n';
+    if (File(p).existsSync() ||
+        File('$p.exe').existsSync() ||
+        Directory(p).existsSync()) {
+      return true;
+    }
+  }
+  return folder
+      .replaceAll('\\', '/')
+      .split('/')
+      .any((part) => _packageName.hasMatch(part));
 }
 
 class IoStore implements Store {

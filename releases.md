@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc32 (2026-12-17)
+- Config Generator (desktop): list.csv no longer opens in the folder of an old version (user:
+  "list.csv still use rc3 directory"). A saved work folder is not used when it is gone (the app
+  does not make it again), when it has a program of another version (also the old name
+  `SnatchPark_Config_Generator`), or when it is (in) an old release package folder
+  (`SnatchPark_Mainboard_Config_Generator-v...`). Then the folder of this version is used. A
+  folder you selected elsewhere (for example Documents) stays.
+
 ## v1.1.0-rc31 (2026-12-17)
 - Flasher and Config Generator: sign in with an OTA portal user account (user name and password).
   The OTA server has no API keys since v2.0.0-rc.11. The old flasher key and Configs API key are
