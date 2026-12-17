@@ -84,6 +84,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc30` (2026-12-17, user: "everytime build, check macOS runner availability"):
   build.yml release job publishes without macOS when no macOS runner is free (see "CI and runners").
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc30".
+  Published 2026-12-17: rc28 (after rerun of cancelled macOS jobs), rc29 10:40 and rc30, each 9
+  files. rc30: macOS runners were free, so the "include" path passed. The "exclude" path (queued
+  macOS, publish without it, cancel run) is not seen in CI yet.
 - `v1.1.0-rc29` (2026-12-17, user uploaded `config-11.txt` "this is baylock config", chose
   "Separate Baylock tab" and "Same as Gated/ANPR" choices): core `ConfigSchema` (`gatedSchema`,
   `baylockSchema`; optional `schema` param on `Pole.defaults`, `parsePoleCsv`, `checkValue`,
