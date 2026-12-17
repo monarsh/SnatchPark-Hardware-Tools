@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc29` (2026-12-17, user uploaded `config-11.txt` "this is baylock config", chose
+- Latest: `v1.1.0-rc30` (2026-12-17, user: "everytime build, check macOS runner availability"):
+  build.yml release job publishes without macOS when no macOS runner is free (see "CI and runners").
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc30".
+- `v1.1.0-rc29` (2026-12-17, user uploaded `config-11.txt` "this is baylock config", chose
   "Separate Baylock tab" and "Same as Gated/ANPR" choices): core `ConfigSchema` (`gatedSchema`,
   `baylockSchema`; optional `schema` param on `Pole.defaults`, `parsePoleCsv`, `checkValue`,
   `checkPole`, `configText`, `poleCsv`). Sample in `tests/fixtures/baylock/config-11.txt`, byte-exact
@@ -297,6 +300,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Linux jobs run in an `ubuntu:22.04` container on ubuntu-latest (glibc 2.35 for older Linux PCs).
   Python in the container: `astral-sh/setup-uv` (setup-python needs glibc 2.38). Run pip and
   PyInstaller with `python -m`. Android jobs run without a container.
+- macOS runners (user 2026-12-17, since v1.1.0-rc30: "if free then build with macOS. if not free
+  then exclude macOS build"): job `release` no longer needs `flutter-build`. It starts with the builds,
+  polls the run's jobs (step "Wait for the builds"), waits for macOS jobs in progress, and excludes
+  macOS jobs still queued `MACOS_WAIT` (10) minutes after the other builds end. It publishes with a
+  marked line on top of the notes (`<!-- macos-excluded -->`), uploads to Bitbucket, then cancels the
+  run (step "Stop the queued macOS jobs"), so the run shows "cancelled". A macOS job that starts late
+  does not upload on attempt 1. To add macOS later: rerun-failed-jobs (attempt 2 uploads, the release
+  job runs again and removes the marked line). A non-macOS failure or a macOS "failure" (not
+  "cancelled") keeps the draft.
 - macOS jobs: PySide6 Flasher on `macos-15` (Apple Silicon) and `macos-15-intel`. The Flutter Flasher
   macOS app is universal, built twice on `macos-15`, once per CLI bundle.
 - macOS CLI bundles made 2026-12-10 by `cli-bundle.yml` (runs 48470927889, 48470930777). The CLI

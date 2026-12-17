@@ -366,6 +366,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           shopt -s nullglob
+          # macOS job that started after the release was published without macOS (first attempt only).
+          if [ "${{ runner.os }}" = macOS ] && [ "${{ github.run_attempt }}" = 1 ] &&
+             [ "$(gh release view "$GITHUB_REF_NAME" --json isDraft -q .isDraft)" = false ]; then
+            echo "::notice::The release is published without macOS. No upload."; exit 0
+          fi
           FILES=("$GITHUB_WORKSPACE"/flutter-package/*)
           [ ${#FILES[@]} -gt 0 ] || { echo "::error::No package files."; exit 1; }
           for i in 1 2 3; do gh release upload "$GITHUB_REF_NAME" "${FILES[@]}" --clobber && break; sleep 15; done
@@ -380,14 +385,21 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # macOS runners (user 2026-12-17: "everytime build, check macOS runner availability. if free then
+  # build with macOS. if not free then exclude macOS build"). GitHub shows no free hosted runners, so
+  # this job starts with the builds and watches them. A macOS job that has a runner is waited for.
+  # A macOS job still queued MACOS_WAIT minutes after the other builds end is excluded: the release
+  # is published without it, the notes say so, and the last step cancels the run (stops the queue).
   release:
     name: Publish GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [draft, flutter-test, flutter-build]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && !cancelled() && needs.draft.result == 'success' && needs.flutter-test.result == 'success' }}
+    needs: [draft, flutter-test]
     runs-on: ubuntu-latest
     container: ubuntu:22.04
+    timeout-minutes: 300
     permissions:
       contents: write
+      actions: write
     defaults:
       run:
         # Container jobs use sh by default. The steps need bash ([[ ]]).
@@ -434,14 +446,59 @@ jobs:
           apt-get update -qq && apt-get install -y -qq gh >/dev/null
           git config --global --add safe.directory '*'
 
+      - name: Wait for the builds (macOS only if a runner is free)
+        id: builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          MACOS_WAIT: 10
+        run: |
+          API="repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100"
+          Q='[.jobs[] | select(.name | test("^Flutter .* \\(")) | select(.name | test("^Flutter tests") | not)
+              | {n: .name, s: .status, c: .conclusion, mac: (.name | test("\\(macos"; "i"))}]'
+          OTHERS_DONE=
+          while :; do
+            J=$(gh api "$API" --jq "$Q") || { sleep 30; continue; }
+            count() { jq "[.[] | select($1)] | length" <<<"$J"; }
+            if [ "$(count 'true')" -eq 0 ]; then sleep 30; continue; fi
+            if [ "$(count '.s == "completed" and .c != "success" and .c != "cancelled"')" -gt 0 ] ||
+               [ "$(count '(.mac | not) and .s == "completed" and .c != "success"')" -gt 0 ]; then
+              jq -r '.[] | select(.s == "completed" and .c != "success") | "::error::\(.n): \(.c)"' <<<"$J"
+              echo "::error::A build failed. The release stays a draft."; exit 1
+            fi
+            if [ "$(count '(.mac | not) and .s != "completed"')" -eq 0 ]; then
+              OTHERS_DONE=${OTHERS_DONE:-$(date +%s)}
+              WAITED=$(( $(date +%s) - OTHERS_DONE ))
+              if [ "$(count '.mac and .s == "in_progress"')" -eq 0 ] &&
+                 { [ "$(count '.mac and .s != "completed"')" -eq 0 ] || [ $WAITED -ge $((MACOS_WAIT * 60)) ]; }; then
+                break
+              fi
+            fi
+            sleep 30
+          done
+          EXCL=$(jq -r '[.[] | select(.mac and (.s != "completed" or .c != "success")) | .n] | join(", ")' <<<"$J")
+          echo "excluded=$EXCL" >> "$GITHUB_OUTPUT"
+          if [ -n "$EXCL" ]; then echo "::warning::No macOS runner was free. Not in the release: $EXCL"; fi
+
       # All builds passed: publish the draft. A failed build leaves the release as a draft.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          EXCL: ${{ steps.builds.outputs.excluded }}
         run: |
           gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name'
-          gh release edit "$GITHUB_REF_NAME" --draft=false
+          # Notes: a marked line on top says which macOS packages are missing (removed on a rerun
+          # that builds them).
+          M='<!-- macos-excluded -->'
+          gh release view "$GITHUB_REF_NAME" --json body -q .body | grep -vF "$M" > "$RUNNER_TEMP/body.md" || true
+          if [ -n "$EXCL" ]; then
+            { echo "**macOS: not built in this version (no GitHub macOS runner was free): $EXCL.** $M"; echo
+              cat "$RUNNER_TEMP/body.md"; } > "$RUNNER_TEMP/notes.md"
+          else
+            sed '1{/^$/d}' "$RUNNER_TEMP/body.md" > "$RUNNER_TEMP/notes.md"
+          fi
+          gh release edit "$GITHUB_REF_NAME" --draft=false --notes-file "$RUNNER_TEMP/notes.md"
 
       # Copy the published files to Bitbucket Downloads (user 2026-12-17: "Upload in GitHub CI").
       # Secrets, one of:
@@ -480,3 +537,12 @@ jobs:
           done
           rm -f "$CFG"
           exit $FAILED
+
+      # macOS excluded: cancel the run, so the queued macOS jobs do not start later.
+      # "Re-run failed jobs" builds them and runs this job again (it then adds the macOS files).
+      - name: Stop the queued macOS jobs
+        if: ${{ always() && steps.builds.outputs.excluded != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run cancel "$GITHUB_RUN_ID"

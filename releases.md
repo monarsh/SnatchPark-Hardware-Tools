@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc30 (2026-12-17)
+- Build: a busy macOS runner no longer blocks the release. The release job waits for the macOS
+  jobs that have a runner. A macOS job still queued 10 minutes after the other builds end is left
+  out: the release is published without it, and the notes say which macOS packages are missing.
+  "Re-run failed jobs" builds them later and adds them to the release.
+
 ## v1.1.0-rc29 (2026-12-17)
 - Config Generator: new tab "Baylock Config". Baylock mainboard list -> `config-<MainboardID>.txt`
   with Baylock keys (System `baylock`, Baylock Log Domain and Baylock Log TCP Port, no Begate or
