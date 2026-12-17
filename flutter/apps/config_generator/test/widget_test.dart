@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:configgenerator/main.dart';
 import 'package:configgenerator/server_sync.dart';
@@ -156,10 +157,9 @@ void main() {
     await tester.tap(find.text('Baylock Config'));
     await tester.pumpAndSettle();
     expect(
-      find.text('No mainboards. Click Add Row or Load CSV.'),
-      findsOneWidget,
+      find.text('No mainboards. Click Add Row, Load CSV or Fetch from Server.'),
+      findsWidgets,
     );
-    expect(find.text('Fetch from Server'), findsNothing);
     await tester.tap(find.text('Add Row').last);
     await tester.pumpAndSettle();
     expect(find.text('Baylock Log TCP Port'), findsOneWidget);
@@ -178,7 +178,11 @@ void main() {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    SharedPreferences.setMockInitialValues({'configs/key': 'spc_test'});
+    SharedPreferences.setMockInitialValues({
+      'configs/user': 'configgen',
+      'configs/password': 'pw',
+      'configs/key': 'spc_old',
+    });
     final server = FakeServer();
     apiTransportFactory = () => server;
     addTearDown(() => apiTransportFactory = createApiTransport);
@@ -201,7 +205,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 of 1 change(s) sent.'), findsOneWidget);
     expect(server.configs['2006']!['language'], 'my');
-    expect(server.calls.last, 'PUT /gated/2006');
+    expect(server.calls.where((c) => c.startsWith('PUT')), ['PUT /gated/2006']);
+    expect(server.calls.last, 'POST /mbfirmware/api/auth/logout');
+    expect(server.calls.first, 'POST /mbfirmware/api/auth/login');
+    expect(server.tokens.toSet(), {'Bearer tok'});
+
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    // Baylock tab: its own type on the server.
+    await tester.tap(find.text('Baylock Config'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fetch from Server').last);
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('GET /baylock'));
+    expect(ws.baylock.poles.single.id, '11');
+    expect(ws.baylock.poles.single['Baylock Log TCP Port'], '5240');
+  });
+
+  testWidgets('no saved password: the sign-in dialog opens', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'configs/user': 'configgen'});
+    final server = FakeServer();
+    apiTransportFactory = () => server;
+    addTearDown(() => apiTransportFactory = createApiTransport);
+    final ws = Workspace(MemoryStore());
+    await ws.load();
+    await tester.pumpWidget(App(ws));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fetch from Server').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to the OTA server'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(server.calls.first, 'POST /mbfirmware/api/auth/login');
+    expect(server.logins.single, {'username': 'configgen', 'password': 'pw'});
+    final prefs = await SharedPreferences.getInstance();
+    // Remember is off when a user name is saved without a password.
+    expect(prefs.getString('configs/password'), isNull);
   });
 }
 
@@ -214,7 +258,12 @@ class FakeServer implements ApiTransport {
         'mb_id': id,
       },
   };
+  final baylock = [
+    {'mb_id': '11', 'system': 'baylock'},
+  ];
   final calls = <String>[];
+  final tokens = <String>[];
+  final logins = <Object?>[];
 
   @override
   Future<HttpAnswer> send(
@@ -225,6 +274,16 @@ class FakeServer implements ApiTransport {
   ]) async {
     final path = url.path.replaceFirst('/mbfirmware/api/configs-api', '');
     calls.add('$method $path');
+    if (path.endsWith('/api/auth/login')) {
+      expect(headers['X-SP-Request'], '1');
+      logins.add(jsonDecode(utf8.decode(body!)));
+      return HttpAnswer(200, {
+        'set-cookie': 'sp_session=tok; Path=/; HttpOnly',
+      }, Uint8List.fromList(utf8.encode('{"user": {}}')));
+    }
+    tokens.add(headers['Authorization'] ?? '');
+    if (path.endsWith('/api/auth/logout')) return jsonAnswer(200, {});
+    if (method == 'GET' && path == '/baylock') return jsonAnswer(200, baylock);
     if (method == 'GET') return jsonAnswer(200, configs.values.toList());
     final data = (jsonDecode(utf8.decode(body!)) as Map)
         .cast<String, Object?>();

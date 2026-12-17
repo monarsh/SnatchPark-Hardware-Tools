@@ -1,10 +1,12 @@
-/// OTA server (Configs API, Gated/ANPR configs): Server Settings, Fetch from Server,
-/// Push to Server. See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
+/// OTA server (Configs API, Gated/ANPR and Baylock configs): Server Settings, Fetch from
+/// Server, Push to Server. See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
 ///
-/// - Fetch: the table gets every config on the server.
-/// - Push: the table is compared with the server. New Pole IDs are added, changed values are
-///   sent (only the changed fields). A changed Pole ID of a fetched row renames the config.
-///   Nothing is deleted on the server.
+/// - Sign-in: OTA portal user account (server v2.0.0-rc.11: no API keys). One session for each
+///   Fetch or Push: sign in, the calls, sign out. The token stays in memory.
+/// - Fetch: the table gets every config of its type on the server.
+/// - Push: the table is compared with the server. New Mainboard IDs are added, changed values
+///   are sent (only the changed fields). A changed Mainboard ID of a fetched row renames the
+///   config. Nothing is deleted on the server.
 library;
 
 import 'package:material_ui/material_ui.dart';
@@ -16,94 +18,138 @@ import 'ui_util.dart';
 import 'workspace.dart';
 
 const _urlKey = 'configs/url';
-const _keyKey = 'configs/key';
+const _userKey = 'configs/user';
+const _passwordKey = 'configs/password';
+const _oldKey = 'configs/key'; // Configs API key, before v1.1.0-rc31
 
 /// The HTTP transport (tests put a fake here).
 ApiTransport? Function() apiTransportFactory = createApiTransport;
 
 Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
-/// Server Settings dialog: server URL and Configs API key (spc_...).
-Future<void> serverSettings(BuildContext context) async {
+/// User account dialog. [settings]: Server Settings (with the URL). Saves the values; the
+/// password only with "Remember password". Returns the user name and password, or null.
+Future<(String, String)?> _account(
+  BuildContext context, {
+  required bool settings,
+}) async {
   final prefs = await _prefs;
   final url = TextEditingController(
-    text: prefs.getString(_urlKey) ?? defaultConfigsUrl,
+    text: serverRoot(prefs.getString(_urlKey) ?? ''),
   );
-  final key = TextEditingController(text: prefs.getString(_keyKey) ?? '');
-  if (!context.mounted) return;
+  final user = TextEditingController(text: prefs.getString(_userKey) ?? '');
+  final password = TextEditingController(
+    text: prefs.getString(_passwordKey) ?? '',
+  );
+  var remember = password.text.isNotEmpty || user.text.isEmpty;
+  if (!context.mounted) return null;
   final ok = await showDialog<bool>(
     context: context,
-    builder: (d) => AlertDialog(
-      title: const Text('Server Settings'),
-      content: SizedBox(
-        width: 520,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: url,
-              decoration: const InputDecoration(labelText: 'Configs API URL'),
-            ),
-            TextField(
-              controller: key,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Configs API key (spc_...)',
-                helperText:
-                    'OTA portal: Settings > Configs API > New Configs API key',
+    builder: (d) => StatefulBuilder(
+      builder: (d, setState) => AlertDialog(
+        title: Text(settings ? 'Server Settings' : 'Sign in to the OTA server'),
+        content: SizedBox(
+          width: 520,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (settings)
+                TextField(
+                  controller: url,
+                  decoration: const InputDecoration(labelText: 'Server URL'),
+                ),
+              TextField(
+                controller: user,
+                autofocus: !settings && user.text.isEmpty,
+                decoration: const InputDecoration(
+                  labelText: 'User name',
+                  helperText: 'OTA portal user (admin or operator)',
+                ),
               ),
+              TextField(
+                controller: password,
+                obscureText: true,
+                autofocus: !settings && user.text.isNotEmpty,
+                decoration: const InputDecoration(labelText: 'Password'),
+              ),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                value: remember,
+                onChanged: (v) => setState(() => remember = v ?? false),
+                title: const Text('Remember password on this device'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          if (settings)
+            TextButton(
+              onPressed: () => url.text = defaultFirmwareUrl,
+              child: const Text('Default'),
             ),
-          ],
-        ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: Text(settings ? 'Save' : 'Sign in'),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => url.text = defaultConfigsUrl,
-          child: const Text('Default'),
-        ),
-        TextButton(onPressed: key.clear, child: const Text('Clear Key')),
-        TextButton(
-          onPressed: () => Navigator.pop(d, false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(d, true),
-          child: const Text('Save'),
-        ),
-      ],
     ),
   );
-  if (ok != true) return;
-  final k = key.text.trim();
-  if (k.isNotEmpty && !k.startsWith('spc_')) {
-    if (context.mounted) {
-      showMessage(context, 'A Configs API key starts with spc_.');
-    }
-    return;
-  }
-  await prefs.setString(_urlKey, configsBase(url.text));
-  if (k.isEmpty) {
-    await prefs.remove(_keyKey);
+  if (ok != true) return null;
+  if (settings) await prefs.setString(_urlKey, serverRoot(url.text));
+  await prefs.setString(_userKey, user.text.trim());
+  if (remember && password.text.isNotEmpty) {
+    await prefs.setString(_passwordKey, password.text);
   } else {
-    await prefs.setString(_keyKey, k);
+    await prefs.remove(_passwordKey);
   }
+  await prefs.remove(_oldKey);
+  return (user.text.trim(), password.text);
 }
 
-/// The API with the saved key. No key: the settings dialog opens first.
-Future<ConfigsApi?> _api(BuildContext context) async {
+/// Server Settings dialog: server URL, user name and password.
+Future<void> serverSettings(BuildContext context) async {
+  await _account(context, settings: true);
+}
+
+/// The API for [table] with a new session. No saved password: the sign-in dialog opens.
+Future<(ConfigsApi, ServerSession)?> _api(
+  BuildContext context,
+  ConfigTable table,
+) async {
   final http = apiTransportFactory();
   if (http == null) {
     showMessage(context, 'The OTA server is not available in the browser.');
     return null;
   }
-  var prefs = await _prefs;
-  if ((prefs.getString(_keyKey) ?? '').isEmpty && context.mounted) {
-    await serverSettings(context);
-    prefs = await _prefs;
+  final prefs = await _prefs;
+  var account = (
+    prefs.getString(_userKey) ?? '',
+    prefs.getString(_passwordKey) ?? '',
+  );
+  if (account.$1.isEmpty || account.$2.isEmpty) {
+    if (!context.mounted) return null;
+    final a = await _account(context, settings: false);
+    if (a == null) return null;
+    account = a;
   }
-  final key = prefs.getString(_keyKey) ?? '';
-  if (key.isEmpty) return null;
-  return ConfigsApi(http, key, base: prefs.getString(_urlKey) ?? '');
+  if (account.$1.isEmpty || account.$2.isEmpty) return null;
+  final session = ServerSession(
+    http,
+    root: prefs.getString(_urlKey) ?? '',
+    user: account.$1,
+    password: account.$2,
+    userAgent: 'SnatchPark-Mainboard-Config-Generator',
+  );
+  return (
+    ConfigsApi(session, base: session.root, schema: table.schema),
+    session,
+  );
 }
 
 /// Run [work] with a "please wait" dialog. Errors come back as text.
@@ -132,8 +178,10 @@ Future<(T?, String?)> _busy<T>(
   );
   try {
     return (await work(), null);
+  } on SignInError catch (e) {
+    if (e.status == 401) await (await _prefs).remove(_passwordKey);
+    return (null, e.message);
   } on ConfigsApiError catch (e) {
-    if (e.status == 401) await (await _prefs).remove(_keyKey);
     return (null, e.message);
   } catch (e) {
     return (null, '$e');
@@ -142,13 +190,20 @@ Future<(T?, String?)> _busy<T>(
   }
 }
 
-Future<void> fetchFromServer(BuildContext context, Workspace ws) async {
-  final api = await _api(context);
-  if (api == null || !context.mounted) return;
+Future<void> fetchFromServer(BuildContext context, ConfigTable ws) async {
+  final got = await _api(context, ws);
+  if (got == null || !context.mounted) return;
+  final (api, session) = got;
   final (server, error) = await _busy(
     context,
-    'Fetching configs ...',
-    api.fetch,
+    'Fetching ${ws.schema.name} configs ...',
+    () async {
+      try {
+        return await api.fetch();
+      } finally {
+        await session.signOut();
+      }
+    },
   );
   if (!context.mounted) return;
   if (server == null) {
@@ -160,19 +215,36 @@ Future<void> fetchFromServer(BuildContext context, Workspace ws) async {
         context,
         'Fetch from Server',
         'Replace the table (${ws.poles.length} mainboards) with the ${server.length} '
-            'configs from the server?\n\nTo keep the table, click Cancel, then Save CSV.',
+            '${ws.schema.name} configs from the server?\n\nTo keep the table, click Cancel, then Save CSV.',
       )) {
     return;
   }
   ws.setFromServer(server);
   if (context.mounted) {
-    showMessage(context, 'Fetched ${server.length} configs from the server.');
+    showMessage(
+      context,
+      'Fetched ${server.length} ${ws.schema.name} configs from the server.',
+    );
   }
 }
 
-Future<void> pushToServer(BuildContext context, Workspace ws) async {
-  final api = await _api(context);
-  if (api == null || !context.mounted) return;
+Future<void> pushToServer(BuildContext context, ConfigTable ws) async {
+  final got = await _api(context, ws);
+  if (got == null || !context.mounted) return;
+  final (api, session) = got;
+  try {
+    await _push(context, ws, api, session);
+  } finally {
+    await session.signOut();
+  }
+}
+
+Future<void> _push(
+  BuildContext context,
+  ConfigTable ws,
+  ConfigsApi api,
+  ServerSession session,
+) async {
   final (server, error) = await _busy(
     context,
     'Reading the server configs ...',
@@ -183,7 +255,7 @@ Future<void> pushToServer(BuildContext context, Workspace ws) async {
     await showLines(context, 'Push to Server', 'Push failed: $error', []);
     return;
   }
-  final plan = planPush(ws.poles, server, ws.serverOrigin);
+  final plan = planPush(ws.poles, server, ws.serverOrigin, ws.schema);
   if (plan.problems.isNotEmpty) {
     await showLines(
       context,
@@ -210,7 +282,7 @@ Future<void> pushToServer(BuildContext context, Workspace ws) async {
   if (!await confirmLines(
     context,
     'Push to Server',
-    'Send to ${api.base}:\n'
+    'Send ${ws.schema.name} configs to ${api.base}:\n'
         '$adds new config(s), ${plan.items.length - adds} change(s).$stay',
     [for (final i in plan.items) i.summary],
   )) {
@@ -226,12 +298,16 @@ Future<void> pushToServer(BuildContext context, Workspace ws) async {
         final row = ws.rowOf(item.id);
         if (row != null) ws.markPushed(row, item.id);
         done++;
+      } on SignInError catch (e) {
+        failed.add('FAIL ${item.summary}: ${e.message}');
+        break; // the next ones fail too
       } on ConfigsApiError catch (e) {
         failed.add('FAIL ${item.summary}: ${e.message}');
-        if (e.status == 401 || e.status == 429) break; // the next ones fail too
+        if (e.status == 401 || e.status == 403 || e.status == 429) break;
       }
     }
   });
+  await session.signOut(); // before the result dialog
   if (!context.mounted) return;
   await showLines(
     context,

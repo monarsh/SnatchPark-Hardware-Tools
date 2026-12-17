@@ -6,19 +6,24 @@ Same output as the PySide6 Config Generator and the bash scripts (checked with `
   (old files with "Pole ID" still load). "Generate Config Files" also saves `list.csv`.
 - Baylock Config tab: Baylock mainboard list -> `config-<MainboardID>.txt` with Baylock keys
   (sample: `tests/fixtures/baylock/config-11.txt`). The list is saved in `baylock_list.csv`.
-  Schema: `baylockSchema` in `snatchpark_core/lib/src/sdcard_config.dart`. No server buttons.
+  Schema: `baylockSchema` in `snatchpark_core/lib/src/sdcard_config.dart`. Server type `baylock`.
 - Internal Config tab: `config-*.txt` -> `InternalConfig-<ID>.hex` (default address 0x08004000).
 
 ## OTA server (Configs API)
-Gated/ANPR configs on the OTA portal (`CONFIGS_API.md` in monarsh/Mainboard-OTA-Firmware).
-- Server Settings (server button at the top): URL (default
-  `https://fware.snatchpark.com/mbfirmware/api/configs-api`) and the Configs API key (`spc_...`, OTA
-  portal: Settings > Configs API > New Configs API key).
-- Fetch from Server: the table gets every config on the server.
+Gated/ANPR and Baylock configs on the OTA portal (`CONFIGS_API.md` in
+monarsh/Mainboard-OTA-Firmware). Both tabs have Fetch from Server and Push to Server (server type
+`gated` or `baylock`).
+- Sign-in: OTA portal user account (admin or operator; no API keys since server v2.0.0-rc.11).
+  An admin makes the user (Users > Add user). Sign in once in a browser and set a new password.
+  Each Fetch or Push signs in, does the calls and signs out. On 401 it signs in again one time.
+- Server Settings (server button at the top): server URL (default
+  `https://fware.snatchpark.com/mbfirmware`), user name, password, "Remember password on this
+  device" (saved in the app settings, plain text). No saved password: Fetch or Push asks for it.
+- Fetch from Server: the table gets every config of its type on the server.
 - Push to Server: reads the server, compares, shows the list, then sends. New Mainboard IDs are
   added (POST). Changed rows send only the changed fields (PUT). A changed Mainboard ID of a fetched
   row renames the config. Nothing is deleted on the server. Code: `lib/server_sync.dart`,
-  `snatchpark_core/lib/src/configs_api.dart`.
+  `snatchpark_core/lib/src/configs_api.dart`, `snatchpark_core/lib/src/server_session.dart`.
 
 ## Where the files go
 - Windows, Linux, macOS: work folder (default `Documents/SnatchPark Mainboard Config Generator`).

@@ -77,6 +77,7 @@ const configChoices = <String, List<String>>{
 class ConfigSchema {
   const ConfigSchema({
     required this.name,
+    required this.path,
     required this.headers,
     required this.defaults,
     required this.keys,
@@ -86,6 +87,9 @@ class ConfigSchema {
 
   /// Shown in the app, for example "Gated/ANPR".
   final String name;
+
+  /// Path part on the OTA server (Configs API, flasher API): `gated` or `baylock`.
+  final String path;
   final List<String> headers;
   final Map<String, String> defaults;
   final List<(String, String)> keys;
@@ -96,6 +100,7 @@ class ConfigSchema {
 /// Gated/ANPR: list.csv, the bash script and the OTA server Configs API.
 const gatedSchema = ConfigSchema(
   name: 'Gated/ANPR',
+  path: 'gated',
   headers: configHeaders,
   defaults: configDefaults,
   keys: configKeys,
@@ -107,6 +112,7 @@ const gatedSchema = ConfigSchema(
 /// mainboard file (user sample config-11.txt, 2026-12-17). Choices as Gated/ANPR.
 const baylockSchema = ConfigSchema(
   name: 'Baylock',
+  path: 'baylock',
   headers: [
     'Mainboard ID', 'UDP Port Type', 'Language', 'System', //
     'Controller Location', 'DHCP Enabled', 'IP Address', 'Subnet Mask',

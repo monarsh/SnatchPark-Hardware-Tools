@@ -74,7 +74,7 @@ macOS:   double-click "SnatchPark Mainboard Flasher.app"
 5. Click "Flash Selected Regions".
 
 The release package has no firmware files. Click "Download Firmwares" first
-(it needs the flasher API key).
+(it needs an OTA portal user account).
 
 Firmware store: the downloaded files are encrypted (AES-256) in a hidden
 folder of the user, not next to the program:
@@ -88,11 +88,19 @@ temporary folder for STM32_Programmer_CLI and deletes them after the flash.
 
 Download Firmwares: downloads the firmware files from the SnatchPark server
 (https://fware.snatchpark.com/mbfirmware) and the internal config of every mainboard
-(InternalConfig-<ID>.hex only, no .txt) into the firmware store. Each config is checked with its CRC16. The first
-time, it asks for the flasher API key (spf_...). An admin makes the key in
-Mainboard OTA Update: Settings > Mainboard flasher > New flasher key. Change the server URL
-or the key with the Server Settings button. The Default button sets the URL above
-again. Clear Key deletes the saved key.
+(InternalConfig-<ID>.hex only, no .txt; Gated/ANPR and Baylock) into the firmware store.
+Each config is checked with its CRC16.
+Sign-in: the Flasher signs in with an OTA portal user account (no API keys since
+the server v2.0.0-rc.11). The first time, it asks for the user name and password.
+  - An admin makes the user on the OTA portal: Users > Add user, role operator.
+    Make one user for each flasher PC or phone. Do not use a person's account.
+  - Sign in once in a browser as that user and set a new password. Before that,
+    the download fails with "the user must set a new password first".
+  - "Remember password on this computer" saves the password in the program
+    settings (plain text). Without it, the Flasher asks at each download.
+  - A wrong password is not saved: the next download asks again.
+Change the server URL, user name or password with the Server Settings button.
+The Default button sets the URL above again.
   - Files keep the server file name. A file with the same name is overwritten.
   - Firmwares: the 5 newest versions of Bootloader, Update and Application
     for each board (and system). Older firmware files are deleted from the

@@ -1,0 +1,166 @@
+// Sign-in with a user account (FLASHER_API.md / CONFIGS_API.md section 1, server v2.0.0-rc.11).
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:snatchpark_core/snatchpark_core.dart';
+import 'package:test/test.dart';
+
+/// Fake server: login gives a new token each time. [expired] tokens get 401.
+class FakeAuthServer implements ApiTransport {
+  final calls = <(String, String, Map<String, String>, Object?)>[];
+  final expired = <String>{};
+  int logins = 0;
+  HttpAnswer? loginAnswer;
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
+    calls.add((
+      method,
+      url.path,
+      headers,
+      body == null ? null : jsonDecode(utf8.decode(body)),
+    ));
+    if (url.path.endsWith('/api/auth/login')) {
+      if (loginAnswer != null) return loginAnswer!;
+      logins++;
+      return HttpAnswer(
+        200,
+        {'set-cookie': 'sp_session=tok$logins; Path=/; HttpOnly; Secure'},
+        Uint8List.fromList(
+          utf8.encode('{"user": {"username": "u"}, "idle_minutes": 30}'),
+        ),
+      );
+    }
+    final auth = headers['Authorization'] ?? '';
+    if (!auth.startsWith('Bearer tok') || expired.contains(auth.substring(7))) {
+      return jsonAnswer(401, {'error': 'Not signed in'});
+    }
+    return jsonAnswer(200, [
+      {'mb_id': '11', 'system': 'baylock'},
+    ]);
+  }
+}
+
+void main() {
+  test('serverRoot: default, old path, API path at the end', () {
+    expect(serverRoot(''), defaultFirmwareUrl);
+    expect(
+      serverRoot('https://fware.snatchpark.com/firmware'),
+      defaultFirmwareUrl,
+    );
+    expect(
+      serverRoot('$defaultFirmwareUrl/api/configs-api/'),
+      defaultFirmwareUrl,
+    );
+    expect(serverRoot('http://127.0.0.1:8080/'), 'http://127.0.0.1:8080');
+    expect(
+      configsBase('http://127.0.0.1:8080'),
+      'http://127.0.0.1:8080/api/configs-api',
+    );
+  });
+
+  test('sign in, send the Bearer token, sign out', () async {
+    final s = FakeAuthServer();
+    final session = ServerSession(s, root: '', user: ' u ', password: 'p');
+    final a = await session.get(Uri.parse('$defaultFirmwareUrl/api/x'), {});
+    expect(a.status, 200);
+    expect(s.calls[0].$1, 'POST');
+    expect(s.calls[0].$2, '/mbfirmware/api/auth/login');
+    expect(s.calls[0].$3['X-SP-Request'], '1');
+    expect(s.calls[0].$4, {'username': 'u', 'password': 'p'});
+    expect(s.calls[1].$3['Authorization'], 'Bearer tok1');
+    await session.signOut();
+    expect(s.calls.last.$1, 'POST');
+    expect(s.calls.last.$2, '/mbfirmware/api/auth/logout');
+    expect(s.calls.last.$3['Authorization'], 'Bearer tok1');
+    expect(session.signedIn, isFalse);
+  });
+
+  test('401: sign in again and repeat the call one time', () async {
+    final s = FakeAuthServer();
+    final session = ServerSession(s, root: '', user: 'u', password: 'p');
+    await session.signIn();
+    s.expired.add('tok1');
+    final a = await session.send('GET', Uri.parse('$defaultFirmwareUrl/x'), {});
+    expect(a.status, 200);
+    expect(s.logins, 2);
+    // A new token that also gets 401: no loop, the 401 comes back.
+    s.expired.add('tok2');
+    s.expired.add('tok3');
+    final b = await session.send('GET', Uri.parse('$defaultFirmwareUrl/x'), {});
+    expect(b.status, 401);
+    expect(s.logins, 3);
+  });
+
+  test('sign-in errors', () async {
+    Future<SignInError> err(HttpAnswer login, {String password = 'p'}) async {
+      final s = FakeAuthServer()..loginAnswer = login;
+      try {
+        await ServerSession(
+          s,
+          root: '',
+          user: 'u',
+          password: password,
+        ).signIn();
+      } on SignInError catch (e) {
+        return e;
+      }
+      throw StateError('no error');
+    }
+
+    expect(
+      (await err(jsonAnswer(401, {'error': 'Invalid credentials'}))).message,
+      contains('user name or password is wrong'),
+    );
+    expect(
+      (await err(jsonAnswer(403, {'error': 'Password change required'})))
+          .message,
+      contains('set a new password'),
+    );
+    expect(
+      (await err(jsonAnswer(429, {'error': 'Too many'}))).message,
+      contains('Wait 15 minutes'),
+    );
+    expect(
+      (await err(
+        jsonAnswer(200, {
+          'user': {'must_change_password': true},
+        }),
+      )).message,
+      contains('set a new password'),
+    );
+    expect(
+      (await err(jsonAnswer(200, {'user': {}}))).message,
+      contains('no session token'),
+    );
+    expect(
+      (await err(jsonAnswer(200, {}), password: '')).message,
+      contains('no user name or password'),
+    );
+  });
+
+  test('Configs API with a session: Baylock path and fields', () async {
+    final s = FakeAuthServer();
+    final session = ServerSession(
+      s,
+      root: 'http://h/mbfirmware',
+      user: 'u',
+      password: 'p',
+    );
+    final got = await ConfigsApi(
+      session,
+      base: session.root,
+      schema: baylockSchema,
+    ).fetch();
+    expect(s.calls.last.$2, '/mbfirmware/api/configs-api/baylock');
+    expect(got['11']!['system'], 'baylock');
+    expect(got['11']!['baylock_log_tcp_port'], '5240'); // default
+    expect(got['11']!.containsKey('begate_domain'), isFalse);
+    expect(serverFieldsOf(baylockSchema).length, 16);
+  });
+}

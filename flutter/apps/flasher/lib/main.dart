@@ -183,104 +183,102 @@ class _HomePageState extends State<HomePage> {
     return AppExitResponse.exit;
   }
 
-  Future<String?> _askKey() async {
-    final c = TextEditingController();
-    final key = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Server API Key'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Flasher API key (spf_...).\nMainboard OTA Update: Settings → Mainboard flasher → New flasher key.',
-            ),
-            TextField(controller: c, obscureText: true, autofocus: true),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, c.text.trim()),
-            child: const Text('OK'),
-          ),
-        ],
-      ),
-    );
-    if (key == null || key.isEmpty) return null;
-    if (!key.startsWith('spf_')) {
-      await _tell('Server API Key', 'A flasher API key starts with spf_.');
-      return null;
-    }
-    await s.setServer(s.prefs.getString('server/url') ?? '', key);
-    return key;
-  }
-
-  Future<void> _serverSettings() async {
+  /// User account for the OTA portal (FLASHER_API.md section 1). [settings]: the Server
+  /// Settings dialog (with the URL). Returns the user name and password, or null (Cancel).
+  Future<(String, String)?> _account({required bool settings}) async {
     final url = TextEditingController(
       text: s.prefs.getString('server/url') ?? defaultFirmwareUrl,
     );
-    final key = TextEditingController(text: s.apiKey);
+    final user = TextEditingController(text: s.serverUser);
+    final password = TextEditingController(text: s.serverPassword);
+    var remember = s.serverPassword.isNotEmpty || s.serverUser.isEmpty;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (d) => AlertDialog(
-        title: const Text('Server Settings'),
-        content: SizedBox(
-          width: 520,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: url,
-                decoration: const InputDecoration(labelText: 'Server URL'),
-              ),
-              TextField(
-                controller: key,
-                obscureText: true,
-                decoration: const InputDecoration(
-                  labelText: 'Flasher API key (spf_...)',
+      builder: (d) => StatefulBuilder(
+        builder: (d, setState) => AlertDialog(
+          title: Text(
+            settings ? 'Server Settings' : 'Sign in to the OTA server',
+          ),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (settings)
+                  TextField(
+                    controller: url,
+                    decoration: const InputDecoration(labelText: 'Server URL'),
+                  ),
+                TextField(
+                  controller: user,
+                  autofocus: !settings && user.text.isEmpty,
+                  decoration: const InputDecoration(
+                    labelText: 'User name',
+                    helperText:
+                        'OTA portal user (admin or operator). '
+                        'One user for each flasher PC.',
+                  ),
                 ),
+                TextField(
+                  controller: password,
+                  obscureText: true,
+                  autofocus: !settings && user.text.isNotEmpty,
+                  decoration: const InputDecoration(labelText: 'Password'),
+                ),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  value: remember,
+                  onChanged: (v) => setState(() => remember = v ?? false),
+                  title: const Text('Remember password on this computer'),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            if (settings)
+              TextButton(
+                onPressed: () => url.text = defaultFirmwareUrl,
+                child: const Text('Default'),
               ),
-            ],
-          ),
+            TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(d, true),
+              child: Text(settings ? 'Save' : 'Sign in'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => url.text = defaultFirmwareUrl,
-            child: const Text('Default'),
-          ),
-          TextButton(
-            onPressed: () => key.clear(),
-            child: const Text('Clear Key'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(d, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(d, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
-    if (ok != true) return;
-    final k = key.text.trim();
-    if (k.isNotEmpty && !k.startsWith('spf_')) {
-      await _tell('Server Settings', 'A flasher API key starts with spf_.');
-      return;
-    }
-    await s.setServer(url.text, k);
+    if (ok != true) return null;
+    await s.setServer(
+      settings ? url.text : s.prefs.getString('server/url') ?? '',
+      user.text,
+      remember ? password.text : null,
+    );
+    return (user.text.trim(), password.text);
+  }
+
+  Future<void> _serverSettings() async {
+    await _account(settings: true);
   }
 
   // ---- Actions ----
   Future<void> _download() async {
-    final key = s.apiKey.isNotEmpty ? s.apiKey : await _askKey();
-    if (key != null) await s.downloadFirmwares(key);
+    var account = (s.serverUser, s.serverPassword);
+    if (account.$1.isEmpty || account.$2.isEmpty) {
+      final a = await _account(settings: false);
+      if (a == null) return;
+      account = a;
+    }
+    if (account.$1.isEmpty || account.$2.isEmpty) {
+      return _tell('Download', 'Enter the user name and the password.');
+    }
+    await s.downloadFirmwares(account.$1, account.$2);
   }
 
   Future<void> _erase() async {

@@ -15,3 +15,4 @@ export 'src/flasher/stlink.dart';
 export 'src/flasher/stm32f4_flash.dart';
 export 'src/internal_hex.dart';
 export 'src/sdcard_config.dart';
+export 'src/server_session.dart';

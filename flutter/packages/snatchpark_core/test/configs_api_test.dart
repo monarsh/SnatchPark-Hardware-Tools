@@ -16,7 +16,6 @@ class FakeApi implements ApiTransport {
     Map<String, String> headers, [
     List<int>? body,
   ]) async {
-    expect(headers['Authorization'], 'Bearer spc_test');
     calls.add((
       method,
       url.toString(),
@@ -56,10 +55,10 @@ void main() {
     final http = FakeApi([
       jsonAnswer(200, [serverConfig('2006'), serverConfig('2007')]),
     ]);
-    final got = await ConfigsApi(http, 'spc_test').fetch();
+    final got = await ConfigsApi(http).fetch();
     expect(got.keys, ['2006', '2007']);
     expect(http.calls.single.$1, 'GET');
-    expect(http.calls.single.$2, '$defaultConfigsUrl/gated');
+    expect(http.calls.single.$2, '$defaultFirmwareUrl/api/configs-api/gated');
   });
 
   test('errors: 401 with the server message', () async {
@@ -67,7 +66,7 @@ void main() {
       jsonAnswer(401, {'error': 'unknown key'}),
     ]);
     expect(
-      () => ConfigsApi(http, 'spc_test').fetch(),
+      () => ConfigsApi(http).fetch(),
       throwsA(
         isA<ConfigsApiError>()
             .having((e) => e.status, 'status', 401)
@@ -138,7 +137,6 @@ void main() {
     ]);
     final api = ConfigsApi(
       http,
-      'spc_test',
       base: 'http://127.0.0.1:8080/api/configs-api/',
     );
     await api.push(PushItem.add('2100', {'mb_id': '2100'}));

@@ -3,16 +3,18 @@
 API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
   GET <base>/api/flasher/firmwares            list of all files, newest first
   GET <base>/api/flasher/firmwares/<id>/file  one file (X-Firmware-SHA256 header)
-Every request sends "Authorization: Bearer spf_...".
+Sign-in (server v2.0.0-rc.11, no API keys): sign_in(user, password) -> session token
+(POST <base>/api/auth/login, token in the sp_session cookie). Every request sends
+"Authorization: Bearer <token>" (the "key" argument below). sign_out(token) at the end.
 
 Files keep the server file name. A file with the same name is overwritten.
 Other files in the folder stay. The server data of each file (kind, version,
 display type, ...) goes into firmware_index.json, so the flasher
 can list a file with any name under the correct region and board.
 
-Internal configs (HEX only): GET <base>/api/flasher/configs lists the mainboard configs (mb_id),
-GET <base>/api/flasher/configs/<mb_id>/hex gives InternalConfig-<mb_id>.hex
-(X-Config-CRC16 header). They go into InternalConfigs.
+Internal configs (HEX only), type gated and baylock: GET <base>/api/flasher/configs/<type>
+lists the mainboard configs (mb_id), GET <base>/api/flasher/configs/<type>/<mb_id>/hex gives
+InternalConfig-<mb_id>.hex (X-Config-CRC16 header). They go into InternalConfigs.
 
 Since v1.1.0-rc4 the folder is the hidden, encrypted store (firmware_store.py): each file
 is "<name>.spf", the index too. The names in the index and the log are the server names.
@@ -47,9 +49,10 @@ INDEX_KEYS = ("id", "kind", "version", "format", "file_size", "crc16", "sha256",
 
 HTTP_MESSAGES = {
     400: "bad filter",
-    401: "API key is wrong or deleted",
+    401: "the session ended or the user is not active",
+    403: "the user must set a new password first (sign in once on the OTA portal)",
     404: "no firmware with this id, or its file is missing on the server",
-    429: "too many wrong keys from this address. Wait 15 minutes",
+    429: "too many requests. Wait 15 minutes",
     500: "the file on the server does not match its checksum",
     502: "the server could not read the file from S3. Try again",
 }
@@ -90,6 +93,53 @@ def _get(url, key, timeout=120):
         raise DownloadError(f"cannot connect to {urllib.parse.urlsplit(url).netloc}: {e.reason}") from None
     except TimeoutError:
         raise DownloadError("the server did not answer in time") from None
+
+
+def sign_in(user, password, base=BASE_URL, timeout=60):
+    """POST /api/auth/login. Returns the session token (sp_session cookie)."""
+    url = f"{server_base(base)}/api/auth/login"
+    req = urllib.request.Request(url, method="POST", data=json.dumps(
+        {"username": user.strip(), "password": password}).encode(), headers={
+        "Content-Type": "application/json", "X-SP-Request": "1",
+        "Accept": "application/json", "User-Agent": USER_AGENT})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            cookies = res.headers.get_all("Set-Cookie") or []
+            body = res.read()
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read().decode(errors="replace")).get("error", "")
+        except Exception:
+            detail = ""
+        msg = {401: "user name or password is wrong, or the user is not active",
+               403: "the user must set a new password first (sign in once on the OTA portal)",
+               429: "too many failed sign-ins. Wait 15 minutes"}.get(e.code, "server error")
+        raise DownloadError(f"Sign-in failed: HTTP {e.code}: {msg}" + (f" ({detail})" if detail else ""),
+                            e.code) from None
+    except urllib.error.URLError as e:
+        raise DownloadError(f"cannot connect to {urllib.parse.urlsplit(url).netloc}: {e.reason}") from None
+    except TimeoutError:
+        raise DownloadError("the server did not answer in time") from None
+    try:
+        if (json.loads(body).get("user") or {}).get("must_change_password"):
+            raise DownloadError("Sign-in failed: the user must set a new password first", 403)
+    except (ValueError, AttributeError):
+        pass
+    for c in cookies:
+        m = re.match(r"\s*sp_session=([^;]+)", c)
+        if m:
+            return m.group(1)
+    raise DownloadError("Sign-in failed: the server sent no session token")
+
+
+def sign_out(token, base=BASE_URL):
+    """POST /api/auth/logout. Errors are ignored."""
+    req = urllib.request.Request(f"{server_base(base)}/api/auth/logout", method="POST", data=b"",
+                                 headers={"Authorization": f"Bearer {token}", "User-Agent": USER_AGENT})
+    try:
+        urllib.request.urlopen(req, timeout=30).close()
+    except Exception:
+        pass
 
 
 def list_firmwares(key, base=BASE_URL, **filters):
@@ -222,7 +272,7 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
         except DownloadError as e:
             failed += 1
             log(f"FAIL  {name}: {e}")
-            if e.status in (401, 429):
+            if e.status in (401, 403, 429):
                 raise
         except OSError as e:
             failed += 1
@@ -246,8 +296,11 @@ def download_all(key, folder, base=BASE_URL, log=print, progress=None, should_st
     return downloaded, same, failed
 
 
-def list_configs(key, base=BASE_URL):
-    body, _ = _get(f"{base.rstrip('/')}/api/flasher/configs", key)
+CONFIG_TYPES = ("gated", "baylock")
+
+
+def list_configs(key, base=BASE_URL, config_type="gated"):
+    body, _ = _get(f"{base.rstrip('/')}/api/flasher/configs/{config_type}", key)
     try:
         items = json.loads(body)
     except ValueError:
@@ -265,10 +318,13 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    items = list_configs(key, base)
-    log(f"Server has {len(items)} internal config(s).")
+    items = []
+    for t in CONFIG_TYPES:
+        got = list_configs(key, base, t)
+        items += [(t, c) for c in got]
+        log(f"Server has {len(got)} {t} internal config(s).")
     downloaded = same = failed = 0
-    for n, cfg in enumerate(items, 1):
+    for n, (ctype, cfg) in enumerate(items, 1):
         if should_stop and should_stop():
             log("Stopped.")
             break
@@ -285,7 +341,7 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
             continue
         name = f"InternalConfig-{mb}.hex"
         try:
-            body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{urllib.parse.quote(mb)}/hex", key)
+            body, headers = _get(f"{base.rstrip('/')}/api/flasher/configs/{ctype}/{urllib.parse.quote(mb)}/hex", key)
             crc = headers.get("X-Config-CRC16")
             if crc and int(str(crc), 16) != crc16_modbus(body):
                 raise DownloadError("CRC16 does not match")
@@ -299,7 +355,7 @@ def download_configs(key, folder, base=BASE_URL, log=print, progress=None, shoul
         except DownloadError as e:
             failed += 1
             log(f"FAIL  {name}: {e}")
-            if e.status in (401, 429):
+            if e.status in (401, 403, 429):
                 raise
         except OSError as e:
             failed += 1

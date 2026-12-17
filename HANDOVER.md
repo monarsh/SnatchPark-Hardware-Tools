@@ -81,7 +81,24 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc30` (2026-12-17, user: "everytime build, check macOS runner availability"):
+- Latest: `v1.1.0-rc31` (2026-12-17, user: "flasher and config generator no longer use key. use
+  user account. read back flasher and config api"; Mainboard-OTA-Firmware commit 2d2f2d1
+  v2.0.0-rc.11): core `server_session.dart`: `ApiTransport` (moved from configs_api.dart),
+  `serverRoot()`, `ServerSession` (POST /api/auth/login with `X-SP-Request: 1`, token from
+  `Set-Cookie: sp_session=`, Bearer on every call, on 401 sign in again and repeat one time, sign
+  out), `SignInError`. `ServerSession` is both `ApiTransport` and `HttpTransport`: the download
+  functions and `ConfigsApi` lost their key argument. `ConfigSchema.path` (`gated`/`baylock`),
+  `serverFieldsOf(schema)`; `ConfigsApi(http, base:, schema:)`; `planPush(..., schema)`.
+  `downloadConfigs` reads `/api/flasher/configs/<type>` for both types. `IoHttpTransport` sends
+  any method. Flasher prefs `server/user`, `server/password` (only with Remember), old
+  `server/key` removed; Config Generator prefs `configs/url` (server root), `configs/user`,
+  `configs/password`, old `configs/key` removed. Fetch/Push on both tabs. Python
+  `firmware_download.py` `sign_in`/`sign_out`, both config types; `tools/download_firmware.py`
+  env `SNATCHPARK_USER`/`SNATCHPARK_PASSWORD`. Tests: core 149 (new `server_session_test.dart`,
+  dart:io loopback test), config_generator 11, flasher 9; Python sign-in checked with a local
+  fake server. Not tested against the real server (no account here). Not tested by the user yet.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc31".
+- `v1.1.0-rc30` (2026-12-17, user: "everytime build, check macOS runner availability"):
   build.yml release job publishes without macOS when no macOS runner is free (see "CI and runners").
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc30".
   Published 2026-12-17: rc28 (after rerun of cancelled macOS jobs), rc29 10:40 and rc30, each 9

@@ -68,7 +68,7 @@ class ConfigTable extends ChangeNotifier {
     serverOrigin.clear();
     poles.clear();
     for (final e in server.entries) {
-      final p = poleFromFields(e.value);
+      final p = poleFromFields(e.value, schema);
       poles.add(p);
       serverOrigin[p] = e.key;
     }

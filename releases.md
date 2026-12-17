@@ -3,6 +3,23 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc31 (2026-12-17)
+- Flasher and Config Generator: sign in with an OTA portal user account (user name and password).
+  The OTA server has no API keys since v2.0.0-rc.11. The old flasher key and Configs API key are
+  deleted from the settings.
+  - An admin makes one user for each program (OTA portal: Users > Add user, role operator). Sign
+    in once in a browser as that user and set a new password.
+  - Server Settings: server URL, user name, password, "Remember password". Without a saved
+    password, the program asks at each Download, Fetch or Push.
+  - Each Download, Fetch or Push signs in, does the calls and signs out. If the session ends
+    (401), it signs in again one time. A wrong password is not saved.
+- Flasher: Download Firmwares also gets the Baylock internal configs (server paths
+  `/api/flasher/configs/gated` and `/api/flasher/configs/baylock`).
+- Config Generator: the Baylock Config tab has Fetch from Server and Push to Server (server type
+  `baylock`). The server URL is the server root (`https://fware.snatchpark.com/mbfirmware`).
+- Python script `tools/download_firmware.py`: `SNATCHPARK_USER` and `SNATCHPARK_PASSWORD` (or a
+  password prompt) in place of `SNATCHPARK_FLASHER_KEY`.
+
 ## v1.1.0-rc30 (2026-12-17)
 - Build: a busy macOS runner no longer blocks the release. The release job waits for the macOS
   jobs that have a runner. A macOS job still queued 10 minutes after the other builds end is left

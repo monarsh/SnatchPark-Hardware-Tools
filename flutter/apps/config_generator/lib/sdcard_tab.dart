@@ -25,7 +25,6 @@ class _SdCardTabState extends State<SdCardTab> {
 
   Workspace get ws => widget.ws;
   ConfigTable get t => widget.table ?? ws.gated;
-  bool get server => identical(t, ws.gated);
   bool get wide => MediaQuery.sizeOf(context).width >= 900;
 
   void _select(Pole p) {
@@ -150,18 +149,16 @@ class _SdCardTabState extends State<SdCardTab> {
             'Save CSV',
             t.poles.isEmpty ? null : _saveCsv,
           ),
-          if (server)
-            ToolAction(
-              Icons.cloud_download_outlined,
-              'Fetch from Server',
-              () => fetchFromServer(context, ws),
-            ),
-          if (server)
-            ToolAction(
-              Icons.cloud_upload_outlined,
-              'Push to Server',
-              t.poles.isEmpty ? null : () => pushToServer(context, ws),
-            ),
+          ToolAction(
+            Icons.cloud_download_outlined,
+            'Fetch from Server',
+            () => fetchFromServer(context, t),
+          ),
+          ToolAction(
+            Icons.cloud_upload_outlined,
+            'Push to Server',
+            t.poles.isEmpty ? null : () => pushToServer(context, t),
+          ),
           ToolAction(
             Icons.play_arrow,
             'Generate Config Files',
@@ -169,7 +166,7 @@ class _SdCardTabState extends State<SdCardTab> {
             primary: true,
           ),
         ]);
-        final list = _PoleList(t, selected, _select, server: server);
+        final list = _PoleList(t, selected, _select);
         return Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -213,9 +210,8 @@ class _SdCardTabState extends State<SdCardTab> {
 }
 
 class _PoleList extends StatelessWidget {
-  const _PoleList(this.ws, this.selected, this.onTap, {required this.server});
+  const _PoleList(this.ws, this.selected, this.onTap);
   final ConfigTable ws;
-  final bool server;
   final Pole? selected;
   final void Function(Pole) onTap;
 
@@ -226,9 +222,7 @@ class _PoleList extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            server
-                ? 'No mainboards. Click Add Row, Load CSV or Fetch from Server.'
-                : 'No mainboards. Click Add Row or Load CSV.',
+            'No mainboards. Click Add Row, Load CSV or Fetch from Server.',
             textAlign: TextAlign.center,
           ),
         ),

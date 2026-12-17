@@ -4,9 +4,10 @@
 /// API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
 ///   GET `<base>/api/flasher/firmwares`            list of all files, newest first
 ///   GET `<base>/api/flasher/firmwares/<id>/file`  one file (X-Firmware-SHA256 header)
-///   GET `<base>/api/flasher/configs`              list of the mainboard configs (`mb_id`)
-///   GET `<base>/api/flasher/configs/<mb_id>/hex`  `InternalConfig-<mb_id>.hex` (X-Config-CRC16)
-/// Every request sends "Authorization: Bearer spf_...".
+///   GET `<base>/api/flasher/configs/<type>`              mainboard configs (`mb_id`), type
+///                                                        `gated` or `baylock`
+///   GET `<base>/api/flasher/configs/<type>/<mb_id>/hex`  `InternalConfig-<mb_id>.hex`
+/// Sign-in: the transport is a [ServerSession] (user account, Bearer session token).
 ///
 /// Pure Dart: the app gives the HTTP transport and the folder (see [HttpTransport], [FileStore]).
 library;
@@ -40,9 +41,11 @@ const indexKeys = [
 
 const httpMessages = <int, String>{
   400: 'bad filter',
-  401: 'API key is wrong or deleted',
+  401: 'the session ended or the user is not active. Check Server Settings',
+  403:
+      'the user must set a new password first (sign in once on the OTA portal)',
   404: 'no firmware with this id, or its file is missing on the server',
-  429: 'too many wrong keys from this address. Wait 15 minutes',
+  429: 'too many requests. Wait 15 minutes',
   500: 'the file on the server does not match its checksum',
   502: 'the server could not read the file from S3. Try again',
 };
@@ -90,9 +93,8 @@ class DownloadCount {
 
 String _strip(String base) => base.replaceFirst(RegExp(r'/+$'), '');
 
-Future<HttpAnswer> _get(HttpTransport http, String url, String key) async {
+Future<HttpAnswer> _get(HttpTransport http, String url) async {
   final a = await http.get(Uri.parse(url), {
-    'Authorization': 'Bearer $key',
     'User-Agent': downloadUserAgent,
     'Accept': 'application/json, application/octet-stream',
   });
@@ -138,8 +140,7 @@ int _hexInt(Object v) {
 
 /// Firmware list. [filters]: kind, format, version, system, display_type (empty = not sent).
 Future<List<Object?>> listFirmwares(
-  HttpTransport http,
-  String key, {
+  HttpTransport http, {
   String base = defaultFirmwareUrl,
   Map<String, String> filters = const {},
 }) async {
@@ -149,16 +150,19 @@ Future<List<Object?>> listFirmwares(
   };
   final query = q.isEmpty ? '' : '?${Uri(queryParameters: q).query}';
   return _list(
-    (await _get(http, '${_strip(base)}/api/flasher/firmwares$query', key)).body,
+    (await _get(http, '${_strip(base)}/api/flasher/firmwares$query')).body,
   );
 }
 
 Future<List<Object?>> listConfigs(
-  HttpTransport http,
-  String key, {
+  HttpTransport http, {
   String base = defaultFirmwareUrl,
+  String type = 'gated',
 }) async =>
-    _list((await _get(http, '${_strip(base)}/api/flasher/configs', key)).body);
+    _list((await _get(http, '${_strip(base)}/api/flasher/configs/$type')).body);
+
+/// Config types on the server (FLASHER_API.md section 5).
+const configTypes = ['gated', 'baylock'];
 
 String _sortedJson(Map<String, Object?> index) {
   Object? sort(Object? v) => v is Map
@@ -231,14 +235,13 @@ List<Object?> newestFirmwares(List<Object?> items, {int keep = keepVersions}) {
 /// index that are not kept now are deleted (user decision 2026-12-16).
 Future<DownloadCount> downloadAll(
   HttpTransport http,
-  String key,
   FileStore folder, {
   String base = defaultFirmwareUrl,
   Log log = print,
   Progress? progress,
   bool Function()? shouldStop,
 }) async {
-  final all = await listFirmwares(http, key, base: base);
+  final all = await listFirmwares(http, base: base);
   final items = newestFirmwares(all);
   log(
     'Server has ${all.length} firmware file(s). The $keepVersions newest versions per kind '
@@ -284,7 +287,6 @@ Future<DownloadCount> downloadAll(
       final a = await _get(
         http,
         '${_strip(base)}/api/flasher/firmwares/$id/file',
-        key,
       );
       final got = sha256.convert(a.body).toString();
       final head = (a.headers['x-firmware-sha256'] ?? '').toLowerCase();
@@ -311,7 +313,7 @@ Future<DownloadCount> downloadAll(
     } on DownloadError catch (e) {
       failed++;
       log('FAIL  $name: $e');
-      if (e.status == 401 || e.status == 429) {
+      if (e.status == 401 || e.status == 403 || e.status == 429) {
         rethrow; // index not saved (as Python)
       }
     } on FileStoreError catch (e) {
@@ -339,19 +341,23 @@ Future<DownloadCount> downloadAll(
   return DownloadCount(downloaded, same, failed);
 }
 
-/// Download the internal config HEX of every mainboard (Mainboard ID `mb_id`) into [folder] `(InternalConfig-<mb_id>.hex).`
+/// Download the internal config HEX of every mainboard (Mainboard ID `mb_id`) of every type
+/// ([configTypes]: Gated/ANPR and Baylock) into [folder] `(InternalConfig-<mb_id>.hex).`
 /// Only HEX files (no `config-<ID>.txt).` A file with the same bytes is not written again.
 Future<DownloadCount> downloadConfigs(
   HttpTransport http,
-  String key,
   FileStore folder, {
   String base = defaultFirmwareUrl,
   Log log = print,
   Progress? progress,
   bool Function()? shouldStop,
 }) async {
-  final items = await listConfigs(http, key, base: base);
-  log('Server has ${items.length} internal config(s).');
+  final items = <(String, Object?)>[];
+  for (final type in configTypes) {
+    final list = await listConfigs(http, base: base, type: type);
+    items.addAll([for (final c in list) (type, c)]);
+    log('Server has ${list.length} $type internal config(s).');
+  }
   var downloaded = 0, same = 0, failed = 0;
   for (var n = 1; n <= items.length; n++) {
     if (shouldStop != null && shouldStop()) {
@@ -359,7 +365,7 @@ Future<DownloadCount> downloadConfigs(
       break;
     }
     progress?.call(n - 1, items.length);
-    final cfg = items[n - 1];
+    final (type, cfg) = items[n - 1];
     // Server v2.0.0+: mb_id (Mainboard ID). Older servers: pole_id.
     final raw = cfg is Map ? (cfg['mb_id'] ?? cfg['pole_id']) : null;
     final mbId = raw == null ? '' : '$raw'.trim();
@@ -372,8 +378,7 @@ Future<DownloadCount> downloadConfigs(
     try {
       final a = await _get(
         http,
-        '${_strip(base)}/api/flasher/configs/${Uri.encodeComponent(mbId)}/hex',
-        key,
+        '${_strip(base)}/api/flasher/configs/$type/${Uri.encodeComponent(mbId)}/hex',
       );
       final crc = a.headers['x-config-crc16'];
       if (crc != null &&
@@ -393,7 +398,7 @@ Future<DownloadCount> downloadConfigs(
     } on DownloadError catch (e) {
       failed++;
       log('FAIL  $name: $e');
-      if (e.status == 401 || e.status == 429) rethrow;
+      if (e.status == 401 || e.status == 403 || e.status == 429) rethrow;
     } on FileStoreError catch (e) {
       failed++;
       log('FAIL  $name: $e');

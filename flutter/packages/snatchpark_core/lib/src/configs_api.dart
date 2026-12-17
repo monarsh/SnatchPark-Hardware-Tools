@@ -1,13 +1,13 @@
-/// Gated/ANPR configs on the SnatchPark OTA server (Configs API).
+/// Gated/ANPR and Baylock configs on the SnatchPark OTA server (Configs API).
 ///
 /// API (see monarsh/Mainboard-OTA-Firmware docs/CONFIGS_API.md), base
-/// `https://fware.snatchpark.com/mbfirmware/api/configs-api`:
-///   GET  `/gated`            every config (JSON list)
-///   POST `/gated`            add one config (201; 409 if the Mainboard ID has a config)
-///   PUT  `/gated/<mb_id>`    change the fields sent (a new `mb_id` changes the ID)
-/// Every request sends "Authorization: Bearer spc_...". Nothing is deleted on the server.
+/// `<root>/api/configs-api`, `<type>` = `gated` or `baylock` ([ConfigSchema.path]):
+///   GET  `/<type>`            every config (JSON list)
+///   POST `/<type>`            add one config (201; 409 if the Mainboard ID has a config)
+///   PUT  `/<type>/<mb_id>`    change the fields sent (a new `mb_id` changes the ID)
+/// Sign-in: the transport is a [ServerSession] (user account). Nothing is deleted on the server.
 ///
-/// The server fields are the list.csv columns; the server "Mainboard ID" (`mb_id`) is "Pole ID".
+/// The server fields are the CSV columns in snake case; "Mainboard ID" is `mb_id`.
 /// Pure Dart: the app gives the HTTP transport ([ApiTransport]).
 library;
 
@@ -16,48 +16,33 @@ import 'dart:typed_data';
 
 import 'flasher/firmware_download.dart' show HttpAnswer;
 import 'sdcard_config.dart';
+import 'server_session.dart';
 
-const defaultConfigsUrl =
-    'https://fware.snatchpark.com/mbfirmware/api/configs-api';
+/// The Configs API base of a server root or URL ([serverRoot]).
+String configsBase(String url) => '${serverRoot(url)}/api/configs-api';
 
-/// The base URL to use: empty gives the default. No "/" at the end.
-String configsBase(String url) {
-  final u = url.trim().replaceFirst(RegExp(r'/+$'), '');
-  return u.isEmpty ? defaultConfigsUrl : u;
-}
+/// Server field of a CSV column: snake case, "Mainboard ID" is `mb_id`.
+String serverField(String column) => column == 'Mainboard ID'
+    ? 'mb_id'
+    : column.toLowerCase().replaceAll(' ', '_');
 
-/// list.csv column -> server field.
-const serverFields = <String, String>{
-  'Mainboard ID': 'mb_id',
-  'UDP Port Type': 'udp_port_type',
-  'Language': 'language',
-  'System': 'system',
-  'Controller Location': 'controller_location',
-  'Controller Image Location': 'controller_image_location',
-  'DHCP Enabled': 'dhcp_enabled',
-  'IP Address': 'ip_address',
-  'Subnet Mask': 'subnet_mask',
-  'Default Gateway': 'default_gateway',
-  'Primary DNS': 'primary_dns',
-  'Begate Domain': 'begate_domain',
-  'Controller Domain': 'controller_domain',
-  'Controller Image Domain': 'controller_image_domain',
-  'Firmware Domain': 'firmware_domain',
-  'Gated Log Domain': 'gated_log_domain',
-  'Begate TCP Port': 'begate_tcp_port',
-  'Controller TCP Port': 'controller_tcp_port',
-  'Controller Image TCP Port': 'controller_image_tcp_port',
-  'Firmware TCP Port': 'firmware_tcp_port',
-  'Gated Log TCP Port': 'gated_log_tcp_port',
+/// CSV column -> server field, in column order.
+Map<String, String> serverFieldsOf(ConfigSchema schema) => {
+  for (final h in schema.headers) h: serverField(h),
 };
+
+/// list.csv (Gated/ANPR) column -> server field.
+final serverFields = serverFieldsOf(gatedSchema);
 
 const _messages = <int, String>{
   400: 'a value is not accepted',
-  401: 'Configs API key is wrong or deleted',
+  401: 'the session ended or the user is not active. Check Server Settings',
+  403:
+      'the user must set a new password first (sign in once on the OTA portal)',
   404: 'no config with this Mainboard ID on the server',
   409: 'the Mainboard ID already has a config on the server',
   413: 'the data is too large',
-  429: 'too many wrong keys from this address. Wait 15 minutes',
+  429: 'too many requests. Wait 15 minutes',
 };
 
 class ConfigsApiError implements Exception {
@@ -68,26 +53,22 @@ class ConfigsApiError implements Exception {
   String toString() => message;
 }
 
-/// One HTTP request. Throw [ConfigsApiError] if the server cannot be reached.
-abstract class ApiTransport {
-  Future<HttpAnswer> send(
-    String method,
-    Uri url,
-    Map<String, String> headers, [
-    List<int>? body,
-  ]);
-}
-
 /// A server config (JSON object) as a table row. A field that is not in the answer gets
 /// the default value.
-Pole poleFromServer(Map<String, Object?> json) => Pole({
-  for (final e in serverFields.entries)
-    e.key: json[e.value] == null ? configDefaults[e.key]! : '${json[e.value]}',
+Pole poleFromServer(
+  Map<String, Object?> json, [
+  ConfigSchema schema = gatedSchema,
+]) => Pole({
+  for (final e in serverFieldsOf(schema).entries)
+    e.key: json[e.value] == null ? schema.defaults[e.key]! : '${json[e.value]}',
 });
 
 /// The server values of a row: server field -> value (spaces trimmed).
-Map<String, String> poleToServer(Pole p) => {
-  for (final e in serverFields.entries) e.value: trimSpace(p[e.key]),
+Map<String, String> poleToServer(
+  Pole p, [
+  ConfigSchema schema = gatedSchema,
+]) => {
+  for (final e in serverFieldsOf(schema).entries) e.value: trimSpace(p[e.key]),
 };
 
 /// The server keeps domains in lower case and choices as listed: compare without case.
@@ -136,8 +117,9 @@ class PushPlan {
 PushPlan planPush(
   List<Pole> table,
   Map<String, Map<String, String>> server,
-  Map<Pole, String> origin,
-) {
+  Map<Pole, String> origin, [
+  ConfigSchema schema = gatedSchema,
+]) {
   final problems = <String>[];
   final items = <PushItem>[];
   final seen = <String>{};
@@ -145,7 +127,7 @@ PushPlan planPush(
   for (final p in table) {
     final id = trimSpace(p.id);
     if (id.isEmpty) continue;
-    for (final w in checkPole(p)) {
+    for (final w in checkPole(p, schema)) {
       problems.add(w.message);
     }
     if (!RegExp(r'^[1-9]\d{0,5}$').hasMatch(id)) {
@@ -162,7 +144,7 @@ PushPlan planPush(
   for (final p in table) {
     final id = trimSpace(p.id);
     if (id.isEmpty) continue;
-    final mine = poleToServer(p);
+    final mine = poleToServer(p, schema);
     final old = origin[p];
     String? target;
     if (server.containsKey(id)) {
@@ -195,15 +177,15 @@ PushPlan planPush(
 }
 
 class ConfigsApi {
-  ConfigsApi(this.http, this.key, {String base = ''})
+  /// [http]: a [ServerSession] (it signs in). [base]: the server root or the Configs API URL.
+  ConfigsApi(this.http, {String base = '', this.schema = gatedSchema})
     : base = configsBase(base);
 
   final ApiTransport http;
-  final String key;
   final String base;
+  final ConfigSchema schema;
 
   Map<String, String> get _headers => {
-    'Authorization': 'Bearer $key',
     'Accept': 'application/json',
     'User-Agent': 'SnatchPark-Mainboard-Config-Generator',
   };
@@ -236,16 +218,16 @@ class ConfigsApi {
     return json;
   }
 
-  /// Every Gated/ANPR config: Mainboard ID -> server fields, in server order.
+  /// Every config of the [schema] type: Mainboard ID -> server fields, in server order.
   Future<Map<String, Map<String, String>>> fetch() async {
-    final list = await _call('GET', '/gated');
+    final list = await _call('GET', '/${schema.path}');
     if (list is! List) throw ConfigsApiError('the server answer is not a list');
     final out = <String, Map<String, String>>{};
     for (final item in list) {
       if (item is! Map) continue;
-      final p = poleFromServer(item.cast<String, Object?>());
+      final p = poleFromServer(item.cast<String, Object?>(), schema);
       if (p.id.isEmpty) continue;
-      out[p.id] = poleToServer(p);
+      out[p.id] = poleToServer(p, schema);
     }
     return out;
   }
@@ -253,21 +235,27 @@ class ConfigsApi {
   /// Send one change. Returns the server fields after the change.
   Future<Map<String, String>> push(PushItem item) async {
     final Object? json = item.isAdd
-        ? await _call('POST', '/gated', item.fields)
+        ? await _call('POST', '/${schema.path}', item.fields)
         : await _call(
             'PUT',
-            '/gated/${Uri.encodeComponent(item.oldId!)}',
+            '/${schema.path}/${Uri.encodeComponent(item.oldId!)}',
             item.fields,
           );
     if (json is! Map) {
       throw ConfigsApiError('the server answer is not a config');
     }
-    return poleToServer(poleFromServer(json.cast<String, Object?>()));
+    return poleToServer(
+      poleFromServer(json.cast<String, Object?>(), schema),
+      schema,
+    );
   }
 }
 
 /// A table row from server fields.
-Pole poleFromFields(Map<String, String> fields) => poleFromServer(fields);
+Pole poleFromFields(
+  Map<String, String> fields, [
+  ConfigSchema schema = gatedSchema,
+]) => poleFromServer(fields, schema);
 
 /// For tests: an [HttpAnswer] from JSON.
 HttpAnswer jsonAnswer(int status, Object? json) => HttpAnswer(

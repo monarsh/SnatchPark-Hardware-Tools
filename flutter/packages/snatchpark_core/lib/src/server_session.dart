@@ -1,0 +1,168 @@
+/// Sign in to the SnatchPark OTA server with a user account (no API keys since server
+/// v2.0.0-rc.11). See FLASHER_API.md and CONFIGS_API.md section 1 in
+/// monarsh/Mainboard-OTA-Firmware.
+///
+///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON user name and password)
+///     -> token in the `Set-Cookie: sp_session=<token>` header
+///   every call: `Authorization: Bearer <token>`; on 401 sign in again and repeat the call once
+///   POST `<root>/api/auth/logout` at the end
+///
+/// The token stays in memory only. Pure Dart: the app gives the HTTP transport.
+library;
+
+import 'dart:convert';
+
+import 'flasher/firmware_download.dart';
+
+/// One HTTP request. Throw an exception with a message if the server cannot be reached.
+abstract class ApiTransport {
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]);
+}
+
+/// The server root (`https://fware.snatchpark.com/mbfirmware`) of a saved URL: empty gives
+/// the default, the old path /firmware gives /mbfirmware, an API path at the end is removed.
+String serverRoot(String url) => serverBase(
+  url
+      .trim()
+      .replaceFirst(RegExp(r'/+$'), '')
+      .replaceFirst(RegExp(r'/api(/configs-api|/flasher)?$'), ''),
+);
+
+/// Sign-in failed. [status] is the HTTP status (null: no answer or no token).
+class SignInError implements Exception {
+  SignInError(this.message, [this.status]);
+  final String message;
+  final int? status;
+  @override
+  String toString() => message;
+}
+
+/// Text for the server error "Password change required" (403).
+const passwordChangeText =
+    'the user must set a new password first: sign in once in a browser on the OTA portal '
+    'and set a new password';
+
+String _error(HttpAnswer a) {
+  try {
+    final j = jsonDecode(utf8.decode(a.body, allowMalformed: true));
+    if (j is Map && j['error'] != null) return '${j['error']}';
+  } catch (_) {}
+  return '';
+}
+
+/// A signed-in session. Use it as the transport of the API calls: it adds the token.
+class ServerSession implements ApiTransport, HttpTransport {
+  ServerSession(
+    this.http, {
+    required String root,
+    required this.user,
+    required this.password,
+    this.userAgent = 'SnatchPark-Hardware-Tools',
+  }) : root = serverRoot(root);
+
+  final ApiTransport http;
+  final String root;
+  final String user;
+  final String password;
+  final String userAgent;
+  String? _token;
+
+  bool get signedIn => _token != null;
+
+  /// POST /api/auth/login. Throws [SignInError].
+  Future<void> signIn() async {
+    _token = null;
+    if (user.trim().isEmpty || password.isEmpty) {
+      throw SignInError('no user name or password (Server Settings)');
+    }
+    final a = await http.send(
+      'POST',
+      Uri.parse('$root/api/auth/login'),
+      {
+        'Content-Type': 'application/json',
+        'X-SP-Request': '1',
+        'Accept': 'application/json',
+        'User-Agent': userAgent,
+      },
+      utf8.encode(jsonEncode({'username': user.trim(), 'password': password})),
+    );
+    final detail = _error(a);
+    if (a.status != 200) {
+      final msg = switch (a.status) {
+        401 => 'user name or password is wrong, or the user is not active',
+        403 when detail.toLowerCase().contains('password change') =>
+          passwordChangeText,
+        429 => 'too many failed sign-ins. Wait 15 minutes',
+        _ => 'server error',
+      };
+      throw SignInError(
+        'Sign-in failed: HTTP ${a.status}: $msg'
+        '${detail.isNotEmpty && a.status != 403 ? ' ($detail)' : ''}',
+        a.status,
+      );
+    }
+    try {
+      final j = jsonDecode(utf8.decode(a.body, allowMalformed: true));
+      if (j is Map &&
+          j['user'] is Map &&
+          j['user']['must_change_password'] == true) {
+        throw SignInError('Sign-in failed: $passwordChangeText', 403);
+      }
+    } on FormatException {
+      // The token is in the cookie. The body is not needed.
+    }
+    final m = RegExp(r'(?:^|[;,\s])sp_session=([^;,\s]+)')
+        .firstMatch(a.headers['set-cookie'] ?? '');
+    if (m == null) {
+      throw SignInError('Sign-in failed: the server sent no session token');
+    }
+    _token = m.group(1);
+  }
+
+  Future<HttpAnswer> _send(
+    String method,
+    Uri url,
+    Map<String, String> headers,
+    List<int>? body,
+  ) => http.send(method, url, {
+    ...headers,
+    'Authorization': 'Bearer $_token',
+  }, body);
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
+    if (_token == null) {
+      await signIn();
+      return _send(method, url, headers, body);
+    }
+    final a = await _send(method, url, headers, body);
+    if (a.status != 401) return a;
+    await signIn(); // the session ended: sign in again, repeat once
+    return _send(method, url, headers, body);
+  }
+
+  @override
+  Future<HttpAnswer> get(Uri url, Map<String, String> headers) =>
+      send('GET', url, headers);
+
+  /// POST /api/auth/logout. Errors are ignored.
+  Future<void> signOut() async {
+    if (_token == null) return;
+    try {
+      await _send('POST', Uri.parse('$root/api/auth/logout'), {
+        'User-Agent': userAgent,
+      }, null);
+    } catch (_) {}
+    _token = null;
+  }
+}

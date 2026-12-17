@@ -145,15 +145,24 @@ class FlasherState extends ChangeNotifier {
   CliProgrammer? _programmer;
 
   String get serverUrl => serverBase(prefs.getString('server/url') ?? '');
-  String get apiKey => prefs.getString('server/key') ?? '';
 
-  Future<void> setServer(String url, String key) async {
+  /// OTA portal user account (server v2.0.0-rc.11: no API keys). The password is saved only
+  /// when "Remember password" is on.
+  String get serverUser => prefs.getString('server/user') ?? '';
+  String get serverPassword => prefs.getString('server/password') ?? '';
+
+  /// [password] null: not saved (asked at each download).
+  Future<void> setServer(String url, String user, String? password) async {
     await prefs.setString('server/url', url.trim());
-    if (key.isEmpty) {
-      await prefs.remove('server/key');
+    await prefs.setString('server/user', user.trim());
+    if (password == null || password.isEmpty) {
+      await prefs.remove('server/password');
     } else {
-      await prefs.setString('server/key', key);
+      await prefs.setString('server/password', password);
     }
+    await prefs.remove(
+      'server/key',
+    ); // old flasher API key (before v1.1.0-rc31)
     notifyListeners();
   }
 
@@ -572,7 +581,7 @@ class FlasherState extends ChangeNotifier {
     _end(ok);
   }
 
-  Future<void> downloadFirmwares(String key) async {
+  Future<void> downloadFirmwares(String user, String password) async {
     busy = true;
     bar.value = (0, '');
     logLines
@@ -581,14 +590,22 @@ class FlasherState extends ChangeNotifier {
         'Download firmwares and internal configs from $serverUrl to the firmware store',
       );
     notifyListeners();
-    final http = IoHttpTransport();
+    // Sign in with the user account. The token stays in memory; sign out at the end.
+    final http = ServerSession(
+      IoHttpTransport(),
+      root: serverUrl,
+      user: user,
+      password: password,
+      userAgent: downloadUserAgent,
+    );
     void step(int n, int t) => bar.value = (t == 0 ? 0 : n / t, '');
 
     String? error;
     try {
+      await http.signIn();
+      log('Signed in as ${user.trim()}.');
       final r = await downloadAll(
         http,
-        key,
         EncryptedDirectoryStore(fwDir),
         base: serverUrl,
         log: log,
@@ -599,7 +616,6 @@ class FlasherState extends ChangeNotifier {
       );
       final c = await downloadConfigs(
         http,
-        key,
         EncryptedDirectoryStore(configDir),
         base: serverUrl,
         log: log,
@@ -610,14 +626,17 @@ class FlasherState extends ChangeNotifier {
       );
       final failed = r.failed + c.failed;
       if (failed > 0) error = '$failed file(s) failed';
-    } on DownloadError catch (e) {
+    } on SignInError catch (e) {
       error = e.message;
       if (e.status == 401) {
-        await prefs.remove('server/key'); // wrong or deleted key: ask again
+        await prefs.remove('server/password'); // wrong password: ask again
       }
+    } on DownloadError catch (e) {
+      error = e.message;
     } catch (e) {
       error = '$e';
     }
+    await http.signOut();
     if (error != null) {
       log('FAIL  Download: $error');
       status = 'Download failed';

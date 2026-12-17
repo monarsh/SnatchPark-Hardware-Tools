@@ -13,24 +13,40 @@ import 'src/flasher/flash_flow.dart';
 import 'src/flasher/flash_map.dart';
 import 'src/flasher/firmware_file.dart';
 import 'src/flasher/firmware_store.dart';
+import 'src/server_session.dart';
 
-class IoHttpTransport implements HttpTransport {
+/// HTTP over dart:io HttpClient: GET for the downloads, any method for the sign-in
+/// ([ServerSession] uses it as its [ApiTransport]).
+class IoHttpTransport implements HttpTransport, ApiTransport {
   IoHttpTransport({this.timeout = const Duration(seconds: 120)});
   final Duration timeout;
 
   @override
-  Future<HttpAnswer> get(Uri url, Map<String, String> headers) async {
+  Future<HttpAnswer> get(Uri url, Map<String, String> headers) =>
+      send('GET', url, headers);
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
     final client = HttpClient()..connectionTimeout = timeout;
     try {
-      final req = await client.getUrl(url).timeout(timeout);
+      final req = await client.openUrl(method, url).timeout(timeout);
       headers.forEach(req.headers.set);
+      if (body != null) {
+        req.contentLength = body.length;
+        req.add(body);
+      }
       final res = await req.close().timeout(timeout);
-      final body = await res
+      final bytes = await res
           .fold<BytesBuilder>(BytesBuilder(copy: false), (b, d) => b..add(d))
           .timeout(timeout);
       final h = <String, String>{};
       res.headers.forEach((k, v) => h[k.toLowerCase()] = v.join(','));
-      return HttpAnswer(res.statusCode, h, body.takeBytes());
+      return HttpAnswer(res.statusCode, h, bytes.takeBytes());
     } on TimeoutException {
       throw DownloadError('the server did not answer in time');
     } on SocketException catch (e) {
