@@ -86,6 +86,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   with an atlassian registered email" for every file -> the user must set BITBUCKET_USER to the
   Atlassian account email. After that: rerun the release job of the newest tag.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc35".
+  Bitbucket upload WORKS (2026-12-17 12:22, rerun of the rc35 release job after the user set
+  BITBUCKET_USER to the Atlassian email): 9 files OK. Every new tag uploads by itself now.
+  rc34 and rc35 are published on GitHub. rc33 and rc34 files are not on Bitbucket (their upload
+  ran with the old secret); rerun their release job only if the user asks.
 - `v1.1.0-rc34` (2026-12-17, user: "server url textbox is empty for flasher but for config
   generator got https://fware.snatchpark.com/mbfirmware"): Flasher `_account` shows
   `s.serverUrl`; `setServer` saves `serverBase(url)` (the sign-in dialog passed '' when no URL was
