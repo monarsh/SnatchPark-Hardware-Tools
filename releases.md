@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc24 (2026-12-17)
+- Config Generator (Windows, Linux): a work folder saved by an older version (its program folder,
+  for example `SnatchPark_Mainboard_Config_Generator-v0.3.0-rc5`) is not used. The program uses its
+  own folder. A folder you selected without the program in it (for example in Documents) stays.
+- Load CSV, Save CSV, Add config files and Export ZIP open in the work folder.
+
 ## v1.1.0-rc23 (2026-12-16)
 - Flasher package files are renamed: `SnatchPark_Mainboard_Flasher-<tag>-<platform>` (was
   `SnatchPark_Mainboard_Flasher_Flutter-...`). The program, its settings and the firmware store do

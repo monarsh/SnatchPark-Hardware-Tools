@@ -9,9 +9,11 @@ import 'workspace.dart';
 Future<List<(String, List<int>)>> pickFilesWithBytes(
   List<String> extensions, {
   String? title,
+  String? folder,
 }) async {
   final files = await FilePicker.pickFiles(
     dialogTitle: title,
+    initialDirectory: folder,
     type: FileType.custom,
     allowedExtensions: extensions,
   );
@@ -23,14 +25,16 @@ Future<bool> saveBytes(
   BuildContext context,
   String fileName,
   List<int> bytes,
-  String mime,
-) async {
+  String mime, {
+  String? folder,
+}) async {
   try {
     final uri = await FilePicker.saveFile(
       fileName: fileName,
       bytes: Uint8List.fromList(bytes),
       mimeType: mime,
       dialogTitle: 'Save $fileName',
+      initialDirectory: folder,
     );
     return uri != null;
   } catch (e) {

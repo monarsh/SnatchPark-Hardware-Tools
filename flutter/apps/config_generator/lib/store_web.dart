@@ -14,6 +14,9 @@ class WebStore implements Store {
   final _outputs = <String, List<int>>{};
 
   @override
+  String? get dialogFolder => null;
+
+  @override
   String get location => 'Browser (use Export ZIP to save the files)';
 
   @override

@@ -1,7 +1,9 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:configgenerator/main.dart';
 import 'package:configgenerator/store.dart';
+import 'package:configgenerator/store_io.dart' show isOtherProgramFolder;
 import 'package:configgenerator/workspace.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,8 @@ class MemoryStore implements Store {
   final outputs = <String, List<int>>{};
   @override
   String get location => 'memory';
+  @override
+  String? get dialogFolder => null;
   @override
   bool get canChooseFolder => false;
   @override
@@ -33,6 +37,22 @@ const csv = 'Pole ID,System\r\n2016,anpr\r\n2018,gated\r\n';
 
 void main() {
   defaultCsvTests();
+  test('a saved folder of an older version is not used', () {
+    final root = Directory.systemTemp.createTempSync('cg');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final sep = Platform.pathSeparator;
+    final old = Directory('${root.path}${sep}Gen-v0.3.0-rc5')..createSync();
+    final now = Directory('${root.path}${sep}Gen-v1.1.0-rc24')..createSync();
+    final docs = Directory('${root.path}${sep}Documents')..createSync();
+    const name = 'SnatchPark_Mainboard_Config_Generator';
+    File('${old.path}$sep$name').writeAsStringSync('x');
+    File('${now.path}$sep$name').writeAsStringSync('x');
+    final exe = '${now.path}$sep$name';
+    expect(isOtherProgramFolder(old.path, exe), isTrue);
+    expect(isOtherProgramFolder(now.path, exe), isFalse);
+    expect(isOtherProgramFolder('${now.path}$sep', exe), isFalse);
+    expect(isOtherProgramFolder(docs.path, exe), isFalse);
+  });
   test('generate config files, then HEX', () async {
     final store = MemoryStore()..csv = csv;
     final ws = Workspace(store);

@@ -43,7 +43,11 @@ class _SdCardTabState extends State<SdCardTab> {
   }
 
   Future<void> _loadCsv() async {
-    final files = await pickFilesWithBytes(['csv'], title: 'Load CSV');
+    final files = await pickFilesWithBytes(
+      ['csv'],
+      title: 'Load CSV',
+      folder: ws.store.dialogFolder,
+    );
     if (files.isEmpty) return;
     ws.importCsv(files.first.$2);
     setState(() => selected = ws.poles.isEmpty ? null : ws.poles.first);
@@ -62,6 +66,7 @@ class _SdCardTabState extends State<SdCardTab> {
       'list.csv',
       utf8.encode(ws.exportCsv()),
       'text/csv',
+      folder: ws.store.dialogFolder,
     );
   }
 

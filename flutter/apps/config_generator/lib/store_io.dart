@@ -37,10 +37,35 @@ Future<bool> _writable(String folder) async {
 Future<Store> createStore() async {
   final prefs = await SharedPreferences.getInstance();
   var folder = prefs.getString(_folderKey);
+  if (folder != null &&
+      _desktop &&
+      isOtherProgramFolder(folder, Platform.resolvedExecutable)) {
+    // A saved folder with the program in it is the folder of another (older) version: use the
+    // folder of this version. A folder without the program (for example Documents) stays.
+    folder = null;
+    await prefs.remove(_folderKey);
+  }
   if (folder == null || !await _writable(folder)) {
     folder = await _defaultFolder();
   }
   return IoStore(prefs, folder);
+}
+
+/// True if [folder] is not the folder of [exe] but has a program with the same file name.
+bool isOtherProgramFolder(String folder, String exe) {
+  final exeFile = File(exe);
+  final sep = Platform.pathSeparator;
+  String norm(String p) {
+    var t = p.replaceAll('\\', '/');
+    while (t.length > 1 && t.endsWith('/')) {
+      t = t.substring(0, t.length - 1);
+    }
+    return Platform.isWindows ? t.toLowerCase() : t;
+  }
+
+  if (norm(folder) == norm(exeFile.parent.path)) return false;
+  final name = exeFile.uri.pathSegments.last;
+  return File('$folder$sep$name').existsSync();
 }
 
 class IoStore implements Store {
@@ -56,6 +81,9 @@ class IoStore implements Store {
 
   @override
   String get location => _folder;
+
+  @override
+  String? get dialogFolder => _desktop ? _folder : null;
 
   /// Desktop and Android: the user can select the folder for list.csv and Config_Files.
   @override

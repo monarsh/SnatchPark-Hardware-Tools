@@ -28,7 +28,11 @@ class _InternalTabState extends State<InternalTab> {
   }
 
   Future<void> _add() async {
-    final files = await pickFilesWithBytes(['txt'], title: 'Add config files');
+    final files = await pickFilesWithBytes(
+      ['txt'],
+      title: 'Add config files',
+      folder: ws.store.dialogFolder,
+    );
     for (final (name, bytes) in files) {
       ws.addConfigFile(name, bytes);
     }

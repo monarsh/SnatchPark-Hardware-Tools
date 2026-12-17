@@ -16,6 +16,9 @@ abstract class Store {
   /// Text for the UI, for example the folder path.
   String get location;
 
+  /// Desktop: the start folder of the Load and Save dialogs (the work folder). Other: null.
+  String? get dialogFolder;
+
   /// True on desktop: the user can select another work folder.
   bool get canChooseFolder;
 

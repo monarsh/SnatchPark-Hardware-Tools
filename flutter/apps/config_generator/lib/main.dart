@@ -94,6 +94,7 @@ class _HomePageState extends State<HomePage>
         'SnatchPark_Config_Files.zip',
         bytes,
         'application/zip',
+        folder: ws.store.dialogFolder,
       );
       if (ok && context.mounted) {
         showMessage(context, 'ZIP saved: list.csv + Config_Files');

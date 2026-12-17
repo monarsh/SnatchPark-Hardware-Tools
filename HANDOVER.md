@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc23` (2026-12-16, user: "rename flasher app from SnatchPark_Mainboard_Flasher_Flutter to
+- Latest: `v1.1.0-rc24` (2026-12-17, user: "config generator use wrong directory for load and save csv. it
+  went to SnatchPark_Mainboard_Config_Generator-v0.3.0-rc5 directory"): causes: prefs `workFolder`
+  (saved by Choose Folder in an old version) was kept; the file dialogs had no start folder (Windows
+  opens the last used folder). Fix: `isOtherProgramFolder` in `store_io.dart` (saved folder with the
+  program file in it, not this program folder -> removed, default = this program folder);
+  `Store.dialogFolder` (desktop: work folder) is `initialDirectory` of Load CSV, Save CSV, Add
+  config files, Export ZIP. Test "a saved folder of an older version is not used".
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc24".
+- `v1.1.0-rc23` (2026-12-16, user: "rename flasher app from SnatchPark_Mainboard_Flasher_Flutter to
   SnatchPark_Mainboard_Flasher"): `PKG_BASE` in `build.yml` and the release notes (sections
   "Flasher (desktop)", "Flasher (Android)"). Program names, app id and store unchanged.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc23". Tag run 49788483499: all passed.
