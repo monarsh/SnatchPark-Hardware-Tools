@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc26 (2026-12-17)
+- Build: after the GitHub release is published, CI copies its files to Bitbucket Downloads
+  (bitbucket.org/bayzlinkapplication/hardwaretools/downloads). It needs the GitHub secret
+  `BITBUCKET_TOKEN` (Bitbucket repository access token, "Repositories: Write"). Without it, CI
+  shows a warning and uploads nothing.
+
 ## v1.1.0-rc25 (2026-12-17)
 - Build: macOS packages are back. Flasher: `-macOS-AppleSilicon` and `-macOS-Intel`. Config
   Generator: new `-macOS.zip` (universal app). Both are not signed by Apple and not tested on a Mac.

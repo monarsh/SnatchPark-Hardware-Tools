@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc25` (2026-12-17, user: "add back macos build for config generator and flasher"): the 2
+- Latest: `v1.1.0-rc26` (2026-12-17, user: "possible to push successful build to bitbucket?" then "Upload in
+  GitHub CI"): `build.yml` job `release`, step "Upload to Bitbucket Downloads" after Publish:
+  `gh release download`, then `curl -F files=@...` to api.bitbucket.org downloads with
+  `Authorization: Bearer $BITBUCKET_TOKEN` (3 tries per file). No secret: warning, exit 0. The
+  session's own Bitbucket credential (git, bitbucket.org) gets 401 on the API, so it cannot upload.
+  User must add the GitHub secret `BITBUCKET_TOKEN`; then rerun the release job of the newest tag
+  to test. Files are not deleted on Bitbucket (about 0.5 GB per release: watch the storage).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc26".
+- `v1.1.0-rc25` (2026-12-17, user: "add back macos build for config generator and flasher"): the 2
   Flasher macOS matrix entries are on again; new entry `config_generator` / `macos` (macos-15,
   package `-macOS.zip`, universal .app). Config Generator `store_io.dart`: `programPath`/`programFolder`
   (macOS: the folder of the .app); `isOtherProgramFolder` also finds an old .app. Release notes:
