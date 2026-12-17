@@ -4,7 +4,9 @@
 ///
 ///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON user name and password)
 ///     -> token in the `Set-Cookie: sp_session=<token>` header
-///   every call: `Authorization: Bearer <token>`; on 401 sign in again and repeat the call once
+///   every call: `Authorization: Bearer <token>`; on 401 "Not authenticated" sign in again and
+///   repeat the call once; on 401 "Signed in elsewhere" stop (server v2.0.0-rc.12: one user, one
+///   session; a new sign-in would end the other session)
 ///   POST `<root>/api/auth/logout` at the end
 ///
 /// The token stays in memory only. Pure Dart: the app gives the HTTP transport.
@@ -46,6 +48,18 @@ class SignInError implements Exception {
 const passwordChangeText =
     'the user must set a new password first: sign in once in a browser on the OTA portal '
     'and set a new password';
+
+/// Text for the server error 401 "Signed in elsewhere".
+const signedInElsewhereText =
+    'this user signed in somewhere else (browser or another program), so this session ended. '
+    'A user has one session at a time: use one OTA portal user for each program';
+
+/// True for the 401 answer "Signed in elsewhere" (do not sign in again).
+bool isSignedInElsewhere(int status, String error) =>
+    status == 401 && error.toLowerCase().contains('signed in elsewhere');
+
+/// The `error` text of a JSON error answer ('' if none).
+String errorText(HttpAnswer a) => _error(a);
 
 String _error(HttpAnswer a) {
   try {
@@ -147,6 +161,8 @@ class ServerSession implements ApiTransport, HttpTransport {
     }
     final a = await _send(method, url, headers, body);
     if (a.status != 401) return a;
+    // Signed in elsewhere: stop. A new sign-in would end the other session (FLASHER_API.md 1.4).
+    if (isSignedInElsewhere(a.status, _error(a))) return a;
     await signIn(); // the session ended: sign in again, repeat once
     return _send(method, url, headers, body);
   }

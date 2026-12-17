@@ -18,6 +18,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 
 import '../crc16.dart';
+import '../server_session.dart';
 import 'firmware_file.dart';
 
 /// FLASHER_API.md: production base is /mbfirmware. The old path /firmware answers 308 to it.
@@ -104,7 +105,10 @@ Future<HttpAnswer> _get(HttpTransport http, String url) async {
       final j = jsonDecode(utf8.decode(a.body, allowMalformed: true));
       if (j is Map && j['error'] != null) detail = '${j['error']}';
     } catch (_) {}
-    final msg = httpMessages[a.status] ?? 'server error';
+    final msg = isSignedInElsewhere(a.status, detail)
+        ? signedInElsewhereText
+        : httpMessages[a.status] ?? 'server error';
+    if (msg == signedInElsewhereText) detail = '';
     throw DownloadError(
       'HTTP ${a.status}: $msg${detail.isNotEmpty ? ' ($detail)' : ''}',
       a.status,

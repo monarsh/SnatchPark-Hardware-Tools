@@ -14,8 +14,11 @@ Gated/ANPR and Baylock configs on the OTA portal (`CONFIGS_API.md` in
 monarsh/Mainboard-OTA-Firmware). Both tabs have Fetch from Server and Push to Server (server type
 `gated` or `baylock`).
 - Sign-in: OTA portal user account (admin or operator; no API keys since server v2.0.0-rc.11).
-  An admin makes the user (Users > Add user). Sign in once in a browser and set a new password.
-  Each Fetch or Push signs in, does the calls and signs out. On 401 it signs in again one time.
+  An admin makes the user (Users > Add user); a new user needs no password change. One user has
+  one session (server v2.0.0-rc.12): a sign-in somewhere else ends this one ("Signed in
+  elsewhere"), so use a user only for the Config Generator. Each Fetch or Push signs in, does the
+  calls and signs out. On 401 "Not authenticated" it signs in again one time; on 401 "Signed in
+  elsewhere" it stops.
 - Server Settings (server button at the top): server URL (default
   `https://fware.snatchpark.com/mbfirmware`), user name, password, "Remember password on this
   device" (saved in the app settings, plain text). No saved password: Fetch or Push asks for it.

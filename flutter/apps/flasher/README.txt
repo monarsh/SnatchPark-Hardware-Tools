@@ -93,9 +93,11 @@ Each config is checked with its CRC16.
 Sign-in: the Flasher signs in with an OTA portal user account (no API keys since
 the server v2.0.0-rc.11). The first time, it asks for the user name and password.
   - An admin makes the user on the OTA portal: Users > Add user, role operator.
-    Make one user for each flasher PC or phone. Do not use a person's account.
-  - Sign in once in a browser as that user and set a new password. Before that,
-    the download fails with "the user must set a new password first".
+    A new user can be used at once (no password change).
+  - One user, one session: when the same user signs in somewhere else (browser,
+    another flasher or the Config Generator), the download stops with "this user
+    signed in somewhere else". So make one user for each flasher PC or phone, and
+    do not use a person's account.
   - "Remember password on this computer" saves the password in the program
     settings (plain text). Without it, the Flasher asks at each download.
   - A wrong password is not saved: the next download asks again.

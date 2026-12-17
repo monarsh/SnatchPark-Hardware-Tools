@@ -205,10 +205,14 @@ class ConfigsApi {
       json = null;
     }
     if (a.status >= 400) {
-      final detail = json is Map && json['error'] != null
+      var detail = json is Map && json['error'] != null
           ? '${json['error']}'
           : '';
-      final msg = _messages[a.status] ?? 'server error';
+      var msg = _messages[a.status] ?? 'server error';
+      if (isSignedInElsewhere(a.status, detail)) {
+        msg = signedInElsewhereText;
+        detail = '';
+      }
       throw ConfigsApiError(
         'HTTP ${a.status}: $msg${detail.isNotEmpty ? ' ($detail)' : ''}',
         a.status,

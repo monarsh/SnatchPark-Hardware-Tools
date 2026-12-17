@@ -88,11 +88,18 @@ def _get(url, key, timeout=120):
         except Exception:
             detail = ""
         msg = HTTP_MESSAGES.get(e.code, "server error")
+        if e.code == 401 and "signed in elsewhere" in str(detail).lower():
+            # Server v2.0.0-rc.12: one user, one session. Do not sign in again.
+            msg, detail = SIGNED_IN_ELSEWHERE, ""
         raise DownloadError(f"HTTP {e.code}: {msg}" + (f" ({detail})" if detail else ""), e.code) from None
     except urllib.error.URLError as e:
         raise DownloadError(f"cannot connect to {urllib.parse.urlsplit(url).netloc}: {e.reason}") from None
     except TimeoutError:
         raise DownloadError("the server did not answer in time") from None
+
+
+SIGNED_IN_ELSEWHERE = ("this user signed in somewhere else (browser or another program), so this "
+                       "session ended. Use one OTA portal user for each program")
 
 
 def sign_in(user, password, base=BASE_URL, timeout=60):

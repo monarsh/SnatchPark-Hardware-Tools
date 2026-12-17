@@ -97,6 +97,42 @@ void main() {
     expect(s.logins, 3);
   });
 
+  test('401 Signed in elsewhere: no new sign-in, clear message', () async {
+    final s = FakeAuthServer();
+    final session = ServerSession(s, root: '', user: 'u', password: 'p');
+    await session.signIn();
+    final elsewhere = _Elsewhere(s);
+    final x = ServerSession(elsewhere, root: '', user: 'u', password: 'p');
+    await x.signIn();
+    final a = await x.get(
+      Uri.parse('$defaultFirmwareUrl/api/flasher/firmwares'),
+      {},
+    );
+    expect(a.status, 401);
+    expect(s.logins, 2); // no third sign-in
+    expect(
+      () => listFirmwares(x),
+      throwsA(
+        isA<DownloadError>().having(
+          (e) => e.message,
+          'message',
+          'HTTP 401: $signedInElsewhereText',
+        ),
+      ),
+    );
+    expect(
+      () => ConfigsApi(x).fetch(),
+      throwsA(
+        isA<ConfigsApiError>().having(
+          (e) => e.message,
+          'message',
+          contains('signed in somewhere else'),
+        ),
+      ),
+    );
+    expect(s.logins, 2);
+  });
+
   test('sign-in errors', () async {
     Future<SignInError> err(HttpAnswer login, {String password = 'p'}) async {
       final s = FakeAuthServer()..loginAnswer = login;
@@ -163,4 +199,23 @@ void main() {
     expect(got['11']!.containsKey('begate_domain'), isFalse);
     expect(serverFieldsOf(baylockSchema).length, 16);
   });
+}
+
+/// Every call after the sign-in gets 401 "Signed in elsewhere".
+class _Elsewhere implements ApiTransport {
+  _Elsewhere(this.inner);
+  final FakeAuthServer inner;
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
+    if (url.path.endsWith('/api/auth/login')) {
+      return inner.send(method, url, headers, body);
+    }
+    return jsonAnswer(401, {'error': 'Signed in elsewhere'});
+  }
 }

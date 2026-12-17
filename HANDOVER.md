@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc32` (2026-12-17, user: "list.csv still use rc3 directory"): `store_io.dart`
+- Latest: `v1.1.0-rc33` (2026-12-17, user: "config and flasher api have been changed. check";
+  Mainboard-OTA-Firmware a18008f v2.0.0-rc.12 "one user, one session"): `ServerSession.send` does
+  not sign in again on 401 `Signed in elsewhere` (`isSignedInElsewhere`); `firmware_download.dart`
+  and `configs_api.dart` show `signedInElsewhereText`. Python `SIGNED_IN_ELSEWHERE`. README texts:
+  no password change for a new user, one user per program. Tests: core 150.
+  rc31 published 2026-12-17 (9 files). User said (rc32): the folder was
+  `SnatchPark_Mainboard_Config_Generator-v0.3.0-rc5` (old program name, fixed in rc32).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc33".
+- `v1.1.0-rc32` (2026-12-17, user: "list.csv still use rc3 directory"): `store_io.dart`
   `isOldWorkFolder(folder, exe)` replaces the check in `createStore`: drop the saved `workFolder`
   if it does not exist (before, `_writable` made a deleted folder again), has a program of any
   version name (`_programNames`, v0.3.0-rc4/rc5 used `SnatchPark_Config_Generator`), or a path

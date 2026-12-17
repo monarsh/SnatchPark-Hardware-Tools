@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc33 (2026-12-17)
+- Flasher and Config Generator: OTA server v2.0.0-rc.12 (one user, one session). When the same
+  user signs in somewhere else, the server ends this session with 401 "Signed in elsewhere". The
+  programs then stop and show "this user signed in somewhere else (browser or another program)".
+  They do not sign in again, so two programs do not sign each other out. Other 401 answers
+  ("Not authenticated") still sign in again one time. Python `firmware_download.py`: same message.
+- Docs: a new OTA portal user needs no password change. Use one user for each program.
+
 ## v1.1.0-rc32 (2026-12-17)
 - Config Generator (desktop): list.csv no longer opens in the folder of an old version (user:
   "list.csv still use rc3 directory"). A saved work folder is not used when it is gone (the app
