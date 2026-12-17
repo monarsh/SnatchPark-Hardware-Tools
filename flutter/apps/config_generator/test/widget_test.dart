@@ -2,12 +2,15 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:configgenerator/main.dart';
+import 'package:configgenerator/server_sync.dart';
 import 'package:configgenerator/store.dart';
 import 'package:configgenerator/store_io.dart'
     show isOtherProgramFolder, programFolder;
 import 'package:configgenerator/workspace.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snatchpark_core/snatchpark_core.dart';
 
 /// Store in memory for the tests.
 class MemoryStore implements Store {
@@ -34,7 +37,7 @@ class MemoryStore implements Store {
   Future<bool> chooseFolder() async => false;
 }
 
-const csv = 'Pole ID,System\r\n2016,anpr\r\n2018,gated\r\n';
+const csv = 'Mainboard ID,System\r\n2016,anpr\r\n2018,gated\r\n';
 
 void main() {
   defaultCsvTests();
@@ -122,8 +125,8 @@ void main() {
       await tester.pumpWidget(App(ws));
       await tester.pumpAndSettle();
       expect(find.text('SD Card Config'), findsOneWidget);
-      expect(find.text('Pole 2016'), findsOneWidget);
-      await tester.tap(find.text('Pole 2018'));
+      expect(find.text('Mainboard 2016'), findsOneWidget);
+      await tester.tap(find.text('Mainboard 2018'));
       await tester.pumpAndSettle();
       // The editor shows the selected pole.
       expect(
@@ -134,6 +137,68 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     });
+  }
+
+  testWidgets('Fetch from Server and Push to Server buttons', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({'configs/key': 'spc_test'});
+    final server = FakeServer();
+    apiTransportFactory = () => server;
+    addTearDown(() => apiTransportFactory = createApiTransport);
+    final ws = Workspace(MemoryStore());
+    await ws.load();
+    await tester.pumpWidget(App(ws));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Fetch from Server'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mainboard 2006'), findsOneWidget);
+    expect(find.text('Mainboard 2007'), findsOneWidget);
+
+    ws.setValue(ws.rowOf('2006')!, 'Language', 'my');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Push to Server'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change 2006 (language)'), findsOneWidget);
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 of 1 change(s) sent.'), findsOneWidget);
+    expect(server.configs['2006']!['language'], 'my');
+    expect(server.calls.last, 'PUT /gated/2006');
+  });
+}
+
+/// Fake OTA server (Configs API) in memory.
+class FakeServer implements ApiTransport {
+  final configs = <String, Map<String, Object?>>{
+    for (final id in ['2006', '2007'])
+      id: {
+        for (final e in serverFields.entries) e.value: configDefaults[e.key],
+        'mb_id': id,
+      },
+  };
+  final calls = <String>[];
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
+    final path = url.path.replaceFirst('/mbfirmware/api/configs-api', '');
+    calls.add('$method $path');
+    if (method == 'GET') return jsonAnswer(200, configs.values.toList());
+    final data = (jsonDecode(utf8.decode(body!)) as Map)
+        .cast<String, Object?>();
+    if (method == 'PUT') {
+      final c = configs[path.split('/').last]!..addAll(data);
+      return jsonAnswer(200, c);
+    }
+    configs[data['mb_id'] as String] = data;
+    return jsonAnswer(201, data);
   }
 }
 

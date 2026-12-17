@@ -1,12 +1,60 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:snatchpark_core/snatchpark_core.dart';
 
 import 'store.dart';
 
 const _folderKey = 'workFolder';
+
+ApiTransport? createApiTransport() => IoApiTransport();
+
+/// Configs API over dart:io HttpClient.
+class IoApiTransport implements ApiTransport {
+  IoApiTransport({this.timeout = const Duration(seconds: 60)});
+  final Duration timeout;
+
+  @override
+  Future<HttpAnswer> send(
+    String method,
+    Uri url,
+    Map<String, String> headers, [
+    List<int>? body,
+  ]) async {
+    final client = HttpClient()..connectionTimeout = timeout;
+    try {
+      final req = await client.openUrl(method, url).timeout(timeout);
+      headers.forEach(req.headers.set);
+      if (body != null) {
+        req.contentLength = body.length;
+        req.add(body);
+      }
+      final res = await req.close().timeout(timeout);
+      final bytes = await res
+          .fold<BytesBuilder>(BytesBuilder(copy: false), (b, d) => b..add(d))
+          .timeout(timeout);
+      final h = <String, String>{};
+      res.headers.forEach((k, v) => h[k.toLowerCase()] = v.join(','));
+      return HttpAnswer(res.statusCode, h, bytes.takeBytes());
+    } on TimeoutException {
+      throw ConfigsApiError('the server did not answer in time');
+    } on SocketException catch (e) {
+      throw ConfigsApiError(
+        'cannot connect to ${url.authority}: ${e.osError?.message ?? e.message}',
+      );
+    } on HandshakeException catch (e) {
+      throw ConfigsApiError('cannot connect to ${url.authority}: ${e.message}');
+    } on HttpException catch (e) {
+      throw ConfigsApiError('cannot connect to ${url.authority}: ${e.message}');
+    } finally {
+      client.close(force: true);
+    }
+  }
+}
 
 bool get _desktop => Platform.isWindows || Platform.isLinux || Platform.isMacOS;
 

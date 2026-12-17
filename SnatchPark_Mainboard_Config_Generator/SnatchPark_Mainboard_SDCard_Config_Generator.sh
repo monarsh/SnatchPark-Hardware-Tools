@@ -1,13 +1,13 @@
 #!/bin/bash
 #
-# Makes config-<PoleID>.txt files (CRLF) from a pole list CSV.
+# Makes config-<MainboardID>.txt files (CRLF) from a mainboard list CSV.
 # Output is the same as the GUI "SD Card Config" tab.
 #
 # Usage: ./SnatchPark_Mainboard_SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]
 #   -y      Do not ask "Continue?" and do not wait for enter at the end.
 #   -x      Also make InternalConfig-<ID>.hex for each new config (runs the Internal script).
 #   -o DIR  Output folder. Default: Config_Files
-#   CSV     Pole list. Default: list.csv (current folder, then script folder)
+#   CSV     Mainboard list. Default: list.csv (current folder, then script folder)
 #
 # CSV format is the same as list.csv. Columns are found by header name,
 # so the column order can change. The header can start with "#".
@@ -53,7 +53,7 @@ pause_exit() {
 
 # Column names and default values. The order is the same as list.csv.
 HEADERS=(
-	"Pole ID" "UDP Port Type" "Language" "System"
+	"Mainboard ID" "UDP Port Type" "Language" "System"
 	"Controller Location" "Controller Image Location"
 	"DHCP Enabled" "IP Address" "Subnet Mask" "Default Gateway"
 	"Primary DNS" "Begate Domain" "Controller Domain"
@@ -62,7 +62,7 @@ HEADERS=(
 	"Controller Image TCP Port" "Firmware TCP Port" "Gated Log TCP Port"
 )
 declare -A DEFAULT=(
-	["Pole ID"]="" ["UDP Port Type"]="A" ["Language"]="en" ["System"]="anpr"
+	["Mainboard ID"]="" ["UDP Port Type"]="A" ["Language"]="en" ["System"]="anpr"
 	["Controller Location"]="local" ["Controller Image Location"]="none"
 	["DHCP Enabled"]="1" ["IP Address"]="0.0.0.0" ["Subnet Mask"]="0.0.0.0"
 	["Default Gateway"]="0.0.0.0" ["Primary DNS"]="0.0.0.0"
@@ -77,12 +77,13 @@ declare -A DEFAULT=(
 )
 # Old (v4.0) column names -> current names.
 declare -A ALIAS=(
+	["Pole ID"]="Mainboard ID"
 	["Master Domain"]="Begate Domain"
 	["Master TCP Port"]="Begate TCP Port"
 )
 # Config key order is the same as the GUI and the v5.0 script.
 KEYS=(
-	"LANGUAGE:Language" "SYSTEM:System" "ID:Pole ID" "UDP_PORT_TYPE:UDP Port Type"
+	"LANGUAGE:Language" "SYSTEM:System" "ID:Mainboard ID" "UDP_PORT_TYPE:UDP Port Type"
 	"DHCP_ENABLED:DHCP Enabled" "IP_ADDRESS:IP Address" "SUBNET_MASK:Subnet Mask"
 	"DEFAULT_GATEWAY:Default Gateway" "PRIMARY_DNS:Primary DNS"
 	"BEGATE_TCP_PORT:Begate TCP Port" "CONTROLLER_TCP_PORT:Controller TCP Port"
@@ -112,7 +113,7 @@ trim() {
 check_value() {
 	local name=$1 val=$2 c
 	case $name in
-		"Pole ID")
+		"Mainboard ID")
 			[[ $val =~ ^[0-9]+$ ]] || { echo "not a number"; return; } ;;
 		"IP Address" | "Subnet Mask" | "Default Gateway" | "Primary DNS")
 			[[ $val =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || { echo "not an IP address"; return; }
@@ -155,10 +156,10 @@ else
 	LIST=$SCRIPT_DIR/list.csv
 fi
 if [ ! -f "$LIST" ]; then
-	printf "   Pole list not found: %s\n\n" "$LIST"
+	printf "   Mainboard list not found: %s\n\n" "$LIST"
 	pause_exit 1
 fi
-printf "   Pole list: %s\n\n" "$LIST"
+printf "   Mainboard list: %s\n\n" "$LIST"
 
 mkdir -p "$OUT_DIR" || { printf "   Cannot make folder %s\n\n" "$OUT_DIR"; pause_exit 1; }
 
@@ -183,9 +184,10 @@ while IFS= read -r line || [ -n "$line" ]; do
 		cols[i]=$v
 	done
 
-	# Header row: "Pole ID,..." or "#Pole ID,...".
+	# Header row: "Mainboard ID,..." or "#Mainboard ID,..." (old files: "Pole ID").
 	first=$(trim "${cols[0]#\#}")
-	if [ "$first" == "Pole ID" ]; then
+	[ -n "${ALIAS[$first]}" ] && first=${ALIAS[$first]}
+	if [ "$first" == "Mainboard ID" ]; then
 		MAP=()
 		unknown=()
 		for c in "${cols[@]}"; do
@@ -218,21 +220,21 @@ while IFS= read -r line || [ -n "$line" ]; do
 		[ -n "$h" ] && val[$h]=${cols[i]}
 	done
 
-	id=${val["Pole ID"]}
+	id=${val["Mainboard ID"]}
 	if [ -z "$id" ]; then
-		printf "   SKIP  Line %d: no Pole ID\n" $line_no
+		printf "   SKIP  Line %d: no Mainboard ID\n" $line_no
 		continue
 	fi
 
 	for h in "${HEADERS[@]}"; do
 		problem=$(check_value "$h" "${val[$h]}")
 		if [ -n "$problem" ]; then
-			printf "   WARN  Pole %s: %s \"%s\" is %s\n" "$id" "$h" "${val[$h]}" "$problem"
+			printf "   WARN  Mainboard %s: %s \"%s\" is %s\n" "$id" "$h" "${val[$h]}" "$problem"
 			warn=$((warn + 1))
 		fi
 	done
 	if [ -n "${SEEN[$id]}" ]; then
-		printf "   WARN  Pole %s: also on line %s. The file is overwritten.\n" "$id" "${SEEN[$id]}"
+		printf "   WARN  Mainboard %s: also on line %s. The file is overwritten.\n" "$id" "${SEEN[$id]}"
 		warn=$((warn + 1))
 	fi
 	SEEN[$id]=$line_no
@@ -245,11 +247,11 @@ while IFS= read -r line || [ -n "$line" ]; do
 			[ "$key" == "UDP_PORT_TYPE" ] && v=${v,,}
 			printf "%s=%s\r\n" "$key" "$v"
 		done
-	} >"$out" || { printf "   FAIL  Pole %s: cannot write %s\n" "$id" "$out"; fail=$((fail + 1)); continue; }
+	} >"$out" || { printf "   FAIL  Mainboard %s: cannot write %s\n" "$id" "$out"; fail=$((fail + 1)); continue; }
 
 	WRITTEN+=("$out")
 	no=$((no + 1))
-	printf "   Task %d: Generating config file for Pole ID %s ... Done.\n" $no "$id"
+	printf "   Task %d: Generating config file for Mainboard ID %s ... Done.\n" $no "$id"
 done <"$LIST"
 
 printf "\n\n   Tasks done. %d config files were generated, %d failed, %d warnings. Output: %s\n\n" $no $fail $warn "$OUT_DIR"

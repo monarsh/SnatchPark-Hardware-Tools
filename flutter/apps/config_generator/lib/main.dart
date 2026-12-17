@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'internal_tab.dart';
 import 'sdcard_tab.dart';
 import 'store.dart';
+import 'server_sync.dart';
 import 'ui_util.dart';
 import 'workspace.dart';
 
@@ -152,6 +153,11 @@ class _HomePageState extends State<HomePage>
               onPressed: () => _chooseFolder(context),
             ),
           IconButton(
+            tooltip: 'Server Settings (OTA Configs API)',
+            icon: const Icon(Icons.dns_outlined),
+            onPressed: () => serverSettings(context),
+          ),
+          IconButton(
             tooltip: 'Export ZIP (list.csv + Config_Files)',
             icon: const Icon(Icons.archive_outlined),
             onPressed: () => _exportZip(context),
@@ -180,7 +186,7 @@ class _HomePageState extends State<HomePage>
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               color: Theme.of(context).colorScheme.surfaceContainer,
               child: Text(
-                '${ws.poles.length} poles · ${ws.configFiles.length} config files · ${ws.store.location}',
+                '${ws.poles.length} mainboards · ${ws.configFiles.length} config files · ${ws.store.location}',
                 style: Theme.of(context).textTheme.bodySmall,
                 overflow: TextOverflow.ellipsis,
               ),

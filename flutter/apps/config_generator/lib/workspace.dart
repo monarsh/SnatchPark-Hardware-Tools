@@ -34,11 +34,15 @@ class Workspace extends ChangeNotifier {
   /// Default pole list (app asset). Written to the work folder when it has no list.csv.
   final String? defaultCsv;
 
-  /// SD Card tab rows. Rows with no Pole ID stay in the table but get no file.
+  /// SD Card tab rows. Rows with no Mainboard ID stay in the table but get no file.
   final List<Pole> poles = [];
 
   /// Internal Config tab: config file name -> bytes (in list order).
   final Map<String, List<int>> configFiles = {};
+
+  /// Rows from the OTA server: row -> its Mainboard ID on the server (identity map).
+  /// A changed Pole ID of such a row is a rename on the server.
+  final Map<Pole, String> serverOrigin = Map.identity();
 
   /// Notes from the last CSV read (ignored columns).
   List<String> loadNotes = [];
@@ -61,6 +65,7 @@ class Workspace extends ChangeNotifier {
 
   void _setPoles(String csv) {
     final list = parsePoleCsv(csv);
+    serverOrigin.clear();
     poles
       ..clear()
       ..addAll(list.poles);
@@ -76,6 +81,33 @@ class Workspace extends ChangeNotifier {
 
   String exportCsv() => poleCsv(poles);
 
+  /// Fetch from Server: the table gets the server configs (in server order).
+  void setFromServer(Map<String, Map<String, String>> server) {
+    serverOrigin.clear();
+    poles.clear();
+    for (final e in server.entries) {
+      final p = poleFromFields(e.value);
+      poles.add(p);
+      serverOrigin[p] = e.key;
+    }
+    loadNotes = [];
+    notifyListeners();
+  }
+
+  /// After a push: the row has this Mainboard ID on the server now.
+  void markPushed(Pole p, String id) {
+    serverOrigin[p] = id;
+    notifyListeners();
+  }
+
+  /// The row of a push item: the row with this Pole ID.
+  Pole? rowOf(String id) {
+    for (final p in poles) {
+      if (trimSpace(p.id) == id) return p;
+    }
+    return null;
+  }
+
   Pole addPole() {
     final p = Pole.defaults();
     poles.add(p);
@@ -84,7 +116,7 @@ class Workspace extends ChangeNotifier {
   }
 
   Pole duplicatePole(Pole src) {
-    final p = Pole(Map.of(src.values))..values['Pole ID'] = '';
+    final p = Pole(Map.of(src.values))..values['Mainboard ID'] = '';
     poles.insert(poles.indexOf(src) + 1, p);
     notifyListeners();
     return p;
@@ -92,11 +124,13 @@ class Workspace extends ChangeNotifier {
 
   void removePole(Pole p) {
     poles.remove(p);
+    serverOrigin.remove(p);
     notifyListeners();
   }
 
   void clearPoles() {
     poles.clear();
+    serverOrigin.clear();
     notifyListeners();
   }
 
@@ -110,7 +144,7 @@ class Workspace extends ChangeNotifier {
     final out = [for (final w in checkPole(p)) w.message];
     if (p.id.isNotEmpty && poles.where((x) => x.id == p.id).length > 1) {
       out.add(
-        'Pole ${p.id}: the ID is used more than one time. The file is overwritten.',
+        'Mainboard ${p.id}: the ID is used more than one time. The file is overwritten.',
       );
     }
     return out;
@@ -128,7 +162,7 @@ class Workspace extends ChangeNotifier {
       messages.addAll([for (final w in checkPole(p)) w.message]);
       if (!seen.add(id)) {
         messages.add(
-          'Pole $id: the ID is used more than one time. The file is overwritten.',
+          'Mainboard $id: the ID is used more than one time. The file is overwritten.',
         );
       }
       final name = 'config-$id.txt';
@@ -229,6 +263,7 @@ class Workspace extends ChangeNotifier {
   Future<bool> chooseFolder() async {
     if (!await store.chooseFolder()) return false;
     poles.clear();
+    serverOrigin.clear();
     configFiles.clear();
     _fromFolder.clear();
     await load();

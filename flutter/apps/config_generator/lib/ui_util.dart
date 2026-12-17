@@ -97,6 +97,72 @@ Future<void> showReport(
   );
 }
 
+Widget _lines(String text, List<String> lines) => SizedBox(
+  width: 560,
+  child: SingleChildScrollView(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(text),
+        if (lines.isNotEmpty) const SizedBox(height: 12),
+        for (final l in lines)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 2),
+            child: Text(
+              l,
+              style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
+            ),
+          ),
+      ],
+    ),
+  ),
+);
+
+/// A message with a list of lines (for example the results of a push).
+Future<void> showLines(
+  BuildContext context,
+  String title,
+  String text,
+  List<String> lines,
+) => showDialog<void>(
+  context: context,
+  builder: (c) => AlertDialog(
+    title: Text(title),
+    content: _lines(text, lines),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(c), child: const Text('OK')),
+    ],
+  ),
+);
+
+/// [confirm] with a list of lines.
+Future<bool> confirmLines(
+  BuildContext context,
+  String title,
+  String text,
+  List<String> lines,
+) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: Text(title),
+      content: _lines(text, lines),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(c, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(c, true),
+          child: const Text('Send'),
+        ),
+      ],
+    ),
+  );
+  return ok ?? false;
+}
+
 Future<bool> confirm(BuildContext context, String title, String text) async {
   final ok = await showDialog<bool>(
     context: context,

@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc28 (2026-12-17)
+- Config Generator: OTA server (Configs API). New buttons "Fetch from Server" and "Push to Server",
+  and Server Settings (server button at the top: URL and Configs API key `spc_...`).
+  - Fetch: the table gets every Gated/ANPR config on the server.
+  - Push: compares the table with the server and shows the list first. New Mainboard IDs are
+    added; changed rows send only the changed fields; a changed Mainboard ID of a fetched row
+    renames the config. Nothing is deleted on the server.
+- Config Generator: the first column is "Mainboard ID" (was "Pole ID"). The texts say
+  "mainboard". Old CSV files with "Pole ID" still load; Generate Config Files saves list.csv with
+  "Mainboard ID". The list.csv files in the repository and the bash script use "Mainboard ID".
+- Android: the Config Generator has the Internet permission (for the OTA server).
+
 ## v1.1.0-rc27 (2026-12-17)
 - Build (Bitbucket Downloads upload): also works with a personal Atlassian API token. Secrets
   `BITBUCKET_USER` (Atlassian account email) and `BITBUCKET_TOKEN` (API token with scope

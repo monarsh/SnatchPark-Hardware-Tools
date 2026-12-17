@@ -81,7 +81,20 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc27` (2026-12-17, user: "i am not an admin for repository bitbucket"): the upload step
+- Latest: `v1.1.0-rc28` (2026-12-17, user: "config generator can fetch configs from ota portal. can add, edit
+  and push back to ota server" (docs/CONFIGS_API.md of monarsh/Mainboard-OTA-Firmware, commit
+  d3e2fe0), then '"Pole ID" column change to "Mainboard ID"' and 'edit Old CSV to use "Mainboard ID"'):
+  core `configs_api.dart` (`serverFields`, `ConfigsApi.fetch/push`, `planPush`: add = POST, change =
+  PUT with changed fields only, compare without case, rename if the row came from the server and the
+  new ID is free, `serverOnly` stays; problems block the push). App `server_sync.dart` (Server
+  Settings prefs `configs/url`, `configs/key`; 401 removes the key), `IoApiTransport` in
+  `store_io.dart` (web: none), `Workspace.serverOrigin` (identity map). Column "Pole ID" ->
+  "Mainboard ID" in core, app, bash script (alias "Pole ID"), list.csv files, fixtures (new case
+  `old_pole_id_header`). Tests: core 139, app 9 (FakeServer widget test). End-to-end with the real
+  back-end on this machine (MariaDB + moto + `tests/harness.py`, then deleted): fetch 4, change,
+  rename, add, second push empty, 409 and 401 messages OK. Not tested by the user yet.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc28".
+- `v1.1.0-rc27` (2026-12-17, user: "i am not an admin for repository bitbucket"): the upload step
   also takes `BITBUCKET_USER` + `BITBUCKET_TOKEN` (personal Atlassian API token, scope
   write:repository:bitbucket, Basic auth). Credential goes to curl by a config file (`-K`), not on
   the command line. Open: user adds the 2 secrets; then rerun the release job of the newest tag.

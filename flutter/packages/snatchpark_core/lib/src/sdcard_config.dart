@@ -6,7 +6,7 @@ library;
 
 /// Column names in the list.csv order. With no header row, the columns are in this order.
 const configHeaders = <String>[
-  'Pole ID', 'UDP Port Type', 'Language', 'System', //
+  'Mainboard ID', 'UDP Port Type', 'Language', 'System', //
   'Controller Location', 'Controller Image Location',
   'DHCP Enabled', 'IP Address', 'Subnet Mask', 'Default Gateway',
   'Primary DNS', 'Begate Domain', 'Controller Domain',
@@ -17,7 +17,10 @@ const configHeaders = <String>[
 
 /// Default value of each column (a missing column gets this value).
 const configDefaults = <String, String>{
-  'Pole ID': '', 'UDP Port Type': 'A', 'Language': 'en', 'System': 'anpr', //
+  'Mainboard ID': '',
+  'UDP Port Type': 'A',
+  'Language': 'en',
+  'System': 'anpr', //
   'Controller Location': 'local', 'Controller Image Location': 'none',
   'DHCP Enabled': '1', 'IP Address': '0.0.0.0', 'Subnet Mask': '0.0.0.0',
   'Default Gateway': '0.0.0.0', 'Primary DNS': '0.0.0.0',
@@ -35,11 +38,13 @@ const configDefaults = <String, String>{
 const configAliases = <String, String>{
   'Master Domain': 'Begate Domain',
   'Master TCP Port': 'Begate TCP Port',
+  // Before v1.1.0-rc28 the first column was "Pole ID".
+  'Pole ID': 'Mainboard ID',
 };
 
 /// Config keys in file order (same as the GUI and the v5.0 script): key -> column.
 const configKeys = <(String, String)>[
-  ('LANGUAGE', 'Language'), ('SYSTEM', 'System'), ('ID', 'Pole ID'), //
+  ('LANGUAGE', 'Language'), ('SYSTEM', 'System'), ('ID', 'Mainboard ID'), //
   ('UDP_PORT_TYPE', 'UDP Port Type'),
   ('DHCP_ENABLED', 'DHCP Enabled'), ('IP_ADDRESS', 'IP Address'),
   ('SUBNET_MASK', 'Subnet Mask'), ('DEFAULT_GATEWAY', 'Default Gateway'),
@@ -80,7 +85,7 @@ class Pole {
   /// CSV line number (1 = first line). 0 = not from a CSV.
   final int line;
 
-  String get id => values['Pole ID'] ?? '';
+  String get id => values['Mainboard ID'] ?? '';
   String operator [](String column) => values[column] ?? '';
 }
 
@@ -104,7 +109,7 @@ class PoleList {
   /// Unknown columns.
   final List<ConfigWarning> warnings;
 
-  /// Rows with no Pole ID.
+  /// Rows with no Mainboard ID.
   final List<ConfigWarning> skipped;
 }
 
@@ -173,7 +178,7 @@ String _noHash(String s) => s.startsWith('#') ? s.substring(1) : s;
 
 /// Read a pole list CSV (text of list.csv). Columns are found by header name.
 ///
-/// Header row: first cell "Pole ID" (a "#" before it is allowed). No header = [configHeaders] order.
+/// Header row: first cell "Mainboard ID" (or the old "Pole ID") (a "#" before it is allowed). No header = [configHeaders] order.
 /// Rows that start with "#" and empty rows are skipped. A missing column gets the default value.
 /// A cell that is there but empty stays empty. Quoted cells can have commas.
 PoleList parsePoleCsv(String text) {
@@ -190,7 +195,8 @@ PoleList parsePoleCsv(String text) {
     if (line.endsWith('\r')) line = line.substring(0, line.length - 1);
     final cols = splitCsvLine(line);
 
-    if (trimSpace(_noHash(cols[0])) == 'Pole ID') {
+    final first = trimSpace(_noHash(cols[0]));
+    if ((configAliases[first] ?? first) == 'Mainboard ID') {
       map = [];
       final unknown = <String>[];
       for (final raw in cols) {
@@ -223,7 +229,7 @@ PoleList parsePoleCsv(String text) {
     }
     final pole = Pole(values, line: lineNo);
     if (pole.id.isEmpty) {
-      skipped.add(ConfigWarning('Line $lineNo: no Pole ID', line: lineNo));
+      skipped.add(ConfigWarning('Line $lineNo: no Mainboard ID', line: lineNo));
       continue;
     }
     poles.add(pole);
@@ -237,7 +243,7 @@ final _port = RegExp(r'^[0-9]{1,5}$');
 
 /// The problem with one value, or null if the value is good.
 String? checkValue(String column, String value) {
-  if (column == 'Pole ID') {
+  if (column == 'Mainboard ID') {
     return _digits.hasMatch(value) ? null : 'not a number';
   }
   if (const {
@@ -273,7 +279,7 @@ List<ConfigWarning> checkPole(Pole pole) => [
   for (final h in configHeaders)
     if (checkValue(h, pole[h]) case final p?)
       ConfigWarning(
-        'Pole ${pole.id}: $h "${pole[h]}" is $p',
+        'Mainboard ${pole.id}: $h "${pole[h]}" is $p',
         line: pole.line,
         poleId: pole.id,
       ),

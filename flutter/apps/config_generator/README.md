@@ -2,8 +2,20 @@
 
 Same output as the PySide6 Config Generator and the bash scripts (checked with `tests/fixtures`).
 
-- SD Card Config tab: pole list -> `config-<PoleID>.txt` (CRLF). "Generate Config Files" also saves `list.csv`.
+- SD Card Config tab: mainboard list -> `config-<MainboardID>.txt` (CRLF). First column "Mainboard ID"
+  (old files with "Pole ID" still load). "Generate Config Files" also saves `list.csv`.
 - Internal Config tab: `config-*.txt` -> `InternalConfig-<ID>.hex` (default address 0x08004000).
+
+## OTA server (Configs API)
+Gated/ANPR configs on the OTA portal (`CONFIGS_API.md` in monarsh/Mainboard-OTA-Firmware).
+- Server Settings (server button at the top): URL (default
+  `https://fware.snatchpark.com/mbfirmware/api/configs-api`) and the Configs API key (`spc_...`, OTA
+  portal: Settings > Configs API > New Configs API key).
+- Fetch from Server: the table gets every config on the server.
+- Push to Server: reads the server, compares, shows the list, then sends. New Mainboard IDs are
+  added (POST). Changed rows send only the changed fields (PUT). A changed Mainboard ID of a fetched
+  row renames the config. Nothing is deleted on the server. Code: `lib/server_sync.dart`,
+  `snatchpark_core/lib/src/configs_api.dart`.
 
 ## Where the files go
 - Windows, Linux, macOS: work folder (default `Documents/SnatchPark Mainboard Config Generator`).

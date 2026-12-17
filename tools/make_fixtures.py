@@ -28,7 +28,7 @@ SD_SH = CG / "SnatchPark_Mainboard_SDCard_Config_Generator.sh"
 INT_SH = CG / "SnatchPark_Mainboard_Internal_Config_Generator.sh"
 OUT = ROOT / "tests" / "fixtures"
 
-HEADER = ["Pole ID", "UDP Port Type", "Language", "System", "Controller Location",
+HEADER = ["Mainboard ID", "UDP Port Type", "Language", "System", "Controller Location",
           "Controller Image Location", "DHCP Enabled", "IP Address", "Subnet Mask",
           "Default Gateway", "Primary DNS", "Begate Domain", "Controller Domain",
           "Controller Image Domain", "Firmware Domain", "Gated Log Domain", "Begate TCP Port",
@@ -67,6 +67,8 @@ def config_cases():
     h2 = ["Master Domain" if c == "Begate Domain" else "Master TCP Port" if c == "Begate TCP Port" else c
           for c in head]
     cases["v4_master_alias"] = to_csv([h2] + body[:3])
+    # Before v1.1.0-rc28 the first column was "Pole ID": still read.
+    cases["old_pole_id_header"] = to_csv([["Pole ID"] + head[1:]] + body[:3])
     # No header: GUI column order.
     cases["no_header"] = to_csv(body[:4])
     # Unknown column, spaces, quotes, upper case UDP type, bad values, duplicate ID, no ID.

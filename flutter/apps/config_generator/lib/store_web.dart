@@ -1,6 +1,11 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:snatchpark_core/snatchpark_core.dart' show ApiTransport;
+
 import 'store.dart';
+
+/// Web: no Configs API (the browser blocks requests to the OTA server).
+ApiTransport? createApiTransport() => null;
 
 const _csvKey = 'listCsv';
 

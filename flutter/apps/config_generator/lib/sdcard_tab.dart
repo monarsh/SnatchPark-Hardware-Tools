@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:snatchpark_core/snatchpark_core.dart';
 
+import 'server_sync.dart';
 import 'ui_util.dart';
 import 'workspace.dart';
 
@@ -32,7 +33,7 @@ class _SdCardTabState extends State<SdCardTab> {
               title: ListenableBuilder(
                 listenable: ws,
                 builder: (_, _) =>
-                    Text(p.id.isEmpty ? 'New pole' : 'Pole ${p.id}'),
+                    Text(p.id.isEmpty ? 'New mainboard' : 'Mainboard ${p.id}'),
               ),
             ),
             body: PoleEditor(ws, p),
@@ -55,7 +56,7 @@ class _SdCardTabState extends State<SdCardTab> {
       final note = ws.loadNotes.isEmpty ? '' : ' (${ws.loadNotes.join('; ')})';
       showMessage(
         context,
-        'Loaded ${files.first.$1}: ${ws.poles.length} poles$note',
+        'Loaded ${files.first.$1}: ${ws.poles.length} mainboards$note',
       );
     }
   }
@@ -75,7 +76,7 @@ class _SdCardTabState extends State<SdCardTab> {
     if (await confirm(
       context,
       'Clear All',
-      'Remove all ${ws.poles.length} poles from the table?',
+      'Remove all ${ws.poles.length} mainboards from the table?',
     )) {
       ws.clearPoles();
       setState(() => selected = null);
@@ -96,7 +97,7 @@ class _SdCardTabState extends State<SdCardTab> {
 
   Future<void> _generate() async {
     if (ws.poles.isEmpty) {
-      showMessage(context, 'Add at least one pole first.');
+      showMessage(context, 'Add at least one mainboard first.');
       return;
     }
     final r = await ws.generateConfigs();
@@ -147,6 +148,16 @@ class _SdCardTabState extends State<SdCardTab> {
             ws.poles.isEmpty ? null : _saveCsv,
           ),
           ToolAction(
+            Icons.cloud_download_outlined,
+            'Fetch from Server',
+            () => fetchFromServer(context, ws),
+          ),
+          ToolAction(
+            Icons.cloud_upload_outlined,
+            'Push to Server',
+            ws.poles.isEmpty ? null : () => pushToServer(context, ws),
+          ),
+          ToolAction(
             Icons.play_arrow,
             'Generate Config Files',
             _generate,
@@ -173,7 +184,7 @@ class _SdCardTabState extends State<SdCardTab> {
                               child: selected == null
                                   ? const Center(
                                       child: Text(
-                                        'Select a pole, or click Add Row.',
+                                        'Select a mainboard, or click Add Row.',
                                       ),
                                     )
                                   : PoleEditor(
@@ -208,7 +219,7 @@ class _PoleList extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.all(16),
           child: Text(
-            'No poles. Click Add Row or Load CSV.',
+            'No mainboards. Click Add Row, Load CSV or Fetch from Server.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -221,7 +232,7 @@ class _PoleList extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                '${ws.poles.length} poles',
+                '${ws.poles.length} mainboards',
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ],
@@ -245,7 +256,9 @@ class _PoleList extends StatelessWidget {
                       ? Colors.orange
                       : Colors.green,
                 ),
-                title: Text(p.id.isEmpty ? '(no Pole ID)' : 'Pole ${p.id}'),
+                title: Text(
+                  p.id.isEmpty ? '(no Mainboard ID)' : 'Mainboard ${p.id}',
+                ),
                 subtitle: Text(
                   '${p['System']} · ${p['Language']} · UDP ${p['UDP Port Type'].toLowerCase()}'
                   '${problems.isEmpty ? '' : ' · ${problems.length} warning(s)'}',
@@ -267,7 +280,7 @@ class PoleEditor extends StatelessWidget {
   final Pole pole;
 
   static const _groups = <(String, List<String>)>[
-    ('Pole', ['Pole ID', 'UDP Port Type', 'Language', 'System']),
+    ('Mainboard', ['Mainboard ID', 'UDP Port Type', 'Language', 'System']),
     (
       'Network',
       [
@@ -409,11 +422,11 @@ class _CheckedFieldState extends State<_CheckedField> {
   Widget build(BuildContext context) {
     final error = checkValue(widget.column, controller.text);
     final dup =
-        widget.column == 'Pole ID' &&
+        widget.column == 'Mainboard ID' &&
         controller.text.isNotEmpty &&
         widget.ws.poles.where((p) => p.id == controller.text).length > 1;
     final numeric =
-        widget.column == 'Pole ID' || widget.column.endsWith('TCP Port');
+        widget.column == 'Mainboard ID' || widget.column.endsWith('TCP Port');
     return TextField(
       controller: controller,
       keyboardType: numeric ? TextInputType.number : TextInputType.url,

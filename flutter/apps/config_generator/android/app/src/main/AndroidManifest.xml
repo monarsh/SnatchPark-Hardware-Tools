@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- OTA server (Fetch from Server, Push to Server). -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Custom save folder on Android 10 and older. Android 11+ writes to Documents/Download without it. -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <application

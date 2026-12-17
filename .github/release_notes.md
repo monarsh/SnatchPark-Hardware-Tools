@@ -9,6 +9,8 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 | macOS | `-macOS.zip` | Unzip (Apple Silicon and Intel). Run `xattr -dr com.apple.quarantine` on the .app, then double-click it. Not signed by Apple. Not tested on a Mac yet. |
 
 - Windows, Linux and macOS: `list.csv` and `Config_Files` are in the program folder (macOS: next to the .app). Load another CSV with Load CSV. Change the folder with the folder button.
+- OTA server: Fetch from Server gets the Gated/ANPR configs from the OTA portal. Edit or add rows, then Push to Server sends the new and changed configs (nothing is deleted on the server). Set the Configs API key (`spc_...`, OTA portal: Settings > Configs API) with the server button at the top.
+- The first column is "Mainboard ID" (old CSV files with "Pole ID" still load).
 - Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
 
 ## Flasher (desktop)

@@ -8,6 +8,8 @@
 /// Web: browser memory. list.csv is kept in the browser storage. Use Export ZIP to save files.
 library;
 
+import 'package:snatchpark_core/snatchpark_core.dart' show ApiTransport;
+
 import 'store_io.dart' if (dart.library.js_interop) 'store_web.dart' as impl;
 
 const outputFolderName = 'Config_Files';
@@ -35,3 +37,6 @@ abstract class Store {
 }
 
 Future<Store> createStore() => impl.createStore();
+
+/// HTTP for the Configs API (OTA server). null: not on this platform (web).
+ApiTransport? createApiTransport() => impl.createApiTransport();

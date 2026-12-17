@@ -114,7 +114,7 @@ Run on Linux, or on Windows with Git Bash. The `.bat` finds Git Bash (not WSL ba
 - SD Card v6.0: `./..._SDCard_Config_Generator.sh [-y] [-x] [-o DIR] [CSV]`
   - CSV default: `list.csv` in the current folder, then in the script folder.
   - Columns by header name (any order, `#` allowed, `Master *` aliases). No header = GUI order.
-  - Missing columns get the GUI defaults. Rows with no Pole ID are skipped.
+  - Missing columns get the GUI defaults. Rows with no Mainboard ID are skipped (header "Mainboard ID"; old "Pole ID" is an alias since v1.1.0-rc28).
   - Writes CRLF itself. No `dos2unix`/`unix2dos`. The input CSV is not changed.
   - Warns on bad values (GUI drop-down lists, IP, port 0-65535), duplicate IDs, unknown columns.
   - `-x` runs the Internal script on the new `.txt` files only.

@@ -22,10 +22,10 @@ void main() {
     expect(checkValue('Gated Log TCP Port', '65536'), isNotNull);
     expect(checkValue('UDP Port Type', 'b'), isNull);
     expect(checkValue('System', 'x'), 'not one of: anpr gated');
-    expect(checkValue('Pole ID', '12a'), 'not a number');
+    expect(checkValue('Mainboard ID', '12a'), 'not a number');
   });
   test('CSV write and read give the same poles', () {
-    final p = Pole.defaults()..values['Pole ID'] = '9';
+    final p = Pole.defaults()..values['Mainboard ID'] = '9';
     p.values['Begate Domain'] = 'a,"b"';
     final back = parsePoleCsv(poleCsv([p])).poles.single;
     expect(back.values, p.values);
