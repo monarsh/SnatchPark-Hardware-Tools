@@ -68,7 +68,7 @@ String programPath(String exe) {
 /// The folder of the program (macOS: the folder of the .app).
 String programFolder(String exe) => File(programPath(exe)).parent.path;
 
-/// Desktop default: the program folder (list.csv and Config_Files next to the program).
+/// Desktop default: the program folder (Config_Files next to the program).
 /// If that folder is not writable: Documents/SnatchPark Mainboard Config Generator.
 Future<String> _defaultFolder() async {
   if (_desktop) {
@@ -184,21 +184,9 @@ class IoStore implements Store {
   @override
   String? get dialogFolder => _desktop ? _folder : null;
 
-  /// Desktop and Android: the user can select the folder for list.csv and Config_Files.
+  /// Desktop and Android: the user can select the folder for Config_Files.
   @override
   bool get canChooseFolder => _desktop || Platform.isAndroid;
-
-  @override
-  Future<String?> readListCsv([String name = 'list.csv']) async {
-    final f = File(_path(name));
-    return await f.exists() ? await f.readAsString() : null;
-  }
-
-  @override
-  Future<void> writeListCsv(String text, [String name = 'list.csv']) async {
-    await Directory(_folder).create(recursive: true);
-    await File(_path(name)).writeAsString(text, flush: true);
-  }
 
   @override
   Future<Map<String, List<int>>> readOutputs() async {
@@ -234,7 +222,7 @@ class IoStore implements Store {
     String? path;
     if (_desktop) {
       final uri = await FilePicker.pickDirectory(
-        dialogTitle: 'Work folder (list.csv and Config_Files)',
+        dialogTitle: 'Work folder (Config_Files)',
       );
       if (uri == null || uri.scheme != 'file') return false;
       path = uri.toFilePath();
@@ -243,7 +231,7 @@ class IoStore implements Store {
       // Android 11+ lets the app write in Documents and Download.
       // ignore: deprecated_member_use
       path = await FilePicker.getDirectoryPath(
-        dialogTitle: 'Save folder (list.csv and Config_Files)',
+        dialogTitle: 'Save folder (Config_Files)',
       );
     }
     if (path == null || path.isEmpty) return false;

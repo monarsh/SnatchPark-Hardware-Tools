@@ -81,7 +81,14 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc44` (2026-12-18, user: "baylock config use also name SD Card config"):
+- Latest: `v1.1.0-rc45` (2026-12-18, user chose option B: no automatic list.csv):
+  `Store.readListCsv/writeListCsv` removed (io, web, test MemoryStore); `Workspace.load()` reads
+  only Config_Files; `generateConfigs` writes only `config-<ID>.txt`; `defaultCsv` and
+  `assets/list.csv` removed (pubspec, main.dart, build.yml package copies). `chooseFolder` no
+  longer calls `clearPoles` (with the sync it deleted the server configs). `csvName` stays for
+  Save CSV and the ZIP. Tests: config_generator 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc45".
+- `v1.1.0-rc44` (2026-12-18, user: "baylock config use also name SD Card config"):
   `BaylockSystemTab` (main.dart): a one-tab TabBar "SD Card Config" over the Baylock
   `SdCardTab`. Tests: config_generator 13 (the Baylock test window is 1200 px high now).
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc44".

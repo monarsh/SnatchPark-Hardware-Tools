@@ -340,15 +340,12 @@ jobs:
               fi ;;
             windows)
               mkdir -p pkg && cp -R build/windows/x64/runner/Release "pkg/$P-Windows"
-              # Config Generator: default list.csv next to the program (work folder).
-              if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Windows/"; fi
               if [ "${{ matrix.app }}" = flasher ]; then
                 cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" README.txt "pkg/$P-Windows/"
               fi
               (cd pkg && 7z a -tzip "$OUT/$P-Windows.zip" "$P-Windows" >/dev/null) ;;
             linux)
               mkdir -p pkg && cp -R build/linux/x64/release/bundle "pkg/$P-Linux"
-              if [ "${{ matrix.app }}" = config_generator ]; then cp assets/list.csv "pkg/$P-Linux/"; fi
               if [ "${{ matrix.app }}" = flasher ]; then
                 cp -r "$GITHUB_WORKSPACE/cli/STM32CubeProgrammer" README.txt "pkg/$P-Linux/"
               fi

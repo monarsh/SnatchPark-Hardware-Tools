@@ -1,5 +1,3 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
 import 'package:snatchpark_core/snatchpark_core.dart' show ApiTransport;
 
 import 'store.dart';
@@ -7,15 +5,9 @@ import 'store.dart';
 /// Web: no Configs API (the browser blocks requests to the OTA server).
 ApiTransport? createApiTransport() => null;
 
-const _csvKey = 'listCsv';
-
-Future<Store> createStore() async =>
-    WebStore(await SharedPreferences.getInstance());
+Future<Store> createStore() async => WebStore();
 
 class WebStore implements Store {
-  WebStore(this._prefs);
-
-  final SharedPreferences _prefs;
   final _outputs = <String, List<int>>{};
 
   @override
@@ -26,16 +18,6 @@ class WebStore implements Store {
 
   @override
   bool get canChooseFolder => false;
-
-  @override
-  Future<String?> readListCsv([String name = 'list.csv']) async =>
-      _prefs.getString(_key(name));
-
-  @override
-  Future<void> writeListCsv(String text, [String name = 'list.csv']) =>
-      _prefs.setString(_key(name), text);
-
-  String _key(String name) => name == 'list.csv' ? _csvKey : 'csv/$name';
 
   @override
   Future<Map<String, List<int>>> readOutputs() async => Map.of(_outputs);

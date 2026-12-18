@@ -15,7 +15,6 @@ import 'package:snatchpark_core/snatchpark_core.dart';
 
 /// Store in memory for the tests.
 class MemoryStore implements Store {
-  String? csv;
   final outputs = <String, List<int>>{};
   @override
   String get location => 'memory';
@@ -23,13 +22,6 @@ class MemoryStore implements Store {
   String? get dialogFolder => null;
   @override
   bool get canChooseFolder => false;
-  @override
-  Future<String?> readListCsv([String name = 'list.csv']) async =>
-      name == 'list.csv' ? csv : other[name];
-  @override
-  Future<void> writeListCsv(String text, [String name = 'list.csv']) async =>
-      name == 'list.csv' ? csv = text : other[name] = text;
-  final other = <String, String>{};
   @override
   Future<Map<String, List<int>>> readOutputs() async => Map.of(outputs);
   @override
@@ -108,9 +100,10 @@ void main() {
     expect(isOtherProgramFolder(now, exeIn(now)), isFalse);
   });
   test('generate config files, then HEX', () async {
-    final store = MemoryStore()..csv = csv;
+    final store = MemoryStore();
     final ws = Workspace(store);
     await ws.load();
+    ws.gated.setCsv(csv);
     expect(ws.poles.length, 2);
     final r = await ws.generateConfigs();
     expect(r.done, 2);
@@ -133,8 +126,9 @@ void main() {
   });
 
   test('bad address is refused', () async {
-    final ws = Workspace(MemoryStore()..csv = csv);
+    final ws = Workspace(MemoryStore());
     await ws.load();
+    ws.gated.setCsv(csv);
     await ws.generateConfigs();
     ws.address = 'xyz';
     final r = await ws.generateHex();
@@ -149,8 +143,9 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final ws = Workspace(MemoryStore()..csv = csv);
+      final ws = Workspace(MemoryStore());
       await ws.load();
+      ws.gated.setCsv(csv);
       await tester.pumpWidget(App(ws));
       await tester.pumpAndSettle();
       // Gated/ANPR System: SD Card Config + Internal Config. Baylock System: SD Card Config.
@@ -178,9 +173,10 @@ void main() {
     tester.view.physicalSize = const Size(1400, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final store = MemoryStore()..csv = csv;
+    final store = MemoryStore();
     final ws = Workspace(store);
     await ws.load();
+    ws.gated.setCsv(csv);
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Baylock System'));
@@ -209,7 +205,6 @@ void main() {
     final sample = File('../../../tests/fixtures/baylock/config-11.txt')
         .readAsBytesSync();
     expect(store.outputs['config-11.txt'], sample);
-    expect(store.other['baylock_list.csv'], startsWith('Mainboard ID,'));
     expect(ws.poles.length, 2); // Gated/ANPR table does not change
   });
 
@@ -226,8 +221,9 @@ void main() {
     final server = FakeServer();
     apiTransportFactory = () => server;
     addTearDown(() => apiTransportFactory = createApiTransport);
-    final ws = Workspace(MemoryStore()..csv = csv);
+    final ws = Workspace(MemoryStore());
     await ws.load();
+    ws.gated.setCsv(csv);
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
 
@@ -434,18 +430,14 @@ class FakeServer implements ApiTransport {
 }
 
 void defaultCsvTests() {
-  test('default list.csv is written when the folder has none', () async {
+  test('the tables start empty (no automatic list.csv)', () async {
     final store = MemoryStore();
-    final ws = Workspace(store, defaultCsv: 'Pole ID,System\n2016,anpr\n');
+    final ws = Workspace(store);
     await ws.load();
-    expect(ws.poles.length, 1);
-    expect(store.csv, isNotNull);
-  });
-
-  test('an existing list.csv is kept', () async {
-    final store = MemoryStore()..csv = 'Pole ID\n1\n2\n';
-    final ws = Workspace(store, defaultCsv: 'Pole ID\n9\n');
-    await ws.load();
-    expect(ws.poles.length, 2);
+    expect(ws.poles, isEmpty);
+    expect(ws.baylock.poles, isEmpty);
+    final r = await ws.generateConfigs();
+    expect(r.done, 0);
+    expect(store.outputs, isEmpty);
   });
 }

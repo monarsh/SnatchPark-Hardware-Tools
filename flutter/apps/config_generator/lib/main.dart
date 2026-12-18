@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'internal_tab.dart';
@@ -16,11 +15,7 @@ String get versionLabel =>
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  String? defaultCsv;
-  try {
-    defaultCsv = await rootBundle.loadString('assets/list.csv');
-  } catch (_) {}
-  final ws = Workspace(await createStore(), defaultCsv: defaultCsv);
+  final ws = Workspace(await createStore());
   await ws.load();
   await account
       .restore(); // the session of the last run stays (until Sign Out or a 401)
@@ -165,7 +160,7 @@ class _HomePageState extends State<HomePage>
         actions: [
           if (ws.store.canChooseFolder)
             IconButton(
-              tooltip: 'Save folder (list.csv and Config_Files)',
+              tooltip: 'Save folder (Config_Files)',
               icon: const Icon(Icons.folder_open),
               onPressed: () => _chooseFolder(context),
             ),

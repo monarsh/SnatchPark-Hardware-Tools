@@ -8,12 +8,13 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 | Linux | `-Linux.tar.gz` | Untar. Run `./SnatchPark_Mainboard_Config_Generator`. Needs GTK 3. |
 | macOS | `-macOS.zip` | Unzip (Apple Silicon and Intel). Run `xattr -dr com.apple.quarantine` on the .app, then double-click it. Not signed by Apple. Not tested on a Mac yet. |
 
-- Windows, Linux and macOS: `list.csv` and `Config_Files` are in the program folder (macOS: next to the .app). Load another CSV with Load CSV. Change the folder with the folder button.
+- Windows, Linux and macOS: `Config_Files` is in the program folder (macOS: next to the .app). Change the folder with the folder button.
+- The tables start empty. Sign In downloads them from the OTA server. Load CSV and Save CSV import and export a table (`list.csv`, `baylock_list.csv`).
 - OTA server sync: click Sign In at the top (OTA portal user account, admin or operator). Sign In downloads the configs from the OTA portal (Gated/ANPR System tab: SD Card Config; Baylock System tab: SD Card Config). Each change (edit, add, remove, Load CSV) goes to the server 2 seconds later. A removed row is deleted on the server. Rows with problems are not sent: the sync line under the toolbar shows them. Sync Now sends and downloads again.
 - Tabs: Gated/ANPR System (SD Card Config, Internal Config) and Baylock System (SD Card Config).
 - The first column is "Mainboard ID" (old CSV files with "Pole ID" still load).
-- Baylock System > SD Card Config tab: Baylock mainboard list -> `config-<ID>.txt` with Baylock keys. The list is saved in `baylock_list.csv`.
-- Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives `list.csv` and `Config_Files`.
+- Baylock System > SD Card Config tab: Baylock mainboard list -> `config-<ID>.txt` with Baylock keys.
+- Phone: the default save folder is in the app. Select another folder (for example in Documents) with the folder button. The ZIP button gives the tables (`list.csv`, `baylock_list.csv`) and `Config_Files`.
 
 ## Flasher (desktop)
 Files: `SnatchPark_Mainboard_Flasher-{TAG}-<platform>`

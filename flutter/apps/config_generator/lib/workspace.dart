@@ -1,8 +1,9 @@
 /// App state: the pole list (SD Card tab) and the config files (Internal Config tab).
 ///
 /// Same behavior as the PySide6 tool:
-/// - Start: load list.csv and the config-*.txt files in Config_Files.
-/// - "Generate Config Files" saves the table to list.csv, then writes `config-<ID>.txt`.
+/// - Start: the config-*.txt files in Config_Files. The tables start empty; Sign In downloads
+///   them from the OTA server.
+/// - "Generate Config Files" writes `config-<ID>.txt`.
 ///   The new files also go to the Internal Config list.
 /// - Internal "Generate HEX" writes `InternalConfig-<ID>.hex` to Config_Files.
 library;
@@ -32,7 +33,7 @@ class ConfigTable extends ChangeNotifier {
 
   final ConfigSchema schema;
 
-  /// The table file in the work folder: list.csv (Gated/ANPR) or baylock_list.csv.
+  /// The file name of Save CSV and the ZIP: list.csv (Gated/ANPR) or baylock_list.csv.
   final String csvName;
 
   /// Rows. Rows with no Mainboard ID stay in the table but get no file.
@@ -154,20 +155,17 @@ class ConfigTable extends ChangeNotifier {
 }
 
 class Workspace extends ChangeNotifier {
-  Workspace(this.store, {this.defaultCsv}) {
+  Workspace(this.store) {
     gated.addListener(notifyListeners);
     baylock.addListener(notifyListeners);
   }
 
   final Store store;
 
-  /// Default Gated/ANPR list (app asset). Written to the work folder when it has no list.csv.
-  final String? defaultCsv;
-
-  /// SD Card Config tab (Gated/ANPR): list.csv. OTA server: Fetch and Push.
+  /// Gated/ANPR System tab, SD Card Config. File name of Save CSV and the ZIP: list.csv.
   final gated = ConfigTable(gatedSchema, 'list.csv');
 
-  /// Baylock System tab, SD Card Config: baylock_list.csv.
+  /// Baylock System tab, SD Card Config. File name of Save CSV and the ZIP: baylock_list.csv.
   final baylock = ConfigTable(baylockSchema, 'baylock_list.csv');
 
   List<ConfigTable> get tables => [gated, baylock];
@@ -195,27 +193,17 @@ class Workspace extends ChangeNotifier {
 
   String address = '0x08004000';
 
+  /// At the start: Config_Files of the work folder. The tables start empty: Sign In downloads
+  /// them from the OTA server (user 2026-12-18, option B: no automatic list.csv). Load CSV
+  /// and Save CSV still import and export a table.
   Future<void> load() async {
-    var csv = await store.readListCsv(gated.csvName);
-    if (csv == null && defaultCsv != null) {
-      csv = defaultCsv;
-      try {
-        await store.writeListCsv(csv!, gated.csvName);
-      } catch (_) {
-        // Folder not writable: the table still shows the default list.
-      }
-    }
-    if (csv != null) gated.setCsv(csv);
-    final b = await store.readListCsv(baylock.csvName);
-    if (b != null) baylock.setCsv(b);
     await reloadConfigFiles();
   }
 
-  /// "Generate Config Files" of one tab: saves the table CSV, then writes `config-<ID>.txt`.
+  /// "Generate Config Files" of one tab: writes `config-<ID>.txt` for each row.
   Future<Report> generateConfigs([ConfigTable? table]) async {
     final t = table ?? gated;
     final messages = <String>[];
-    await store.writeListCsv(t.exportCsv(), t.csvName);
     var done = 0;
     final seen = <String>{};
     for (final p in t.poles) {
@@ -325,11 +313,10 @@ class Workspace extends ChangeNotifier {
     return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
+  /// A new work folder: Config_Files is read again. The tables do not change (they sync with
+  /// the OTA server).
   Future<bool> chooseFolder() async {
     if (!await store.chooseFolder()) return false;
-    for (final t in tables) {
-      t.clearPoles();
-    }
     configFiles.clear();
     _fromFolder.clear();
     await load();

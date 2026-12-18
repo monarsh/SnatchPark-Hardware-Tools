@@ -5,9 +5,11 @@ Same output as the PySide6 Config Generator and the bash scripts (checked with `
 Tabs: Gated/ANPR System (SD Card Config, Internal Config) and Baylock System (SD Card Config).
 
 - SD Card Config tab: mainboard list -> `config-<MainboardID>.txt` (CRLF). First column "Mainboard ID"
-  (old files with "Pole ID" still load). "Generate Config Files" also saves `list.csv`.
+  (old files with "Pole ID" still load). The tables start empty: Sign In downloads them from the
+  OTA server. There is no automatic `list.csv` (v1.1.0-rc45). Load CSV and Save CSV import and
+  export a table (`list.csv`, `baylock_list.csv`; same format as the PySide6 tool).
 - Baylock System > SD Card Config tab: Baylock mainboard list -> `config-<MainboardID>.txt` with Baylock keys
-  (sample: `tests/fixtures/baylock/config-11.txt`). The list is saved in `baylock_list.csv`.
+  (sample: `tests/fixtures/baylock/config-11.txt`).
   Schema: `baylockSchema` in `snatchpark_core/lib/src/sdcard_config.dart`. Server type `baylock`.
 - Internal Config tab: `config-*.txt` -> `InternalConfig-<ID>.hex` (default address 0x08004000).
 
@@ -44,8 +46,9 @@ monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `
 
 ## Where the files go
 - Windows, Linux, macOS: work folder (default `Documents/SnatchPark Mainboard Config Generator`).
-  Change it with the folder button. The layout is the same as the PySide6 tool: `list.csv` + `Config_Files/`.
-- Android: app folder. Use the ZIP button (Export ZIP) to save `list.csv` + `Config_Files`.
+  Change it with the folder button. It holds `Config_Files/`. A new folder does not change the tables.
+- Android: app folder. Use the ZIP button (Export ZIP) to save the tables (`list.csv`,
+  `baylock_list.csv`) + `Config_Files`.
 - iOS: app folder, shown in the Files app (On My iPhone > SnatchPark Config). ZIP button also works.
 - Web: browser memory. Use the ZIP button to save the files.
 

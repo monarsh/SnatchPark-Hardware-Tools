@@ -1,11 +1,11 @@
-/// Where the app keeps list.csv and the Config_Files folder.
+/// Where the app keeps the Config_Files folder (the tables sync with the OTA server; there is
+/// no automatic list.csv since v1.1.0-rc45).
 ///
 /// Desktop: the program folder (if not writable: Documents/SnatchPark Mainboard Config Generator).
-///   The user can select another folder. Layout as the PySide6 tool: list.csv + Config_Files/.
+///   The user can select another folder.
 /// Android: the app documents folder, or a folder the user selects (Documents, Download).
 /// iOS: the app documents folder (shown in the Files app).
-/// At the first start, the default list.csv (app asset) is written to the folder.
-/// Web: browser memory. list.csv is kept in the browser storage. Use Export ZIP to save files.
+/// Web: browser memory. Use Export ZIP to save files.
 library;
 
 import 'package:snatchpark_core/snatchpark_core.dart' show ApiTransport;
@@ -23,10 +23,6 @@ abstract class Store {
 
   /// True on desktop: the user can select another work folder.
   bool get canChooseFolder;
-
-  /// A table CSV in the work folder: list.csv (default) or baylock_list.csv.
-  Future<String?> readListCsv([String name = 'list.csv']);
-  Future<void> writeListCsv(String text, [String name = 'list.csv']);
 
   /// All files in Config_Files: name -> bytes.
   Future<Map<String, List<int>>> readOutputs();
