@@ -2,8 +2,8 @@
 /// Server, Push to Server. See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
 ///
 /// - Sign-in: OTA portal user account (server v2.0.0-rc.11: no API keys). Sign In and Sign Out
-///   buttons; the session ([account]) stays until Sign Out, a 401 answer or the exit. Fetch and
-///   Push need a session. The token stays in memory.
+///   buttons; the session ([account]) stays until Sign Out or a 401 answer, also after a
+///   restart (the token is saved in the app settings). Fetch and Push need a session.
 /// - Fetch: the table gets every config of its type on the server.
 /// - Push: the table is compared with the server. New Mainboard IDs are added, changed values
 ///   are sent (only the changed fields). A changed Mainboard ID of a fetched row renames the
@@ -28,9 +28,9 @@ ApiTransport? Function() apiTransportFactory = createApiTransport;
 
 Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
-/// The signed-in session (Sign In button), shared by both tabs. Kept until Sign Out, a 401
-/// answer or the exit (user 2026-12-18: "there must be login and logout button. logout if
-/// session gets 401. cannot download if not login").
+/// The signed-in session (Sign In button), shared by both tabs. Kept until Sign Out or a 401
+/// answer, also after a restart: the token is saved (user 2026-12-18: "there must be login and
+/// logout button. logout if session gets 401" and "Closing the program not sign out").
 class ServerAccount extends ChangeNotifier {
   ServerSession? _session;
 
@@ -40,6 +40,49 @@ class ServerAccount extends ChangeNotifier {
   bool get signedIn => _session?.signedIn ?? false;
   String get user => signedIn ? _session!.user.trim() : '';
   ServerSession? get session => signedIn ? _session : null;
+
+  static const _sessionKey = 'configs/session';
+  static const _sessionUserKey = 'configs/sessionUser';
+  static const _sessionUrlKey = 'configs/sessionUrl';
+
+  /// At the start: the saved session of the last run (if the server URL is the same).
+  Future<void> restore() async {
+    final http = apiTransportFactory();
+    if (http == null) return;
+    final prefs = await _prefs;
+    final token = prefs.getString(_sessionKey) ?? '';
+    final root = serverRoot(prefs.getString(_urlKey) ?? '');
+    if (token.isEmpty || prefs.getString(_sessionUrlKey) != root) return;
+    _attach(
+      ServerSession(
+        http,
+        root: root,
+        user: prefs.getString(_sessionUserKey) ?? '',
+        password: '',
+        userAgent: 'SnatchPark-Mainboard-Config-Generator',
+        token: token,
+      ),
+    );
+    notifyListeners();
+  }
+
+  void _attach(ServerSession session) {
+    session.onSignedOut = (reason) {
+      if (!identical(_session, session)) return;
+      _session = null;
+      _forget();
+      notice = 'Signed out: $reason';
+      notifyListeners();
+    };
+    _session = session;
+  }
+
+  Future<void> _forget() async {
+    final prefs = await _prefs;
+    await prefs.remove(_sessionKey);
+    await prefs.remove(_sessionUserKey);
+    await prefs.remove(_sessionUrlKey);
+  }
 
   /// Returns the error text, or null when signed in.
   Future<String?> signIn(
@@ -63,23 +106,22 @@ class ServerAccount extends ChangeNotifier {
     } on ConfigsApiError catch (e) {
       return e.message;
     }
-    session.onSignedOut = (reason) {
-      if (!identical(_session, session)) return;
-      _session = null;
-      notice = 'Signed out: $reason';
-      notifyListeners();
-    };
-    _session = session;
+    _attach(session);
+    final prefs = await _prefs;
+    await prefs.setString(_sessionKey, session.token!);
+    await prefs.setString(_sessionUserKey, session.user.trim());
+    await prefs.setString(_sessionUrlKey, session.root);
     notice = '';
     notifyListeners();
     return null;
   }
 
-  /// POST /api/auth/logout. Errors are ignored.
+  /// Sign Out: POST /api/auth/logout (errors are ignored). The exit does not sign out.
   Future<void> signOut() async {
     final session = _session;
     if (session == null) return;
     _session = null;
+    await _forget();
     notifyListeners();
     await session.signOut().timeout(
       const Duration(seconds: 10),

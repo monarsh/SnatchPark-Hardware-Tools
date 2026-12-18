@@ -75,6 +75,26 @@ void main() {
     expect(s.logLines.last, 'FAIL  Download: not signed in. Click Sign In.');
   });
 
+  testWidgets('a saved session stays after a restart', (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'server/session': 'tok',
+      'server/sessionUser': 'flasher1',
+      'server/sessionUrl': defaultFirmwareUrl,
+    });
+    final s = FlasherState(await SharedPreferences.getInstance());
+    expect(s.signedIn, isTrue);
+    expect(s.signedInUser, 'flasher1');
+    // Saved for another server URL: not used.
+    SharedPreferences.setMockInitialValues({
+      'server/session': 'tok',
+      'server/sessionUrl': 'http://other',
+    });
+    expect(
+      FlasherState(await SharedPreferences.getInstance()).signedIn,
+      isFalse,
+    );
+  });
+
   testWidgets('desktop: short window scrolls, the log keeps its height', (
     tester,
   ) async {

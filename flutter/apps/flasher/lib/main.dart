@@ -180,8 +180,7 @@ class _HomePageState extends State<HomePage> {
       }
     }
     s.removeBackups();
-    await s.signOut();
-    return AppExitResponse.exit;
+    return AppExitResponse.exit; // the session stays (Sign Out ends it)
   }
 
   /// Sign In dialog: user account of the OTA portal (FLASHER_API.md section 1).

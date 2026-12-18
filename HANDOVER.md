@@ -81,7 +81,16 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc36` (2026-12-18, user: "there must be login and logout button. logout if
+- Latest: `v1.1.0-rc37` (2026-12-18, user: "The session stays open until you click Sign Out or any
+  401 from the server. Closing the program not sign out"): `ServerSession(token:)` and `token`
+  getter. Flasher prefs `server/session`, `server/sessionUser`, `server/sessionUrl`
+  (`_restoreSession` in the FlasherState constructor; exit no longer signs out). Config Generator
+  prefs `configs/session`, `configs/sessionUser`, `configs/sessionUrl`; `account.restore()` in
+  `main()`; the AppLifecycleListener is removed. Sign Out and 401 delete the saved token. The
+  token is plain text in the app settings (as the remembered password). Tests: core 150,
+  flasher 11, config_generator 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc37".
+- `v1.1.0-rc36` (2026-12-18, user: "there must be login and logout button. logout if
   session gets 401. cannott download if not login"): `ServerSession.send` throws `SignInError`
   without a session and on 401 clears the token and calls `onSignedOut(reason)` (no automatic
   sign-in any more); `signedOutText`. Flasher: `FlasherState.signIn/signOut/signedIn/

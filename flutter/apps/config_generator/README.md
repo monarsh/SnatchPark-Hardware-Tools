@@ -18,8 +18,9 @@ monarsh/Mainboard-OTA-Firmware). Both tabs have Fetch from Server and Push to Se
   one session (server v2.0.0-rc.12): a sign-in somewhere else ends this one ("Signed in
   elsewhere"), so use a user only for the Config Generator.
 - Sign In / Sign Out buttons at the top (`account` in `lib/server_sync.dart`). Fetch and Push
-  work only when signed in. The session stays until Sign Out or the exit. Any 401 answer signs
-  out (no automatic sign-in) and a message says why: click Sign In again. The Sign In dialog has
+  work only when signed in. The session stays until Sign Out or a 401 answer; closing the app
+  does not sign out (the token is saved in the app settings, `configs/session`). Any 401 answer
+  signs out (no automatic sign-in) and a message says why: click Sign In again. The Sign In dialog has
   user name, password and "Remember password on this device" (saved in the app settings, plain
   text).
 - Server Settings (server button at the top): server URL (default

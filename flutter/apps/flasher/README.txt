@@ -93,9 +93,10 @@ Each config is checked with its CRC16.
 Sign In / Sign Out (buttons at the top right): the Flasher signs in with an OTA
 portal user account (no API keys since the server v2.0.0-rc.11). The user name
 shows next to the Sign Out button. "Download Firmwares" works only when signed in.
-The Flasher stays signed in until Sign Out or the exit. When the server ends the
-session (HTTP 401, for example after 30 minutes with no call), the Flasher signs
-out and the log says why: click Sign In again.
+The Flasher stays signed in until Sign Out or until the server ends the session
+(HTTP 401, for example after 30 minutes with no call; the log says why: click
+Sign In again). Closing the Flasher does not sign out: the session token is saved
+in the program settings and the next start is still signed in.
   - An admin makes the user on the OTA portal: Users > Add user, role operator.
     A new user can be used at once (no password change).
   - One user, one session: when the same user signs in somewhere else (browser,

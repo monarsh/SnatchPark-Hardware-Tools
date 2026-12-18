@@ -53,6 +53,7 @@ class FlasherState extends ChangeNotifier {
       backupsDir = '$appFolder${sep}Backups';
       cli = findCli(appFolder);
     }
+    _restoreSession();
     mode = prefs.getString('mode') ?? 'Normal';
     freq = prefs.getInt('freq') ?? 4000;
     format = prefs.getString('fw/format') ?? 'HEX';
@@ -158,6 +159,44 @@ class FlasherState extends ChangeNotifier {
   bool get signedIn => _session?.signedIn ?? false;
   String get signedInUser => signedIn ? _session!.user.trim() : '';
 
+  // Saved session: it stays after a restart, until Sign Out or a 401 answer.
+  static const _sessionKey = 'server/session';
+  static const _sessionUserKey = 'server/sessionUser';
+  static const _sessionUrlKey = 'server/sessionUrl';
+
+  void _restoreSession() {
+    final token = prefs.getString(_sessionKey) ?? '';
+    if (token.isEmpty || prefs.getString(_sessionUrlKey) != serverUrl) return;
+    _attach(
+      ServerSession(
+        IoHttpTransport(),
+        root: serverUrl,
+        user: prefs.getString(_sessionUserKey) ?? '',
+        password: '',
+        userAgent: downloadUserAgent,
+        token: token,
+      ),
+    );
+  }
+
+  void _attach(ServerSession session) {
+    session.onSignedOut = (reason) {
+      if (!identical(_session, session)) return;
+      _session = null;
+      _forgetSession();
+      log('Signed out: $reason');
+      status = 'Signed out';
+      notifyListeners();
+    };
+    _session = session;
+  }
+
+  void _forgetSession() {
+    prefs.remove(_sessionKey);
+    prefs.remove(_sessionUserKey);
+    prefs.remove(_sessionUrlKey);
+  }
+
   /// Sign In. Returns the error text, or null when signed in.
   Future<String?> signIn(String user, String password) async {
     await signOut();
@@ -180,24 +219,21 @@ class FlasherState extends ChangeNotifier {
       notifyListeners();
       return e.message;
     }
-    session.onSignedOut = (reason) {
-      if (!identical(_session, session)) return;
-      _session = null;
-      log('Signed out: $reason');
-      status = 'Signed out';
-      notifyListeners();
-    };
-    _session = session;
+    _attach(session);
+    await prefs.setString(_sessionKey, session.token!);
+    await prefs.setString(_sessionUserKey, session.user.trim());
+    await prefs.setString(_sessionUrlKey, serverUrl);
     log('Signed in to $serverUrl as ${session.user.trim()}.');
     notifyListeners();
     return null;
   }
 
-  /// Sign Out (POST /api/auth/logout). Also at the exit.
+  /// Sign Out (POST /api/auth/logout). The exit does not sign out.
   Future<void> signOut() async {
     final session = _session;
     if (session == null) return;
     _session = null;
+    _forgetSession();
     await session.signOut().timeout(
       const Duration(seconds: 10),
       onTimeout: () {},

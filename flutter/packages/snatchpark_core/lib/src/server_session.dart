@@ -4,12 +4,14 @@
 ///
 ///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON user name and password)
 ///     -> token in the `Set-Cookie: sp_session=<token>` header
+///   The apps save the token, so the session stays after a restart; it ends only with Sign Out
+///   or a 401 answer (user 2026-12-18).
 ///   every call: `Authorization: Bearer <token>`; on 401 the session is signed out: the person
 ///   clicks Sign In again (user 2026-12-18: "logout if session gets 401"). Never an automatic
 ///   sign-in: with one session per user (server v2.0.0-rc.12) it would end the other session.
 ///   POST `<root>/api/auth/logout` at the end
 ///
-/// The token stays in memory only. Pure Dart: the app gives the HTTP transport.
+/// Pure Dart: the app gives the HTTP transport.
 library;
 
 import 'dart:convert';
@@ -82,7 +84,9 @@ class ServerSession implements ApiTransport, HttpTransport {
     required this.user,
     required this.password,
     this.userAgent = 'SnatchPark-Hardware-Tools',
-  }) : root = serverRoot(root);
+    String? token,
+  }) : root = serverRoot(root),
+       _token = (token == null || token.isEmpty) ? null : token;
 
   final ApiTransport http;
   final String root;
@@ -95,6 +99,11 @@ class ServerSession implements ApiTransport, HttpTransport {
   void Function(String reason)? onSignedOut;
 
   bool get signedIn => _token != null;
+
+  /// The session token, to keep the session after a program restart (user 2026-12-18: "The
+  /// session stays open until you click Sign Out or any 401 from the server. Closing the
+  /// program not sign out"). null when signed out.
+  String? get token => _token;
 
   /// POST /api/auth/login. Throws [SignInError].
   Future<void> signIn() async {

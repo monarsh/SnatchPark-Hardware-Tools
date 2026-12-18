@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc37 (2026-12-18)
+- Flasher and Config Generator: closing the program does not sign out (user: "The session stays
+  open until you click Sign Out or any 401 from the server. Closing the program not sign out").
+  The session token is saved in the program settings. The next start is still signed in (same
+  server URL). Sign Out or an HTTP 401 deletes the saved token.
+
 ## v1.1.0-rc36 (2026-12-18)
 - Flasher and Config Generator: Sign In and Sign Out buttons at the top (user: "there must be
   login and logout button. logout if session gets 401. cannott download if not login").

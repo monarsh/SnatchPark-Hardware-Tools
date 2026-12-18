@@ -238,6 +238,12 @@ void main() {
     expect(server.logins.single, {'username': 'configgen', 'password': 'pw'});
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('configs/key'), isNull); // old key removed
+    // Restart: the saved session stays (no new sign-in).
+    expect(prefs.getString('configs/session'), 'tok');
+    final again = ServerAccount();
+    await again.restore();
+    expect(again.signedIn, isTrue);
+    expect(again.user, 'configgen');
 
     await tester.tap(fetch);
     await tester.pumpAndSettle();
@@ -272,6 +278,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);
     expect(server.calls.last, 'POST /mbfirmware/api/auth/logout');
+    expect(prefs.getString('configs/session'), isNull);
     expect(find.text('Sign In'), findsOneWidget);
   });
 
@@ -306,6 +313,7 @@ void main() {
     await tester.tap(find.text('Fetch from Server').first);
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);
+    expect(prefs.getString('configs/session'), isNull);
     expect(find.textContaining('signed out'), findsWidgets);
     expect(server.logins.length, 1); // no automatic sign-in
     await tester.tap(find.text('OK'));

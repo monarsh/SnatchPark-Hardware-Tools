@@ -1,5 +1,3 @@
-import 'dart:ui' show AppExitResponse;
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +22,8 @@ Future<void> main() async {
   } catch (_) {}
   final ws = Workspace(await createStore(), defaultCsv: defaultCsv);
   await ws.load();
+  await account
+      .restore(); // the session of the last run stays (until Sign Out or a 401)
   runApp(App(ws));
 }
 
@@ -80,19 +80,10 @@ class _HomePageState extends State<HomePage>
     // Internal Config tab: read Config_Files again when the tab opens (same as the PySide6 tool).
     // A 401 answer signs out: show why.
     account.addListener(_signedOutNotice);
-    // Exit (desktop): sign out first (CONFIGS_API.md: logout at program exit).
-    _exit = AppLifecycleListener(
-      onExitRequested: () async {
-        await account.signOut();
-        return AppExitResponse.exit;
-      },
-    );
     tabs.addListener(() {
       if (!tabs.indexIsChanging && tabs.index == 1) ws.reloadConfigFiles();
     });
   }
-
-  late final AppLifecycleListener _exit;
 
   void _signedOutNotice() {
     final text = account.notice;
@@ -104,7 +95,6 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     account.removeListener(_signedOutNotice);
-    _exit.dispose();
     tabs.dispose();
     super.dispose();
   }
