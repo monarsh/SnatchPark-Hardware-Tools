@@ -36,7 +36,7 @@ final serverFields = serverFieldsOf(gatedSchema);
 
 const _messages = <int, String>{
   400: 'a value is not accepted',
-  401: 'the session ended or the user is not active. Check Server Settings',
+  401: signedOutText,
   403:
       'the user must set a new password first (sign in once on the OTA portal)',
   404: 'no config with this Mainboard ID on the server',

@@ -199,10 +199,11 @@ void main() {
     expect(ws.poles.length, 2); // Gated/ANPR table does not change
   });
 
-  testWidgets('Fetch from Server and Push to Server buttons', (tester) async {
+  testWidgets('Sign In, Fetch from Server and Push to Server', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    addTearDown(account.signOut);
     SharedPreferences.setMockInitialValues({
       'configs/user': 'configgen',
       'configs/password': 'pw',
@@ -216,7 +217,29 @@ void main() {
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Fetch from Server'));
+    // Not signed in: Fetch is off.
+    final fetch = find.text('Fetch from Server').first;
+    await tester.tap(fetch);
+    await tester.pumpAndSettle();
+    expect(server.calls, isEmpty);
+
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember password on this device'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Sign In'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(account.signedIn, isTrue);
+    expect(find.text('Sign Out'), findsOneWidget);
+    expect(server.logins.single, {'username': 'configgen', 'password': 'pw'});
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('configs/key'), isNull); // old key removed
+
+    await tester.tap(fetch);
     await tester.pumpAndSettle();
     expect(find.text('Mainboard 2006'), findsOneWidget);
     expect(find.text('Mainboard 2007'), findsOneWidget);
@@ -231,10 +254,8 @@ void main() {
     expect(find.text('1 of 1 change(s) sent.'), findsOneWidget);
     expect(server.configs['2006']!['language'], 'my');
     expect(server.calls.where((c) => c.startsWith('PUT')), ['PUT /gated/2006']);
-    expect(server.calls.last, 'POST /mbfirmware/api/auth/logout');
-    expect(server.calls.first, 'POST /mbfirmware/api/auth/login');
+    expect(server.logins.length, 1); // one session for all calls
     expect(server.tokens.toSet(), {'Bearer tok'});
-
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
 
@@ -246,12 +267,19 @@ void main() {
     expect(server.calls, contains('GET /baylock'));
     expect(ws.baylock.poles.single.id, '11');
     expect(ws.baylock.poles.single['Baylock Log TCP Port'], '5240');
+
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    expect(account.signedIn, isFalse);
+    expect(server.calls.last, 'POST /mbfirmware/api/auth/logout');
+    expect(find.text('Sign In'), findsOneWidget);
   });
 
-  testWidgets('no saved password: the sign-in dialog opens', (tester) async {
+  testWidgets('401: signed out, Fetch is off again', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    addTearDown(account.signOut);
     SharedPreferences.setMockInitialValues({'configs/user': 'configgen'});
     final server = FakeServer();
     apiTransportFactory = () => server;
@@ -260,17 +288,29 @@ void main() {
     await ws.load();
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Sign In'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(account.signedIn, isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString('configs/password'), isNull); // not remembered
+
+    server.expired = true;
     await tester.tap(find.text('Fetch from Server').first);
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to the OTA server'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextField, 'Password'), 'pw');
-    await tester.tap(find.text('Sign in'));
+    expect(account.signedIn, isFalse);
+    expect(find.textContaining('signed out'), findsWidgets);
+    expect(server.logins.length, 1); // no automatic sign-in
+    await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(server.calls.first, 'POST /mbfirmware/api/auth/login');
-    expect(server.logins.single, {'username': 'configgen', 'password': 'pw'});
-    final prefs = await SharedPreferences.getInstance();
-    // Remember is off when a user name is saved without a password.
-    expect(prefs.getString('configs/password'), isNull);
+    expect(find.text('Sign In'), findsOneWidget);
   });
 }
 
@@ -289,6 +329,7 @@ class FakeServer implements ApiTransport {
   final calls = <String>[];
   final tokens = <String>[];
   final logins = <Object?>[];
+  bool expired = false;
 
   @override
   Future<HttpAnswer> send(
@@ -307,6 +348,7 @@ class FakeServer implements ApiTransport {
       }, Uint8List.fromList(utf8.encode('{"user": {}}')));
     }
     tokens.add(headers['Authorization'] ?? '');
+    if (expired) return jsonAnswer(401, {'error': 'Not authenticated'});
     if (path.endsWith('/api/auth/logout')) return jsonAnswer(200, {});
     if (method == 'GET' && path == '/baylock') return jsonAnswer(200, baylock);
     if (method == 'GET') return jsonAnswer(200, configs.values.toList());

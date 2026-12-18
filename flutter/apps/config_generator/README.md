@@ -16,12 +16,14 @@ monarsh/Mainboard-OTA-Firmware). Both tabs have Fetch from Server and Push to Se
 - Sign-in: OTA portal user account (admin or operator; no API keys since server v2.0.0-rc.11).
   An admin makes the user (Users > Add user); a new user needs no password change. One user has
   one session (server v2.0.0-rc.12): a sign-in somewhere else ends this one ("Signed in
-  elsewhere"), so use a user only for the Config Generator. Each Fetch or Push signs in, does the
-  calls and signs out. On 401 "Not authenticated" it signs in again one time; on 401 "Signed in
-  elsewhere" it stops.
+  elsewhere"), so use a user only for the Config Generator.
+- Sign In / Sign Out buttons at the top (`account` in `lib/server_sync.dart`). Fetch and Push
+  work only when signed in. The session stays until Sign Out or the exit. Any 401 answer signs
+  out (no automatic sign-in) and a message says why: click Sign In again. The Sign In dialog has
+  user name, password and "Remember password on this device" (saved in the app settings, plain
+  text).
 - Server Settings (server button at the top): server URL (default
-  `https://fware.snatchpark.com/mbfirmware`), user name, password, "Remember password on this
-  device" (saved in the app settings, plain text). No saved password: Fetch or Push asks for it.
+  `https://fware.snatchpark.com/mbfirmware`). A new URL signs out.
 - Fetch from Server: the table gets every config of its type on the server.
 - Push to Server: reads the server, compares, shows the list, then sends. New Mainboard IDs are
   added (POST). Changed rows send only the changed fields (PUT). A changed Mainboard ID of a fetched

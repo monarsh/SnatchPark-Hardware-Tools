@@ -180,49 +180,43 @@ class _HomePageState extends State<HomePage> {
       }
     }
     s.removeBackups();
+    await s.signOut();
     return AppExitResponse.exit;
   }
 
-  /// User account for the OTA portal (FLASHER_API.md section 1). [settings]: the Server
-  /// Settings dialog (with the URL). Returns the user name and password, or null (Cancel).
-  Future<(String, String)?> _account({required bool settings}) async {
-    final url = TextEditingController(text: s.serverUrl);
+  /// Sign In dialog: user account of the OTA portal (FLASHER_API.md section 1).
+  Future<void> _signIn() async {
     final user = TextEditingController(text: s.serverUser);
     final password = TextEditingController(text: s.serverPassword);
-    var remember = s.serverPassword.isNotEmpty || s.serverUser.isEmpty;
+    var remember = s.serverPassword.isNotEmpty;
     final ok = await showDialog<bool>(
       context: context,
       builder: (d) => StatefulBuilder(
         builder: (d, setState) => AlertDialog(
-          title: Text(
-            settings ? 'Server Settings' : 'Sign in to the OTA server',
-          ),
+          title: const Text('Sign In'),
           content: SizedBox(
             width: 520,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (settings)
-                  TextField(
-                    controller: url,
-                    decoration: const InputDecoration(labelText: 'Server URL'),
-                  ),
+                Text('Server: ${s.serverUrl}'),
                 TextField(
                   controller: user,
-                  autofocus: !settings && user.text.isEmpty,
+                  autofocus: user.text.isEmpty,
                   decoration: const InputDecoration(
                     labelText: 'User name',
                     helperText:
                         'OTA portal user (admin or operator). '
-                        'One user for each flasher PC.',
+                        'One user for each flasher PC or phone.',
                   ),
                 ),
                 TextField(
                   controller: password,
                   obscureText: true,
-                  autofocus: !settings && user.text.isNotEmpty,
+                  autofocus: user.text.isNotEmpty,
                   decoration: const InputDecoration(labelText: 'Password'),
+                  onSubmitted: (_) => Navigator.pop(d, true),
                 ),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
@@ -235,48 +229,66 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
           actions: [
-            if (settings)
-              TextButton(
-                onPressed: () => url.text = defaultFirmwareUrl,
-                child: const Text('Default'),
-              ),
             TextButton(
               onPressed: () => Navigator.pop(d, false),
               child: const Text('Cancel'),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(d, true),
-              child: Text(settings ? 'Save' : 'Sign in'),
+              child: const Text('Sign In'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return null;
-    await s.setServer(
-      settings ? url.text : s.serverUrl,
-      user.text,
-      remember ? password.text : null,
-    );
-    return (user.text.trim(), password.text);
+    if (ok != true) return;
+    if (user.text.trim().isEmpty || password.text.isEmpty) {
+      return _tell('Sign In', 'Enter the user name and the password.');
+    }
+    await s.setServer(s.serverUrl, user.text, remember ? password.text : null);
+    final error = await s.signIn(user.text, password.text);
+    if (error != null && mounted) await _tell('Sign In', error);
   }
 
+  /// Server Settings: the server URL. A changed URL signs out.
   Future<void> _serverSettings() async {
-    await _account(settings: true);
+    final url = TextEditingController(text: s.serverUrl);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Server Settings'),
+        content: SizedBox(
+          width: 520,
+          child: TextField(
+            controller: url,
+            decoration: const InputDecoration(labelText: 'Server URL'),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => url.text = defaultFirmwareUrl,
+            child: const Text('Default'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(d, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    if (serverBase(url.text) != s.serverUrl) await s.signOut();
+    await s.setServer(url.text, s.serverUser, s.serverPassword);
   }
 
   // ---- Actions ----
   Future<void> _download() async {
-    var account = (s.serverUser, s.serverPassword);
-    if (account.$1.isEmpty || account.$2.isEmpty) {
-      final a = await _account(settings: false);
-      if (a == null) return;
-      account = a;
-    }
-    if (account.$1.isEmpty || account.$2.isEmpty) {
-      return _tell('Download', 'Enter the user name and the password.');
-    }
-    await s.downloadFirmwares(account.$1, account.$2);
+    if (!s.signedIn) return _tell('Download', 'Sign in first.');
+    await s.downloadFirmwares();
   }
 
   Future<void> _erase() async {
@@ -354,7 +366,13 @@ class _HomePageState extends State<HomePage> {
                 child: Text(appTitle, overflow: TextOverflow.ellipsis),
               ),
               const SizedBox(width: 12),
-              Text(versionLabel, style: Theme.of(context).textTheme.bodySmall),
+              Flexible(
+                child: Text(
+                  versionLabel,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             ],
           ),
           actions: [
@@ -374,6 +392,40 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
               ),
+            if (MediaQuery.sizeOf(context).width < 600)
+              // Phone: icon buttons (the title needs the room).
+              s.signedIn
+                  ? IconButton(
+                      tooltip: 'Sign Out (${s.signedInUser})',
+                      icon: const Icon(Icons.logout),
+                      onPressed: s.busy ? null : s.signOut,
+                    )
+                  : IconButton(
+                      tooltip: 'Sign In',
+                      icon: const Icon(Icons.login),
+                      onPressed: s.busy ? null : _signIn,
+                    )
+            else ...[
+              if (s.signedIn)
+                Padding(
+                  padding: const EdgeInsets.only(right: 4),
+                  child: Center(child: Text(s.signedInUser)),
+                ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: s.signedIn
+                    ? OutlinedButton.icon(
+                        onPressed: s.busy ? null : s.signOut,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Sign Out'),
+                      )
+                    : FilledButton.icon(
+                        onPressed: s.busy ? null : _signIn,
+                        icon: const Icon(Icons.login),
+                        label: const Text('Sign In'),
+                      ),
+              ),
+            ],
             IconButton(
               tooltip: 'Server Settings',
               icon: const Icon(Icons.settings),
@@ -721,11 +773,12 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Tooltip(
-          message:
-              'Download all firmware files and internal config HEX files from the server '
-              '(Server Settings) into the encrypted firmware store',
+          message: s.signedIn
+              ? 'Download all firmware files and internal config HEX files from the server '
+                    'into the encrypted firmware store'
+              : 'Sign in first (Sign In button at the top)',
           child: OutlinedButton(
-            onPressed: s.busy ? null : _download,
+            onPressed: s.busy || !s.signedIn ? null : _download,
             child: const Text('Download Firmwares'),
           ),
         ),

@@ -73,8 +73,8 @@ macOS:   double-click "SnatchPark Mainboard Flasher.app"
    the Application. A file name with no version cannot be flashed.
 5. Click "Flash Selected Regions".
 
-The release package has no firmware files. Click "Download Firmwares" first
-(it needs an OTA portal user account).
+The release package has no firmware files. Click "Sign In" (top right), then
+"Download Firmwares" (it needs an OTA portal user account).
 
 Firmware store: the downloaded files are encrypted (AES-256) in a hidden
 folder of the user, not next to the program:
@@ -90,8 +90,12 @@ Download Firmwares: downloads the firmware files from the SnatchPark server
 (https://fware.snatchpark.com/mbfirmware) and the internal config of every mainboard
 (InternalConfig-<ID>.hex only, no .txt; Gated/ANPR and Baylock) into the firmware store.
 Each config is checked with its CRC16.
-Sign-in: the Flasher signs in with an OTA portal user account (no API keys since
-the server v2.0.0-rc.11). The first time, it asks for the user name and password.
+Sign In / Sign Out (buttons at the top right): the Flasher signs in with an OTA
+portal user account (no API keys since the server v2.0.0-rc.11). The user name
+shows next to the Sign Out button. "Download Firmwares" works only when signed in.
+The Flasher stays signed in until Sign Out or the exit. When the server ends the
+session (HTTP 401, for example after 30 minutes with no call), the Flasher signs
+out and the log says why: click Sign In again.
   - An admin makes the user on the OTA portal: Users > Add user, role operator.
     A new user can be used at once (no password change).
   - One user, one session: when the same user signs in somewhere else (browser,
@@ -99,9 +103,9 @@ the server v2.0.0-rc.11). The first time, it asks for the user name and password
     signed in somewhere else". So make one user for each flasher PC or phone, and
     do not use a person's account.
   - "Remember password on this computer" saves the password in the program
-    settings (plain text). Without it, the Flasher asks at each download.
-  - A wrong password is not saved: the next download asks again.
-Change the server URL, user name or password with the Server Settings button.
+    settings (plain text), so the Sign In dialog has it. A wrong password is
+    not saved.
+Change the server URL with the Server Settings button (a new URL signs out).
 The Default button sets the URL above again.
   - Files keep the server file name. A file with the same name is overwritten.
   - Firmwares: the 5 newest versions of Bootloader, Update and Application

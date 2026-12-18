@@ -81,7 +81,18 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc35` (2026-12-17): Bitbucket upload step exits at the first 401/403. Test of
+- Latest: `v1.1.0-rc36` (2026-12-18, user: "there must be login and logout button. logout if
+  session gets 401. cannott download if not login"): `ServerSession.send` throws `SignInError`
+  without a session and on 401 clears the token and calls `onSignedOut(reason)` (no automatic
+  sign-in any more); `signedOutText`. Flasher: `FlasherState.signIn/signOut/signedIn/
+  signedInUser`, `downloadFirmwares()` uses the open session, `_signIn` dialog, Sign In/Out in
+  the AppBar (icons under 600 px), Download disabled when signed out, exit signs out, Server
+  Settings = URL only. Config Generator: `ServerAccount` (`account`) in server_sync.dart,
+  `signInDialog`, AppBar Sign In/Out (icons when narrow), Fetch/Push disabled when signed out,
+  SnackBar on 401 sign-out (`account.notice`), `AppLifecycleListener` signs out at exit.
+  Tests: core 150, flasher 10, config_generator 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc36".
+- `v1.1.0-rc35` (2026-12-17): Bitbucket upload step exits at the first 401/403. Test of
   the user's secrets (rerun of rc33 release job 154280944290): HTTP 401 "API token must be used
   with an atlassian registered email" for every file -> the user must set BITBUCKET_USER to the
   Atlassian account email. After that: rerun the release job of the newest tag.

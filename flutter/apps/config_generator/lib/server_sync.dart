@@ -1,8 +1,9 @@
 /// OTA server (Configs API, Gated/ANPR and Baylock configs): Server Settings, Fetch from
 /// Server, Push to Server. See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
 ///
-/// - Sign-in: OTA portal user account (server v2.0.0-rc.11: no API keys). One session for each
-///   Fetch or Push: sign in, the calls, sign out. The token stays in memory.
+/// - Sign-in: OTA portal user account (server v2.0.0-rc.11: no API keys). Sign In and Sign Out
+///   buttons; the session ([account]) stays until Sign Out, a 401 answer or the exit. Fetch and
+///   Push need a session. The token stays in memory.
 /// - Fetch: the table gets every config of its type on the server.
 /// - Push: the table is compared with the server. New Mainboard IDs are added, changed values
 ///   are sent (only the changed fields). A changed Mainboard ID of a fetched row renames the
@@ -27,40 +28,99 @@ ApiTransport? Function() apiTransportFactory = createApiTransport;
 
 Future<SharedPreferences> get _prefs => SharedPreferences.getInstance();
 
-/// User account dialog. [settings]: Server Settings (with the URL). Saves the values; the
-/// password only with "Remember password". Returns the user name and password, or null.
-Future<(String, String)?> _account(
-  BuildContext context, {
-  required bool settings,
-}) async {
+/// The signed-in session (Sign In button), shared by both tabs. Kept until Sign Out, a 401
+/// answer or the exit (user 2026-12-18: "there must be login and logout button. logout if
+/// session gets 401. cannot download if not login").
+class ServerAccount extends ChangeNotifier {
+  ServerSession? _session;
+
+  /// The reason of the last sign-out by the server (401), shown once.
+  String notice = '';
+
+  bool get signedIn => _session?.signedIn ?? false;
+  String get user => signedIn ? _session!.user.trim() : '';
+  ServerSession? get session => signedIn ? _session : null;
+
+  /// Returns the error text, or null when signed in.
+  Future<String?> signIn(
+    ApiTransport http,
+    String root,
+    String user,
+    String password,
+  ) async {
+    await signOut();
+    final session = ServerSession(
+      http,
+      root: root,
+      user: user,
+      password: password,
+      userAgent: 'SnatchPark-Mainboard-Config-Generator',
+    );
+    try {
+      await session.signIn();
+    } on SignInError catch (e) {
+      return e.message;
+    } on ConfigsApiError catch (e) {
+      return e.message;
+    }
+    session.onSignedOut = (reason) {
+      if (!identical(_session, session)) return;
+      _session = null;
+      notice = 'Signed out: $reason';
+      notifyListeners();
+    };
+    _session = session;
+    notice = '';
+    notifyListeners();
+    return null;
+  }
+
+  /// POST /api/auth/logout. Errors are ignored.
+  Future<void> signOut() async {
+    final session = _session;
+    if (session == null) return;
+    _session = null;
+    notifyListeners();
+    await session.signOut().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {},
+    );
+  }
+}
+
+final account = ServerAccount();
+
+/// Sign In dialog: OTA portal user account. Saves the user name, and the password only with
+/// "Remember password".
+Future<void> signInDialog(BuildContext context) async {
+  final http = apiTransportFactory();
+  if (http == null) {
+    showMessage(context, 'The OTA server is not available in the browser.');
+    return;
+  }
   final prefs = await _prefs;
-  final url = TextEditingController(
-    text: serverRoot(prefs.getString(_urlKey) ?? ''),
-  );
+  final root = serverRoot(prefs.getString(_urlKey) ?? '');
   final user = TextEditingController(text: prefs.getString(_userKey) ?? '');
   final password = TextEditingController(
     text: prefs.getString(_passwordKey) ?? '',
   );
-  var remember = password.text.isNotEmpty || user.text.isEmpty;
-  if (!context.mounted) return null;
+  var remember = password.text.isNotEmpty;
+  if (!context.mounted) return;
   final ok = await showDialog<bool>(
     context: context,
     builder: (d) => StatefulBuilder(
       builder: (d, setState) => AlertDialog(
-        title: Text(settings ? 'Server Settings' : 'Sign in to the OTA server'),
+        title: const Text('Sign In'),
         content: SizedBox(
           width: 520,
           child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (settings)
-                TextField(
-                  controller: url,
-                  decoration: const InputDecoration(labelText: 'Server URL'),
-                ),
+              Text('Server: $root'),
               TextField(
                 controller: user,
-                autofocus: !settings && user.text.isEmpty,
+                autofocus: user.text.isEmpty,
                 decoration: const InputDecoration(
                   labelText: 'User name',
                   helperText: 'OTA portal user (admin or operator)',
@@ -69,8 +129,9 @@ Future<(String, String)?> _account(
               TextField(
                 controller: password,
                 obscureText: true,
-                autofocus: !settings && user.text.isNotEmpty,
+                autofocus: user.text.isNotEmpty,
                 decoration: const InputDecoration(labelText: 'Password'),
+                onSubmitted: (_) => Navigator.pop(d, true),
               ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
@@ -83,73 +144,91 @@ Future<(String, String)?> _account(
           ),
         ),
         actions: [
-          if (settings)
-            TextButton(
-              onPressed: () => url.text = defaultFirmwareUrl,
-              child: const Text('Default'),
-            ),
           TextButton(
             onPressed: () => Navigator.pop(d, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(d, true),
-            child: Text(settings ? 'Save' : 'Sign in'),
+            child: const Text('Sign In'),
           ),
         ],
       ),
     ),
   );
-  if (ok != true) return null;
-  if (settings) await prefs.setString(_urlKey, serverRoot(url.text));
+  if (ok != true) return;
+  if (user.text.trim().isEmpty || password.text.isEmpty) {
+    if (context.mounted) {
+      showMessage(context, 'Enter the user name and the password.');
+    }
+    return;
+  }
   await prefs.setString(_userKey, user.text.trim());
-  if (remember && password.text.isNotEmpty) {
+  if (remember) {
     await prefs.setString(_passwordKey, password.text);
   } else {
     await prefs.remove(_passwordKey);
   }
   await prefs.remove(_oldKey);
-  return (user.text.trim(), password.text);
+  final error = await account.signIn(http, root, user.text, password.text);
+  if (error != null) {
+    if (error.contains('HTTP 401')) await prefs.remove(_passwordKey);
+    if (context.mounted) await showLines(context, 'Sign In', error, []);
+  } else if (context.mounted) {
+    showMessage(context, 'Signed in as ${account.user}.');
+  }
 }
 
-/// Server Settings dialog: server URL, user name and password.
+/// Server Settings dialog: the server URL. A changed URL signs out.
 Future<void> serverSettings(BuildContext context) async {
-  await _account(context, settings: true);
+  final prefs = await _prefs;
+  final url = TextEditingController(
+    text: serverRoot(prefs.getString(_urlKey) ?? ''),
+  );
+  if (!context.mounted) return;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      title: const Text('Server Settings'),
+      content: SizedBox(
+        width: 520,
+        child: TextField(
+          controller: url,
+          decoration: const InputDecoration(labelText: 'Server URL'),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => url.text = defaultFirmwareUrl,
+          child: const Text('Default'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(d, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(d, true),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return;
+  final root = serverRoot(url.text);
+  if (root != serverRoot(prefs.getString(_urlKey) ?? '')) {
+    await account.signOut();
+  }
+  await prefs.setString(_urlKey, root);
 }
 
-/// The API for [table] with a new session. No saved password: the sign-in dialog opens.
-Future<(ConfigsApi, ServerSession)?> _api(
-  BuildContext context,
-  ConfigTable table,
-) async {
-  final http = apiTransportFactory();
-  if (http == null) {
-    showMessage(context, 'The OTA server is not available in the browser.');
+/// The API for [table] with the signed-in session, or null (not signed in).
+ConfigsApi? _api(BuildContext context, ConfigTable table) {
+  final session = account.session;
+  if (session == null) {
+    showMessage(context, 'Sign in first (Sign In button at the top).');
     return null;
   }
-  final prefs = await _prefs;
-  var account = (
-    prefs.getString(_userKey) ?? '',
-    prefs.getString(_passwordKey) ?? '',
-  );
-  if (account.$1.isEmpty || account.$2.isEmpty) {
-    if (!context.mounted) return null;
-    final a = await _account(context, settings: false);
-    if (a == null) return null;
-    account = a;
-  }
-  if (account.$1.isEmpty || account.$2.isEmpty) return null;
-  final session = ServerSession(
-    http,
-    root: prefs.getString(_urlKey) ?? '',
-    user: account.$1,
-    password: account.$2,
-    userAgent: 'SnatchPark-Mainboard-Config-Generator',
-  );
-  return (
-    ConfigsApi(session, base: session.root, schema: table.schema),
-    session,
-  );
+  return ConfigsApi(session, base: session.root, schema: table.schema);
 }
 
 /// Run [work] with a "please wait" dialog. Errors come back as text.
@@ -179,7 +258,6 @@ Future<(T?, String?)> _busy<T>(
   try {
     return (await work(), null);
   } on SignInError catch (e) {
-    if (e.status == 401) await (await _prefs).remove(_passwordKey);
     return (null, e.message);
   } on ConfigsApiError catch (e) {
     return (null, e.message);
@@ -191,19 +269,12 @@ Future<(T?, String?)> _busy<T>(
 }
 
 Future<void> fetchFromServer(BuildContext context, ConfigTable ws) async {
-  final got = await _api(context, ws);
-  if (got == null || !context.mounted) return;
-  final (api, session) = got;
+  final api = _api(context, ws);
+  if (api == null) return;
   final (server, error) = await _busy(
     context,
     'Fetching ${ws.schema.name} configs ...',
-    () async {
-      try {
-        return await api.fetch();
-      } finally {
-        await session.signOut();
-      }
-    },
+    api.fetch,
   );
   if (!context.mounted) return;
   if (server == null) {
@@ -229,22 +300,12 @@ Future<void> fetchFromServer(BuildContext context, ConfigTable ws) async {
 }
 
 Future<void> pushToServer(BuildContext context, ConfigTable ws) async {
-  final got = await _api(context, ws);
-  if (got == null || !context.mounted) return;
-  final (api, session) = got;
-  try {
-    await _push(context, ws, api, session);
-  } finally {
-    await session.signOut();
-  }
+  final api = _api(context, ws);
+  if (api == null) return;
+  await _push(context, ws, api);
 }
 
-Future<void> _push(
-  BuildContext context,
-  ConfigTable ws,
-  ConfigsApi api,
-  ServerSession session,
-) async {
+Future<void> _push(BuildContext context, ConfigTable ws, ConfigsApi api) async {
   final (server, error) = await _busy(
     context,
     'Reading the server configs ...',
@@ -307,7 +368,6 @@ Future<void> _push(
       }
     }
   });
-  await session.signOut(); // before the result dialog
   if (!context.mounted) return;
   await showLines(
     context,

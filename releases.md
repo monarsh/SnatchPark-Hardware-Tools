@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc36 (2026-12-18)
+- Flasher and Config Generator: Sign In and Sign Out buttons at the top (user: "there must be
+  login and logout button. logout if session gets 401. cannott download if not login").
+  - Sign In asks for the OTA portal user name and password. The user name shows next to Sign Out.
+    The session stays until Sign Out or the program exit (the exit also signs out).
+  - Download Firmwares (Flasher) and Fetch from Server / Push to Server (Config Generator) are off
+    when not signed in.
+  - Any HTTP 401 from the server signs out at once (no automatic sign-in). The Flasher log and a
+    Config Generator message say why ("the session ended" or "signed in somewhere else").
+  - Server Settings has only the server URL now. A new URL signs out.
+  - Phone (narrow) screens: icon buttons for Sign In and Sign Out.
+
 ## v1.1.0-rc35 (2026-12-17)
 - Build (Bitbucket Downloads upload): stops at the first HTTP 401 or 403 with a clear error (it
   tried each file 3 times before). First test with the user's secrets: HTTP 401 "API token must

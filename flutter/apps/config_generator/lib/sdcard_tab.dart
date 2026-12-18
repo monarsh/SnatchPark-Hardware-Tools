@@ -118,7 +118,7 @@ class _SdCardTabState extends State<SdCardTab> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: ws,
+      listenable: Listenable.merge([ws, account]),
       builder: (context, _) {
         if (selected != null && !t.poles.contains(selected)) selected = null;
         final toolbar = Toolbar([

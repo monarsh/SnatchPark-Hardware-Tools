@@ -151,7 +151,62 @@ class FlasherState extends ChangeNotifier {
   String get serverUser => prefs.getString('server/user') ?? '';
   String get serverPassword => prefs.getString('server/password') ?? '';
 
-  /// [password] null: not saved (asked at each download).
+  /// The signed-in session (Sign In button), null when signed out. Kept until Sign Out, a 401
+  /// answer or the exit (user 2026-12-18: "there must be login and logout button. logout if
+  /// session gets 401. cannot download if not login").
+  ServerSession? _session;
+  bool get signedIn => _session?.signedIn ?? false;
+  String get signedInUser => signedIn ? _session!.user.trim() : '';
+
+  /// Sign In. Returns the error text, or null when signed in.
+  Future<String?> signIn(String user, String password) async {
+    await signOut();
+    final session = ServerSession(
+      IoHttpTransport(),
+      root: serverUrl,
+      user: user,
+      password: password,
+      userAgent: downloadUserAgent,
+    );
+    try {
+      await session.signIn();
+    } on SignInError catch (e) {
+      if (e.status == 401) await prefs.remove('server/password');
+      log('FAIL  ${e.message}');
+      notifyListeners();
+      return e.message;
+    } on DownloadError catch (e) {
+      log('FAIL  Sign-in: ${e.message}');
+      notifyListeners();
+      return e.message;
+    }
+    session.onSignedOut = (reason) {
+      if (!identical(_session, session)) return;
+      _session = null;
+      log('Signed out: $reason');
+      status = 'Signed out';
+      notifyListeners();
+    };
+    _session = session;
+    log('Signed in to $serverUrl as ${session.user.trim()}.');
+    notifyListeners();
+    return null;
+  }
+
+  /// Sign Out (POST /api/auth/logout). Also at the exit.
+  Future<void> signOut() async {
+    final session = _session;
+    if (session == null) return;
+    _session = null;
+    await session.signOut().timeout(
+      const Duration(seconds: 10),
+      onTimeout: () {},
+    );
+    log('Signed out.');
+    notifyListeners();
+  }
+
+  /// [password] null: not saved (asked at each sign-in).
   Future<void> setServer(String url, String user, String? password) async {
     // An empty URL gives the default (FLASHER_API.md: /mbfirmware).
     await prefs.setString('server/url', serverBase(url));
@@ -582,7 +637,14 @@ class FlasherState extends ChangeNotifier {
     _end(ok);
   }
 
-  Future<void> downloadFirmwares(String user, String password) async {
+  Future<void> downloadFirmwares() async {
+    final http = _session;
+    if (http == null || !http.signedIn) {
+      log('FAIL  Download: not signed in. Click Sign In.');
+      status = 'Not signed in';
+      notifyListeners();
+      return;
+    }
     busy = true;
     bar.value = (0, '');
     logLines
@@ -591,20 +653,10 @@ class FlasherState extends ChangeNotifier {
         'Download firmwares and internal configs from $serverUrl to the firmware store',
       );
     notifyListeners();
-    // Sign in with the user account. The token stays in memory; sign out at the end.
-    final http = ServerSession(
-      IoHttpTransport(),
-      root: serverUrl,
-      user: user,
-      password: password,
-      userAgent: downloadUserAgent,
-    );
     void step(int n, int t) => bar.value = (t == 0 ? 0 : n / t, '');
 
     String? error;
     try {
-      await http.signIn();
-      log('Signed in as ${user.trim()}.');
       final r = await downloadAll(
         http,
         EncryptedDirectoryStore(fwDir),
@@ -629,15 +681,11 @@ class FlasherState extends ChangeNotifier {
       if (failed > 0) error = '$failed file(s) failed';
     } on SignInError catch (e) {
       error = e.message;
-      if (e.status == 401) {
-        await prefs.remove('server/password'); // wrong password: ask again
-      }
     } on DownloadError catch (e) {
       error = e.message;
     } catch (e) {
       error = '$e';
     }
-    await http.signOut();
     if (error != null) {
       log('FAIL  Download: $error');
       status = 'Download failed';

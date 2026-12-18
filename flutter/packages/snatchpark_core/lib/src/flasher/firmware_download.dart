@@ -42,7 +42,7 @@ const indexKeys = [
 
 const httpMessages = <int, String>{
   400: 'bad filter',
-  401: 'the session ended or the user is not active. Check Server Settings',
+  401: signedOutText,
   403:
       'the user must set a new password first (sign in once on the OTA portal)',
   404: 'no firmware with this id, or its file is missing on the server',

@@ -4,9 +4,9 @@
 ///
 ///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON user name and password)
 ///     -> token in the `Set-Cookie: sp_session=<token>` header
-///   every call: `Authorization: Bearer <token>`; on 401 "Not authenticated" sign in again and
-///   repeat the call once; on 401 "Signed in elsewhere" stop (server v2.0.0-rc.12: one user, one
-///   session; a new sign-in would end the other session)
+///   every call: `Authorization: Bearer <token>`; on 401 the session is signed out: the person
+///   clicks Sign In again (user 2026-12-18: "logout if session gets 401"). Never an automatic
+///   sign-in: with one session per user (server v2.0.0-rc.12) it would end the other session.
 ///   POST `<root>/api/auth/logout` at the end
 ///
 /// The token stays in memory only. Pure Dart: the app gives the HTTP transport.
@@ -69,7 +69,12 @@ String _error(HttpAnswer a) {
   return '';
 }
 
-/// A signed-in session. Use it as the transport of the API calls: it adds the token.
+/// Text for a 401 answer: the session is signed out.
+const signedOutText = 'signed out: the session ended. Click Sign In';
+
+/// A session of a user account. [signIn] first (the Sign In button); then use it as the
+/// transport of the API calls: it adds the token. A call without a session throws
+/// [SignInError]. A 401 answer signs the session out and calls [onSignedOut].
 class ServerSession implements ApiTransport, HttpTransport {
   ServerSession(
     this.http, {
@@ -85,6 +90,9 @@ class ServerSession implements ApiTransport, HttpTransport {
   final String password;
   final String userAgent;
   String? _token;
+
+  /// Called when a 401 answer signs the session out, with the reason.
+  void Function(String reason)? onSignedOut;
 
   bool get signedIn => _token != null;
 
@@ -155,16 +163,18 @@ class ServerSession implements ApiTransport, HttpTransport {
     Map<String, String> headers, [
     List<int>? body,
   ]) async {
-    if (_token == null) {
-      await signIn();
-      return _send(method, url, headers, body);
-    }
+    if (_token == null) throw SignInError('Not signed in. Click Sign In.');
     final a = await _send(method, url, headers, body);
-    if (a.status != 401) return a;
-    // Signed in elsewhere: stop. A new sign-in would end the other session (FLASHER_API.md 1.4).
-    if (isSignedInElsewhere(a.status, _error(a))) return a;
-    await signIn(); // the session ended: sign in again, repeat once
-    return _send(method, url, headers, body);
+    if (a.status == 401) {
+      _token =
+          null; // signed out; no automatic sign-in (see the library comment)
+      onSignedOut?.call(
+        isSignedInElsewhere(a.status, _error(a))
+            ? signedInElsewhereText
+            : 'the session ended',
+      );
+    }
+    return a;
   }
 
   @override

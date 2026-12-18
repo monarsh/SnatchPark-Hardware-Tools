@@ -1,3 +1,5 @@
+import 'dart:ui' show AppExitResponse;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -76,13 +78,33 @@ class _HomePageState extends State<HomePage>
   void initState() {
     super.initState();
     // Internal Config tab: read Config_Files again when the tab opens (same as the PySide6 tool).
+    // A 401 answer signs out: show why.
+    account.addListener(_signedOutNotice);
+    // Exit (desktop): sign out first (CONFIGS_API.md: logout at program exit).
+    _exit = AppLifecycleListener(
+      onExitRequested: () async {
+        await account.signOut();
+        return AppExitResponse.exit;
+      },
+    );
     tabs.addListener(() {
       if (!tabs.indexIsChanging && tabs.index == 1) ws.reloadConfigFiles();
     });
   }
 
+  late final AppLifecycleListener _exit;
+
+  void _signedOutNotice() {
+    final text = account.notice;
+    if (text.isEmpty || !mounted) return;
+    account.notice = '';
+    showMessage(context, text);
+  }
+
   @override
   void dispose() {
+    account.removeListener(_signedOutNotice);
+    _exit.dispose();
     tabs.dispose();
     super.dispose();
   }
@@ -152,6 +174,37 @@ class _HomePageState extends State<HomePage>
               icon: const Icon(Icons.folder_open),
               onPressed: () => _chooseFolder(context),
             ),
+          ListenableBuilder(
+            listenable: account,
+            builder: (context, _) => narrow
+                ? IconButton(
+                    tooltip: account.signedIn
+                        ? 'Sign Out (${account.user})'
+                        : 'Sign In (OTA server)',
+                    icon: Icon(account.signedIn ? Icons.logout : Icons.login),
+                    onPressed: account.signedIn
+                        ? account.signOut
+                        : () => signInDialog(context),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (account.signedIn) Text(account.user),
+                      const SizedBox(width: 6),
+                      account.signedIn
+                          ? OutlinedButton.icon(
+                              onPressed: account.signOut,
+                              icon: const Icon(Icons.logout),
+                              label: const Text('Sign Out'),
+                            )
+                          : FilledButton.icon(
+                              onPressed: () => signInDialog(context),
+                              icon: const Icon(Icons.login),
+                              label: const Text('Sign In'),
+                            ),
+                    ],
+                  ),
+          ),
           IconButton(
             tooltip: 'Server Settings (OTA Configs API)',
             icon: const Icon(Icons.dns_outlined),

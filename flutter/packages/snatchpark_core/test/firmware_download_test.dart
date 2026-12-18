@@ -299,7 +299,7 @@ void main() {
             .having(
               (e) => e.message,
               'message',
-              'HTTP 401: the session ended or the user is not active. Check Server Settings (bad key)',
+              'HTTP 401: $signedOutText (bad key)',
             ),
       ),
     );
@@ -438,6 +438,7 @@ void main() {
         user: 'u',
         password: 'p',
       );
+      await session.signIn();
       final store = MemoryStore();
       final r = await downloadConfigs(session, store, base: base, log: (_) {});
       await session.signOut();

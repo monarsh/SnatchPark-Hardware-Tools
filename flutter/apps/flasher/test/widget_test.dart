@@ -4,7 +4,8 @@ import 'dart:ui' show Size;
 
 import 'package:flasher/flasher_state.dart';
 import 'package:flasher/main.dart';
-import 'package:material_ui/material_ui.dart' show SelectionArea, Offset, Rect;
+import 'package:material_ui/material_ui.dart'
+    show OutlinedButton, SelectionArea, Offset, Rect;
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -48,6 +49,30 @@ void main() {
       '0x08060000',
     ]);
     expect(s.regionError, isNull);
+  });
+
+  testWidgets('not signed in: Sign In shows, Download Firmwares is off', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final s = await newState();
+    await tester.pumpWidget(App(state: s));
+    expect(s.signedIn, isFalse);
+    expect(find.text('Sign In'), findsOneWidget);
+    expect(find.text('Sign Out'), findsNothing);
+    final download = tester.widget<OutlinedButton>(
+      find.widgetWithText(OutlinedButton, 'Download Firmwares'),
+    );
+    expect(download.onPressed, isNull);
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember password on this computer'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await s.downloadFirmwares(); // no session: nothing is sent
+    expect(s.logLines.last, 'FAIL  Download: not signed in. Click Sign In.');
   });
 
   testWidgets('desktop: short window scrolls, the log keeps its height', (

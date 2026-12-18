@@ -67,6 +67,7 @@ void main() {
   test('sign in, send the Bearer token, sign out', () async {
     final s = FakeAuthServer();
     final session = ServerSession(s, root: '', user: ' u ', password: 'p');
+    await session.signIn();
     final a = await session.get(Uri.parse('$defaultFirmwareUrl/api/x'), {});
     expect(a.status, 200);
     expect(s.calls[0].$1, 'POST');
@@ -81,37 +82,48 @@ void main() {
     expect(session.signedIn, isFalse);
   });
 
-  test('401: sign in again and repeat the call one time', () async {
-    final s = FakeAuthServer();
-    final session = ServerSession(s, root: '', user: 'u', password: 'p');
-    await session.signIn();
-    s.expired.add('tok1');
-    final a = await session.send('GET', Uri.parse('$defaultFirmwareUrl/x'), {});
-    expect(a.status, 200);
-    expect(s.logins, 2);
-    // A new token that also gets 401: no loop, the 401 comes back.
-    s.expired.add('tok2');
-    s.expired.add('tok3');
-    final b = await session.send('GET', Uri.parse('$defaultFirmwareUrl/x'), {});
-    expect(b.status, 401);
-    expect(s.logins, 3);
-  });
+  test(
+    '401: signed out, no new sign-in, a call without a session throws',
+    () async {
+      final s = FakeAuthServer();
+      final session = ServerSession(s, root: '', user: 'u', password: 'p');
+      final reasons = <String>[];
+      session.onSignedOut = reasons.add;
+      expect(
+        () => session.get(Uri.parse('$defaultFirmwareUrl/x'), {}),
+        throwsA(isA<SignInError>()), // not signed in yet
+      );
+      await session.signIn();
+      s.expired.add('tok1');
+      final a = await session.send(
+        'GET',
+        Uri.parse('$defaultFirmwareUrl/x'),
+        {},
+      );
+      expect(a.status, 401);
+      expect(session.signedIn, isFalse);
+      expect(reasons, ['the session ended']);
+      expect(s.logins, 1); // no automatic sign-in
+      await expectLater(
+        session.get(Uri.parse('$defaultFirmwareUrl/x'), {}),
+        throwsA(isA<SignInError>()),
+      );
+      await session.signIn(); // the Sign In button
+      expect(
+        (await session.get(Uri.parse('$defaultFirmwareUrl/x'), {})).status,
+        200,
+      );
+    },
+  );
 
-  test('401 Signed in elsewhere: no new sign-in, clear message', () async {
+  test('401 Signed in elsewhere: signed out, clear messages', () async {
     final s = FakeAuthServer();
-    final session = ServerSession(s, root: '', user: 'u', password: 'p');
-    await session.signIn();
-    final elsewhere = _Elsewhere(s);
-    final x = ServerSession(elsewhere, root: '', user: 'u', password: 'p');
+    final x = ServerSession(_Elsewhere(s), root: '', user: 'u', password: 'p');
+    final reasons = <String>[];
+    x.onSignedOut = reasons.add;
     await x.signIn();
-    final a = await x.get(
-      Uri.parse('$defaultFirmwareUrl/api/flasher/firmwares'),
-      {},
-    );
-    expect(a.status, 401);
-    expect(s.logins, 2); // no third sign-in
-    expect(
-      () => listFirmwares(x),
+    await expectLater(
+      listFirmwares(x),
       throwsA(
         isA<DownloadError>().having(
           (e) => e.message,
@@ -120,8 +132,10 @@ void main() {
         ),
       ),
     );
-    expect(
-      () => ConfigsApi(x).fetch(),
+    expect(reasons, [signedInElsewhereText]);
+    await x.signIn();
+    await expectLater(
+      ConfigsApi(x).fetch(),
       throwsA(
         isA<ConfigsApiError>().having(
           (e) => e.message,
@@ -130,7 +144,7 @@ void main() {
         ),
       ),
     );
-    expect(s.logins, 2);
+    expect(s.logins, 2); // only the two Sign In clicks
   });
 
   test('sign-in errors', () async {
@@ -188,6 +202,7 @@ void main() {
       user: 'u',
       password: 'p',
     );
+    await session.signIn();
     final got = await ConfigsApi(
       session,
       base: session.root,
