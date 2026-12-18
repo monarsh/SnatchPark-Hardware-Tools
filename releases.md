@@ -3,6 +3,10 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc42 (2026-12-18)
+- Build (Bitbucket clean-up): the newest release is now found by creation time. In rc41 the
+  GitHub list order gave v0.3.0-rc6 as the newest, so nothing was deleted.
+
 ## v1.1.0-rc41 (2026-12-18)
 - Build: Bitbucket Downloads keeps only the newest release (user: "delete all previous
   bitbucket downloads. keep latest only. including rc and production release"). After the

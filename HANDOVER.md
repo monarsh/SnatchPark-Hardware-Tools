@@ -81,7 +81,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc41` (2026-12-18, user: "delete all previous bitbucket downloads. keep
+- Latest: `v1.1.0-rc42` (2026-12-18): `bitbucket_keep_latest.sh` finds the newest release by
+  `created_at` (up to 500 releases). rc41 skipped the clean-up: `releases?per_page=1` gave
+  v0.3.0-rc6. rc39 and rc41 were published after reruns (Gradle/Maven download errors on the
+  Android Flasher job).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc42".
+- `v1.1.0-rc41` (2026-12-18, user: "delete all previous bitbucket downloads. keep
   latest only. including rc and production release"): `.github/scripts/bitbucket_keep_latest.sh`
   (lists Bitbucket Downloads, deletes each name without "-<tag>-"; skips when the tag is not the
   newest GitHub release). build.yml release job: step "Delete the old Bitbucket Downloads files"

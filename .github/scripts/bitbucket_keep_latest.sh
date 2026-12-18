@@ -8,7 +8,15 @@ set -euo pipefail
 if [ -z "${BB_TOKEN:-}" ]; then
   echo "::warning::Secret BITBUCKET_TOKEN is not set: no Bitbucket clean-up."; exit 0
 fi
-NEWEST=$(gh api "repos/$GH_REPO/releases?per_page=1" --jq '.[0].tag_name')
+# The newest release by creation time (the API list is not in date order). Drafts count, so
+# the release job of a new tag sees its own draft as the newest.
+LIST=$RUNNER_TEMP/gh_releases.json; : > "$LIST"
+for p in 1 2 3 4 5; do
+  gh api "repos/$GH_REPO/releases?per_page=100&page=$p" > "$RUNNER_TEMP/gh_page.json"
+  [ "$(jq length "$RUNNER_TEMP/gh_page.json")" = 0 ] && break
+  jq -c '.[] | {tag_name, created_at}' "$RUNNER_TEMP/gh_page.json" >> "$LIST"
+done
+NEWEST=$(jq -rs 'sort_by(.created_at) | last | .tag_name' "$LIST")
 KEEP=${KEEP_TAG:-$NEWEST}
 if [ "$KEEP" != "$NEWEST" ]; then
   echo "$KEEP is not the newest release ($NEWEST): no clean-up."; exit 0
