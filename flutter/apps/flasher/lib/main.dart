@@ -288,6 +288,15 @@ class _HomePageState extends State<HomePage> {
   Future<void> _download() async {
     if (!s.signedIn) return _tell('Download', 'Sign in first.');
     await s.downloadFirmwares();
+    // HTTP 401: the server ended the session. Say so (as the Config Generator does).
+    if (s.signedOutReason.isNotEmpty && mounted) {
+      final reason = s.signedOutReason;
+      s.signedOutReason = '';
+      await _tell(
+        'Signed out',
+        'Download stopped: signed out ($reason).\n\nClick Sign In, then Download Firmwares again.',
+      );
+    }
   }
 
   Future<void> _erase() async {

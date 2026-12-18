@@ -179,11 +179,16 @@ class FlasherState extends ChangeNotifier {
     );
   }
 
+  /// Why the server signed out (401) during the last action; '' if it did not. The page shows
+  /// it in a dialog after Download Firmwares.
+  String signedOutReason = '';
+
   void _attach(ServerSession session) {
     session.onSignedOut = (reason) {
       if (!identical(_session, session)) return;
       _session = null;
       _forgetSession();
+      signedOutReason = reason;
       log('Signed out: $reason');
       status = 'Signed out';
       notifyListeners();
@@ -674,6 +679,7 @@ class FlasherState extends ChangeNotifier {
   }
 
   Future<void> downloadFirmwares() async {
+    signedOutReason = '';
     final http = _session;
     if (http == null || !http.signedIn) {
       log('FAIL  Download: not signed in. Click Sign In.');

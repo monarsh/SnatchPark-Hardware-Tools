@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc37` (2026-12-18, user: "The session stays open until you click Sign Out or any
+- Latest: `v1.1.0-rc38` (2026-12-18, user: "config generator got pop up when session 401 but
+  flasher do not has pop up. for flasher pop up when download button"): `FlasherState.
+  signedOutReason` (set by the 401 sign-out, cleared at each download); `_download` shows the
+  "Signed out" dialog. Test with a loopback HttpServer (`HttpOverrides.global = null`, because
+  flutter_test answers every HTTP request with 400). Tests: flasher 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc38".
+- `v1.1.0-rc37` (2026-12-18, user: "The session stays open until you click Sign Out or any
   401 from the server. Closing the program not sign out"): `ServerSession(token:)` and `token`
   getter. Flasher prefs `server/session`, `server/sessionUser`, `server/sessionUrl`
   (`_restoreSession` in the FlasherState constructor; exit no longer signs out). Config Generator

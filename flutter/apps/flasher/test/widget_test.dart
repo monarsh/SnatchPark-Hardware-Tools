@@ -75,6 +75,33 @@ void main() {
     expect(s.logLines.last, 'FAIL  Download: not signed in. Click Sign In.');
   });
 
+  test('Download gets 401: signed out, reason for the dialog', () async {
+    // flutter_test answers every HTTP request with 400: use the real HttpClient here.
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      req.response.statusCode = 401;
+      req.response.write('{"error": "Not authenticated"}');
+      await req.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+    final url = 'http://127.0.0.1:${server.port}';
+    SharedPreferences.setMockInitialValues({
+      'server/url': url,
+      'server/session': 'old',
+      'server/sessionUser': 'flasher1',
+      'server/sessionUrl': url,
+    });
+    final s = FlasherState(await SharedPreferences.getInstance());
+    expect(s.signedIn, isTrue);
+    await s.downloadFirmwares();
+    expect(s.signedIn, isFalse);
+    expect(s.signedOutReason, 'the session ended');
+    expect(s.prefs.getString('server/session'), isNull);
+  });
+
   testWidgets('a saved session stays after a restart', (tester) async {
     SharedPreferences.setMockInitialValues({
       'server/session': 'tok',
