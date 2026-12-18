@@ -89,6 +89,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   Config Generator: a saved work folder that is gone falls back to the program folder (rc32
   logic). Test: a real run of the Linux script. Tests: core 158.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc50".
+  Published 2026-12-18: 9 files on GitHub and Bitbucket; Bitbucket keeps rc49 + rc50.
 - `v1.1.0-rc49` (2026-12-18): Config Generator AppBar actions order: account
   (user name + Sign In/Out), save folder, Server Settings, Export ZIP. Tests: config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc49".
