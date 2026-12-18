@@ -70,19 +70,15 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage>
     with SingleTickerProviderStateMixin {
-  late final tabs = TabController(length: 3, vsync: this);
+  late final tabs = TabController(length: 2, vsync: this);
 
   Workspace get ws => widget.ws;
 
   @override
   void initState() {
     super.initState();
-    // Internal Config tab: read Config_Files again when the tab opens (same as the PySide6 tool).
     // A 401 answer signs out: show why.
     account.addListener(_signedOutNotice);
-    tabs.addListener(() {
-      if (!tabs.indexIsChanging && tabs.index == 1) ws.reloadConfigFiles();
-    });
   }
 
   void _signedOutNotice() {
@@ -209,9 +205,8 @@ class _HomePageState extends State<HomePage>
         bottom: TabBar(
           controller: tabs,
           tabs: const [
-            Tab(text: 'SD Card Config'),
-            Tab(text: 'Baylock Config'),
-            Tab(text: 'Internal Config'),
+            Tab(text: 'Gated/ANPR System'),
+            Tab(text: 'Baylock System'),
           ],
         ),
       ),
@@ -221,9 +216,8 @@ class _HomePageState extends State<HomePage>
             child: TabBarView(
               controller: tabs,
               children: [
-                SdCardTab(ws),
+                GatedSystemTab(ws),
                 SdCardTab(ws, table: ws.baylock),
-                InternalTab(ws),
               ],
             ),
           ),
@@ -244,4 +238,54 @@ class _HomePageState extends State<HomePage>
       ),
     );
   }
+}
+
+/// Gated/ANPR System: SD Card Config and Internal Config.
+class GatedSystemTab extends StatefulWidget {
+  const GatedSystemTab(this.ws, {super.key});
+  final Workspace ws;
+
+  @override
+  State<GatedSystemTab> createState() => _GatedSystemTabState();
+}
+
+class _GatedSystemTabState extends State<GatedSystemTab>
+    with SingleTickerProviderStateMixin {
+  late final tabs = TabController(length: 2, vsync: this);
+
+  @override
+  void initState() {
+    super.initState();
+    // Internal Config tab: read Config_Files again when the tab opens (same as the PySide6 tool).
+    tabs.addListener(() {
+      if (!tabs.indexIsChanging && tabs.index == 1) {
+        widget.ws.reloadConfigFiles();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    children: [
+      TabBar(
+        controller: tabs,
+        tabs: const [
+          Tab(text: 'SD Card Config'),
+          Tab(text: 'Internal Config'),
+        ],
+      ),
+      Expanded(
+        child: TabBarView(
+          controller: tabs,
+          children: [SdCardTab(widget.ws), InternalTab(widget.ws)],
+        ),
+      ),
+    ],
+  );
 }

@@ -3,6 +3,14 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc39 (2026-12-18)
+- Config Generator: tabs by system (user: "SD card and internal config for Gated/ANPR System.
+  baylock config for Baylock System").
+  - Gated/ANPR System tab: SD Card Config and Internal Config.
+  - Baylock System tab: Baylock Config.
+- Config Generator: the Internal Config tab reads Config_Files again each time it opens. Since
+  rc27 the Baylock tab did this, not the Internal Config tab.
+
 ## v1.1.0-rc38 (2026-12-18)
 - Flasher: when Download Firmwares gets HTTP 401, a dialog says "signed out" and why (user:
   "config generator got pop up when session 401 but flasher do not has pop up"). Before, only the

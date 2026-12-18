@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc38` (2026-12-18, user: "config generator got pop up when session 401 but
+- Latest: `v1.1.0-rc39` (2026-12-18, user: "for config generator, SD card and internal config
+  for Gated/ANPR System. baylock config for Baylock System"): `HomePage` TabBar = Gated/ANPR
+  System + Baylock System. New `GatedSystemTab` (main.dart) with its own TabBar: SD Card Config +
+  Internal Config; its listener calls `ws.reloadConfigFiles()` at Internal Config (the old
+  listener used index 1 = Baylock tab, a bug since rc27). Tests: config_generator 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc39".
+- `v1.1.0-rc38` (2026-12-18, user: "config generator got pop up when session 401 but
   flasher do not has pop up. for flasher pop up when download button"): `FlasherState.
   signedOutReason` (set by the 401 sign-out, cleared at each download); `_download` shows the
   "Signed out" dialog. Test with a loopback HttpServer (`HttpOverrides.global = null`, because

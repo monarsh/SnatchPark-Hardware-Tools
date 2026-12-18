@@ -153,7 +153,11 @@ void main() {
       await ws.load();
       await tester.pumpWidget(App(ws));
       await tester.pumpAndSettle();
+      // Gated/ANPR System: SD Card Config + Internal Config. Baylock System: Baylock Config.
+      expect(find.text('Gated/ANPR System'), findsOneWidget);
+      expect(find.text('Baylock System'), findsOneWidget);
       expect(find.text('SD Card Config'), findsOneWidget);
+      expect(find.text('Internal Config'), findsOneWidget);
       expect(find.text('Mainboard 2016'), findsOneWidget);
       await tester.tap(find.text('Mainboard 2018'));
       await tester.pumpAndSettle();
@@ -179,7 +183,7 @@ void main() {
     await ws.load();
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Baylock Config'));
+    await tester.tap(find.text('Baylock System'));
     await tester.pumpAndSettle();
     expect(
       find.text('No mainboards. Click Add Row, Load CSV or Fetch from Server.'),
@@ -266,7 +270,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Baylock tab: its own type on the server.
-    await tester.tap(find.text('Baylock Config'));
+    await tester.tap(find.text('Baylock System'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Fetch from Server').last);
     await tester.pumpAndSettle();
