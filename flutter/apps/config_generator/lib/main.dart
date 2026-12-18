@@ -174,12 +174,6 @@ class _HomePageState extends State<HomePage>
           ],
         ),
         actions: [
-          if (ws.store.canChooseFolder)
-            IconButton(
-              tooltip: 'Save folder (Config_Files)',
-              icon: const Icon(Icons.folder_open),
-              onPressed: () => _chooseFolder(context),
-            ),
           ListenableBuilder(
             listenable: account,
             builder: (context, _) => narrow
@@ -211,6 +205,12 @@ class _HomePageState extends State<HomePage>
                     ],
                   ),
           ),
+          if (ws.store.canChooseFolder)
+            IconButton(
+              tooltip: 'Save folder (Config_Files)',
+              icon: const Icon(Icons.folder_open),
+              onPressed: () => _chooseFolder(context),
+            ),
           IconButton(
             tooltip: 'Server Settings (OTA Configs API)',
             icon: const Icon(Icons.dns_outlined),

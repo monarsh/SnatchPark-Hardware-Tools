@@ -3,6 +3,11 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc49 (2026-12-18)
+- Config Generator: the user name and the Sign In / Sign Out button are now before the save
+  folder button at the top (user: "relocate user name and sign in/out button before save
+  folder").
+
 ## v1.1.0-rc48 (2026-12-18)
 - Config Generator and Flasher: self-update at each start (user: "config generator and flasher
   have self update everytime both run. get new update from OTA Tool page"). OTA server
