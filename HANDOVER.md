@@ -90,6 +90,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   token is plain text in the app settings (as the remembered password). Tests: core 150,
   flasher 11, config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc37".
+  Published 2026-12-18: rc36 and rc37, 9 files each on GitHub; CI uploaded both to Bitbucket
+  Downloads by itself (9 OK each).
 - `v1.1.0-rc36` (2026-12-18, user: "there must be login and logout button. logout if
   session gets 401. cannott download if not login"): `ServerSession.send` throws `SignInError`
   without a session and on 401 clears the token and calls `onSignedOut(reason)` (no automatic
