@@ -3,6 +3,12 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc46 (2026-12-18)
+- Flasher: each sign-out deletes all downloaded files (user: "if sign out flasher, delete all
+  existing downloads"; user choice: Sign Out and 401). This means the downloaded firmwares and
+  internal configs in the firmware store. Sign Out asks first. A 401 during a download deletes
+  the files when the download stops. Files selected with Browse... stay.
+
 ## v1.1.0-rc45 (2026-12-18)
 - Config Generator: no automatic `list.csv` (user decision: option B). The OTA server holds
   the configs.

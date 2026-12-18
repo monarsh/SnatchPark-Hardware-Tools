@@ -131,6 +131,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ---- Dialogs ----
+  Future<void> _signOut() async {
+    if (await _ask(
+      'Sign Out',
+      'Sign Out deletes all downloaded firmwares and internal configs. '
+          'Sign In and Download Firmwares to get them again.\n\nSign out?',
+    )) {
+      await s.signOut();
+    }
+  }
+
   Future<bool> _ask(String title, String text) async =>
       await showDialog<bool>(
         context: context,
@@ -406,7 +416,7 @@ class _HomePageState extends State<HomePage> {
                   ? IconButton(
                       tooltip: 'Sign Out (${s.signedInUser})',
                       icon: const Icon(Icons.logout),
-                      onPressed: s.busy ? null : s.signOut,
+                      onPressed: s.busy ? null : _signOut,
                     )
                   : IconButton(
                       tooltip: 'Sign In',
@@ -423,7 +433,7 @@ class _HomePageState extends State<HomePage> {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: s.signedIn
                     ? OutlinedButton.icon(
-                        onPressed: s.busy ? null : s.signOut,
+                        onPressed: s.busy ? null : _signOut,
                         icon: const Icon(Icons.logout),
                         label: const Text('Sign Out'),
                       )

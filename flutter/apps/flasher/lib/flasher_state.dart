@@ -201,6 +201,12 @@ class FlasherState extends ChangeNotifier {
       signedOutReason = reason;
       log('Signed out: $reason');
       status = 'Signed out';
+      // A running download stops at this 401; it deletes the files when it ends.
+      if (busy) {
+        _deleteAfterDownload = true;
+      } else {
+        deleteDownloads();
+      }
       notifyListeners();
     };
     _session = session;
@@ -246,12 +252,40 @@ class FlasherState extends ChangeNotifier {
     return null;
   }
 
-  /// Sign Out (POST /api/auth/logout). The exit does not sign out.
+  bool _deleteAfterDownload = false;
+
+  /// Delete every downloaded file (firmwares and internal configs in the firmware store).
+  /// Each sign-out does this: the Sign Out button and a 401 from the server (user
+  /// 2026-12-18: "if sign out flasher, delete all existing downloads"). Files selected with
+  /// Browse... stay.
+  void deleteDownloads() {
+    _deleteAfterDownload = false;
+    final dir = Directory(fwDir);
+    var n = 0;
+    try {
+      if (dir.existsSync()) {
+        for (final e in dir.listSync(recursive: true)) {
+          if (e is File) n++;
+        }
+        dir.deleteSync(recursive: true);
+      }
+      dir.createSync(recursive: true);
+      log('Signed out: $n downloaded file(s) deleted.');
+    } catch (e) {
+      log('FAIL  Delete the downloaded files: $e');
+    }
+    reloadFirmware();
+    loadConfigs();
+    notifyListeners();
+  }
+
+  /// Sign Out (POST /api/auth/logout). The exit does not sign out. Deletes the downloads.
   Future<void> signOut() async {
     final session = _session;
     if (session == null) return;
     _session = null;
     _forgetSession();
+    deleteDownloads();
     await session.signOut().timeout(
       const Duration(seconds: 10),
       onTimeout: () {},
@@ -748,8 +782,12 @@ class FlasherState extends ChangeNotifier {
       status = 'Download complete';
     }
     busy = false;
-    reloadFirmware();
-    loadConfigs();
+    if (_deleteAfterDownload) {
+      deleteDownloads(); // signed out (401) during the download
+    } else {
+      reloadFirmware();
+      loadConfigs();
+    }
     notifyListeners();
   }
 

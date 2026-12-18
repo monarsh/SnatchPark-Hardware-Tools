@@ -81,7 +81,21 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc45` (2026-12-18, user chose option B: no automatic list.csv):
+- Latest: `v1.1.0-rc46` (2026-12-18): `FlasherState.deleteDownloads()` deletes the whole
+  `fwDir` (firmwares + `InternalConfigs`) and makes it again. Called by `signOut()` (main.dart
+  asks first, `_signOut`) and by the 401 `onSignedOut` (after the download when `busy`).
+  Note: `signIn()` calls `signOut()` first, so a new sign-in over a session also deletes.
+  Tests: flasher 13.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc46".
+- PENDING (user 2026-12-18): self-update of the Config Generator and the Flasher at each start
+  from the OTA server Tools page. Wait: the user said "OTA server release tools page api later".
+  Found in the server repo (v2.0.0-rc.15..rc.19): `GET /api/tools` (list: tool configgen|flasher,
+  platform, variant, version, sha256, download_url) and `GET /api/tools/<id>/file`
+  (X-Tool-SHA256). Today a program session (app flasher/configs) gets 403 "This session is for
+  the ..." there (`require_role` in api_server.py allows only its own API path). Plan: check
+  after the session is there; download with SHA-256 check; apply with a helper script after
+  exit (Windows robocopy, Linux cp, macOS ditto + xattr), Android APK via FileProvider intent.
+- `v1.1.0-rc45` (2026-12-18, user chose option B: no automatic list.csv):
   `Store.readListCsv/writeListCsv` removed (io, web, test MemoryStore); `Workspace.load()` reads
   only Config_Files; `generateConfigs` writes only `config-<ID>.txt`; `defaultCsv` and
   `assets/list.csv` removed (pubspec, main.dart, build.yml package copies). `chooseFolder` no

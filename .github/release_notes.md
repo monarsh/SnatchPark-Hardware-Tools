@@ -24,7 +24,7 @@ Tested on a real board on Windows and Linux (flash, erase, recovery, log).
 - Windows: unzip. Run `SnatchPark_Mainboard_Flasher.exe`.
 - Linux: untar. Run `./SnatchPark_Mainboard_Flasher`. Needs GTK 3 and the ST-LINK udev rule (see README.txt).
 - macOS: use `-macOS-AppleSilicon` (M1 or newer) or `-macOS-Intel`. Unzip. Run `xattr -dr com.apple.quarantine` on the folder (see "macOS first start" in README.txt), then double-click `SnatchPark Mainboard Flasher.app`. Not tested on a Mac yet.
-- First use: click "Sign In" at the top (OTA portal user name and password), then "Download Firmwares". It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs (Gated/ANPR and Baylock). Older firmware files are deleted. The files are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). "Browse..." still selects any file.
+- First use: click "Sign In" at the top (OTA portal user name and password), then "Download Firmwares". It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs (Gated/ANPR and Baylock). Older firmware files are deleted. The files are stored encrypted in a hidden folder of the user (see "Firmware store" in README.txt). Sign Out (or a server sign-out) deletes all downloaded files. "Browse..." still selects any file.
 - `STM32CubeProgrammer` and `Backups` are in the program folder (macOS: next to the .app).
 
 ## Flasher (Android)
@@ -34,7 +34,7 @@ Flashes the mainboard from a phone with an ST-LINK/V2 and a USB OTG cable. No PC
 Tested on the 4 Inch (STM32F407) and 10 Inch (STM32F42x) boards.
 - Install: open the APK on the phone. Allow "Install unknown apps" for your browser or file manager.
 - Connect the ST-LINK/V2 with a USB OTG cable. Allow USB access when Android asks.
-- First use: click "Sign In" at the top (OTA portal user name and password), then "Download Firmwares". It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs (Gated/ANPR and Baylock). Older firmware files are deleted. The files are stored encrypted in the app.
+- First use: click "Sign In" at the top (OTA portal user name and password), then "Download Firmwares". It gets the 5 newest versions of Bootloader, Update and Application for each board, and all internal configs (Gated/ANPR and Baylock). Older firmware files are deleted. The files are stored encrypted in the app. Sign Out (or a server sign-out) deletes all downloaded files.
 - Then: Detect Board, select the regions, Flash Selected Regions. Erase Chip erases the full flash.
 - The board needs its own power (2.7 V or more). Use mode Under Reset if Normal cannot connect.
 - If the flash stops (cable out, power off), the log says why. Fix the cause and flash again.

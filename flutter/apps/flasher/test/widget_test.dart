@@ -103,6 +103,54 @@ void main() {
     expect(s.prefs.getString('server/session'), isNull);
   });
 
+  test('Sign Out and a 401 delete all downloaded files', () async {
+    final overrides = HttpOverrides.current;
+    HttpOverrides.global = null;
+    addTearDown(() => HttpOverrides.global = overrides);
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((req) async {
+      req.response.statusCode = req.uri.path.endsWith('/logout') ? 200 : 401;
+      req.response.write('{"error": "Signed in elsewhere"}');
+      await req.response.close();
+    });
+    addTearDown(() => server.close(force: true));
+    final url = 'http://127.0.0.1:${server.port}';
+    final session = {
+      'server/url': url,
+      'server/session': 'tok',
+      'server/sessionUser': 'flasher1',
+      'server/sessionUrl': url,
+      'server/sessionApp': 'flasher',
+    };
+    final dir = Directory.systemTemp.createTempSync('fl-');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Future<FlasherState> withFiles() async {
+      SharedPreferences.setMockInitialValues(session);
+      final s = FlasherState(
+        await SharedPreferences.getInstance(),
+        usb: _FakeUsbFlash(),
+        dataDir: dir.path,
+      );
+      Directory(s.configDir).createSync(recursive: true);
+      File('${s.fwDir}/V1.0.0_Application_4InchLCD.hex').writeAsStringSync('x');
+      File('${s.configDir}/InternalConfig-1.hex').writeAsStringSync('x');
+      return s;
+    }
+
+    // Sign Out button.
+    var s = await withFiles();
+    expect(s.signedIn, isTrue);
+    await s.signOut();
+    expect(Directory(s.fwDir).listSync(), isEmpty);
+    expect(s.logLines, contains('Signed out: 2 downloaded file(s) deleted.'));
+
+    // 401 from the server (here during Download Firmwares).
+    s = await withFiles();
+    await s.downloadFirmwares();
+    expect(s.signedIn, isFalse);
+    expect(Directory(s.fwDir).listSync(), isEmpty);
+  });
+
   testWidgets('a saved session stays after a restart', (tester) async {
     SharedPreferences.setMockInitialValues({
       'server/session': 'tok',
