@@ -4,18 +4,21 @@
 # only. including rc and production release").
 # Env: GH_TOKEN, GH_REPO, BB_USER, BB_TOKEN, BB_REPO. Optional KEEP_TAG: the tag of the build;
 # no clean-up when it is not one of the 2 newest releases. Optional KEEP_COUNT (default 2).
-# A file is kept when its name has "-<tag>-" (so rc4 does not keep rc40).
+# A file is kept when its name is <package>-<tag>-<platform>: "-<tag>-" and the rest does not
+# start with "rc<digit>" (so rc4 does not keep rc40, and v1.1.0 does not keep v1.1.0-rc49).
+# Drafts do not count (the stm32cubeprog-* drafts), except the draft of KEEP_TAG.
 set -euo pipefail
 if [ -z "${BB_TOKEN:-}" ]; then
   echo "::warning::Secret BITBUCKET_TOKEN is not set: no Bitbucket clean-up."; exit 0
 fi
-# The newest release by creation time (the API list is not in date order). Drafts count, so
-# the release job of a new tag sees its own draft as the newest.
+# The newest releases by creation time (the API list is not in date order). Only "v" tags.
+# The draft of KEEP_TAG counts, so the release job of a new tag sees its own draft.
 LIST=$RUNNER_TEMP/gh_releases.json; : > "$LIST"
 for p in 1 2 3 4 5; do
   gh api "repos/$GH_REPO/releases?per_page=100&page=$p" > "$RUNNER_TEMP/gh_page.json"
   [ "$(jq length "$RUNNER_TEMP/gh_page.json")" = 0 ] && break
-  jq -c '.[] | {tag_name, created_at}' "$RUNNER_TEMP/gh_page.json" >> "$LIST"
+  jq -c --arg k "${KEEP_TAG:-}" '.[] | select((.tag_name | startswith("v")) and ((.draft | not) or .tag_name == $k))
+    | {tag_name, created_at}' "$RUNNER_TEMP/gh_page.json" >> "$LIST"
 done
 COUNT=${KEEP_COUNT:-2}
 mapfile -t KEEP < <(jq -rs --argjson n "$COUNT" 'sort_by(.created_at) | reverse | .[:$n][] | .tag_name' "$LIST")
@@ -44,7 +47,9 @@ KEPT=0; DELETED=0; FAILED=0
 while IFS= read -r n; do
   [ -z "$n" ] && continue
   keep=0
-  for t in "${KEEP[@]}"; do [[ "$n" == *"-$t-"* ]] && keep=1; done
+  for t in "${KEEP[@]}"; do
+    if [[ "$n" == *"-$t-"* ]]; then rest=${n#*-"$t"-}; [[ "$rest" =~ ^rc[0-9] ]] || keep=1; fi
+  done
   if [ $keep = 1 ]; then echo "KEEP   $n"; KEPT=$((KEPT+1)); continue; fi
   enc=$(jq -rn --arg s "$n" '$s|@uri')
   code=$(curl -sS -K "$CFG" -o "$RUNNER_TEMP/bb_del.out" -w '%{http_code}' -X DELETE "$URL/$enc") || code=000

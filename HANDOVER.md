@@ -88,6 +88,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   After the publish: delete the GitHub pre-releases and drafts (tags stay). Keep the drafts
   `stm32cubeprog-cli` (build.yml downloads the CLI bundle) and `stm32cubeprog-installers`
   (cli-bundle.yml input): deleting them breaks the Flasher build.
+  Published 2026-12-18: 9 files on GitHub and Bitbucket (run 50287680764).
+  Release deletion from this session: HTTP 403 "not permitted for this session type". The user
+  deletes them (command in the chat: all pre-releases, drafts `v0.3.0-rc6` and `ci-windows-relay`).
+  Fix after v1.1.0 (CI only, no app change, no tag yet): `bitbucket_keep_latest.sh` kept
+  v1.1.0-rc49 files for tag v1.1.0 ("-v1.1.0-" matched "-v1.1.0-rc49-"). Now the rest after
+  "-<tag>-" must not start with "rc<digit>". Drafts do not count (except the KEEP_TAG draft), so
+  the stm32cubeprog-* drafts are not "newest releases". Put this in the next pre-release notes.
 - `v1.1.0-rc50` (2026-12-18, user: "parent folder also renamed follow new version"):
   `renamedFolder(name, version)` (package-name regex, '' = keep), `movedPath`, `baseNameOf` in
   `app_update_io.dart`; `installDesktopUpdate(version:)`; the scripts rename after the copy
