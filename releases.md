@@ -3,6 +3,17 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc47 (2026-12-18)
+- Flasher: the Internal Config list shows only the configs of the selected System (user:
+  "internal config mixed with both systems. must filtered by system").
+  - Download Firmwares keeps the Gated/ANPR and the Baylock configs in two folders:
+    InternalConfigs/gated and InternalConfigs/baylock.
+  - A change of System changes the list. A downloaded config of the other system is no longer
+    selected.
+  - The next download deletes the old mixed files (InternalConfigs itself).
+- OTA server v2.0.0-rc.20 (app update API, `/api/flasher/update`, `/api/configs-api/update`):
+  checked. The self-update comes in a next version.
+
 ## v1.1.0-rc46 (2026-12-18)
 - Flasher: each sign-out deletes all downloaded files (user: "if sign out flasher, delete all
   existing downloads"; user choice: Sign Out and 401). This means the downloaded firmwares and

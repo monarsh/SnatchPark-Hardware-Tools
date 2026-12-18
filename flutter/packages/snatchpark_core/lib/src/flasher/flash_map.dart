@@ -164,6 +164,10 @@ const systems = <String, String>{
 };
 const defaultSystem = 'Gated/ANPR';
 
+/// The OTA server config type of a system: `gated` (Gated/ANPR) or `baylock`. The Flasher
+/// keeps the internal configs of each type in its own folder: `InternalConfigs/<type>`.
+String configTypeOf(String system) => system == 'Baylock' ? 'baylock' : 'gated';
+
 const firmwareDirName = 'FirmwareFiles';
 
 /// Folder name before v1.1. The apps rename it to [firmwareDirName].

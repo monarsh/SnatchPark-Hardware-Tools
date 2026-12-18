@@ -144,6 +144,18 @@ void main() {
     expect(Directory(s.fwDir).listSync(), isEmpty);
     expect(s.logLines, contains('Signed out: 2 downloaded file(s) deleted.'));
 
+    // Internal Config list: only the configs of the selected system.
+    s = await withFiles();
+    for (final t in ['gated', 'baylock']) {
+      Directory('${s.configDir}/$t').createSync(recursive: true);
+      File('${s.configDir}/$t/InternalConfig-$t.hex').writeAsStringSync('x');
+    }
+    s.loadConfigs();
+    expect(s.configFiles.map(baseName), ['InternalConfig-gated.hex']);
+    s.setSystem('Baylock');
+    expect(s.configFiles.map(baseName), ['InternalConfig-baylock.hex']);
+    await s.signOut();
+
     // 401 from the server (here during Download Firmwares).
     s = await withFiles();
     await s.downloadFirmwares();

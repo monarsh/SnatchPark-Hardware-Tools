@@ -402,6 +402,19 @@ void main() {
       );
       final r2 = await downloadConfigs(s, store, base: base, log: log.add);
       expect([r2.downloaded, r2.same], [0, 2]);
+      // One folder for each type (the Flasher filters the list by system).
+      final byType = {'gated': MemoryStore(), 'baylock': MemoryStore()};
+      await downloadConfigs(
+        s,
+        store,
+        base: base,
+        log: log.add,
+        folderFor: (t) => byType[t]!,
+      );
+      expect(byType['gated']!.files.keys, ['InternalConfig-2016.hex']);
+      expect(byType['baylock']!.files.keys, ['InternalConfig-11.hex']);
+      expect(configTypeOf('Baylock'), 'baylock');
+      expect(configTypeOf('Gated/ANPR'), 'gated');
     },
   );
 

@@ -97,6 +97,9 @@ The Flasher stays signed in until Sign Out or until the server ends the session
 (HTTP 401, for example after 30 minutes with no call; a dialog and the log say
 why: click Sign In again). Closing the Flasher does not sign out: the session token is saved
 in the program settings and the next start is still signed in.
+Internal Config shows only the configs of the selected System (Gated/ANPR or
+Baylock). Download Firmwares keeps them in FirmwareFiles/InternalConfigs/gated and
+FirmwareFiles/InternalConfigs/baylock.
 Each sign-out (the Sign Out button, or HTTP 401 from the server) deletes all
 downloaded firmwares and internal configs. Sign In and Download Firmwares to get
 them again. Files selected with "Browse..." are not deleted.

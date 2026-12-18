@@ -81,14 +81,25 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc46` (2026-12-18): `FlasherState.deleteDownloads()` deletes the whole
+- Latest: `v1.1.0-rc47` (2026-12-18, user: "internal config mixed with both systems. must
+  filtered by system"): `configTypeOf(system)` (flash_map.dart); `downloadConfigs(folderFor:)`
+  writes each type to its own FileStore; Flasher `systemConfigDir` = InternalConfigs/<type>,
+  `loadConfigs` lists only it, `setSystem` reloads the list (clears a selected downloaded
+  config of the other system); the download deletes the old flat files in InternalConfigs.
+  The PySide6 Flasher and `tools/download_firmware.py` still write flat files (not changed).
+  Tests: core 153, flasher 13.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc47".
+- `v1.1.0-rc46` (2026-12-18): `FlasherState.deleteDownloads()` deletes the whole
   `fwDir` (firmwares + `InternalConfigs`) and makes it again. Called by `signOut()` (main.dart
   asks first, `_signOut`) and by the 401 `onSignedOut` (after the download when `busy`).
   Note: `signIn()` calls `signOut()` first, so a new sign-in over a session also deletes.
   Tests: flasher 13.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc46".
 - PENDING (user 2026-12-18): self-update of the Config Generator and the Flasher at each start
-  from the OTA server Tools page. Wait: the user said "OTA server release tools page api later".
+  from the OTA server Tools page. Server v2.0.0-rc.20 has the API now (FLASHER_API.md and
+  CONFIGS_API.md section 6): `GET /api/flasher/update?platform=&variant=&current=` and
+  `/api/configs-api/update?...` -> {update_available, latest{id, version, file_name, sha256,
+  download_url}}; file `.../update/<id>/file` (X-Tool-SHA256, X-Tool-Version).
   Found in the server repo (v2.0.0-rc.15..rc.19): `GET /api/tools` (list: tool configgen|flasher,
   platform, variant, version, sha256, download_url) and `GET /api/tools/<id>/file`
   (X-Tool-SHA256). Today a program session (app flasher/configs) gets 403 "This session is for

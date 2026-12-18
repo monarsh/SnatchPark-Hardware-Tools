@@ -348,6 +348,8 @@ Future<DownloadCount> downloadAll(
 /// Download the internal config HEX of every mainboard (Mainboard ID `mb_id`) of every type
 /// ([configTypes]: Gated/ANPR and Baylock) into [folder] `(InternalConfig-<mb_id>.hex).`
 /// Only HEX files (no `config-<ID>.txt).` A file with the same bytes is not written again.
+/// [folderFor]: one folder for each type (the Flasher keeps `InternalConfigs/gated` and
+/// `InternalConfigs/baylock`, so the list shows only the configs of the selected system).
 Future<DownloadCount> downloadConfigs(
   HttpTransport http,
   FileStore folder, {
@@ -355,6 +357,7 @@ Future<DownloadCount> downloadConfigs(
   Log log = print,
   Progress? progress,
   bool Function()? shouldStop,
+  FileStore Function(String type)? folderFor,
 }) async {
   final items = <(String, Object?)>[];
   for (final type in configTypes) {
@@ -390,13 +393,14 @@ Future<DownloadCount> downloadConfigs(
           _hexInt(crc) != crc16Modbus(a.body)) {
         throw DownloadError('CRC16 does not match');
       }
-      final have = await folder.read(name);
+      final store = folderFor == null ? folder : folderFor(type);
+      final have = await store.read(name);
       if (have != null && _same(have, a.body)) {
         same++;
         log('SAME  $name');
         continue;
       }
-      await folder.write(name, a.body);
+      await store.write(name, a.body);
       downloaded++;
       log('OK    $name (${a.body.length} bytes)');
     } on DownloadError catch (e) {

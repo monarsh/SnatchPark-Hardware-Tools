@@ -343,6 +343,11 @@ class FlasherState extends ChangeNotifier {
   // ---- Folders ----
   String get configDir => '$fwDir${Platform.pathSeparator}$configDirName';
 
+  /// The internal configs of the selected system: InternalConfigs/gated or /baylock (user
+  /// 2026-12-18: "internal config mixed with both systems. must filtered by system").
+  String get systemConfigDir =>
+      '$configDir${Platform.pathSeparator}${configTypeOf(system)}';
+
   final _indexCache = <String, (DateTime, FirmwareIndex)>{};
 
   /// firmware_index.json of the folder of a file (encrypted in the store folder).
@@ -509,6 +514,12 @@ class FlasherState extends ChangeNotifier {
     system = v;
     prefs.setString('fw/system', v);
     reloadFirmware();
+    // A downloaded config of the other system is no longer in the list.
+    if (configPath.startsWith(configDir) &&
+        !configPath.startsWith(systemConfigDir)) {
+      configPath = '';
+    }
+    loadConfigs();
     notifyListeners();
   }
 
@@ -521,7 +532,7 @@ class FlasherState extends ChangeNotifier {
 
   // ---- Internal Config ----
   void loadConfigs() {
-    final dir = Directory(configDir);
+    final dir = Directory(systemConfigDir);
     final files = dir.existsSync()
         ? (dir
               .listSync()
@@ -756,9 +767,18 @@ class FlasherState extends ChangeNotifier {
       log(
         'Firmwares: ${r.downloaded} new or changed, ${r.same} same, ${r.failed} failed.',
       );
+      // Before v1.1.0-rc47 both systems were in InternalConfigs itself: delete those files.
+      final old = Directory(configDir);
+      if (old.existsSync()) {
+        for (final f in old.listSync().whereType<File>()) {
+          f.deleteSync();
+        }
+      }
       final c = await downloadConfigs(
         http,
         EncryptedDirectoryStore(configDir),
+        folderFor: (type) =>
+            EncryptedDirectoryStore('$configDir${Platform.pathSeparator}$type'),
         base: serverUrl,
         log: log,
         progress: step,
