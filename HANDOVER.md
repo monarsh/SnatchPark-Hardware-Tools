@@ -85,6 +85,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   production release"): `bitbucket_keep_latest.sh` keeps the `KEEP_COUNT` (default 2) newest
   releases by `created_at`; build.yml skips the clean-up when its tag is not one of them.
   rc42 ran the old keep-1 rule. Tag by `tag-release.yml` from commit "Release v1.1.0-rc43".
+  Published 2026-12-18: rc39 (rerun), rc40, rc41 (rerun), rc42 and rc43, 9 files each on GitHub
+  and Bitbucket. rc43 clean-up: kept 9, deleted 63 (07:45 UTC); rc42 uploaded at 07:50, so
+  Bitbucket Downloads holds rc42 + rc43 (18 files). Not tested with a real OTA account: the
+  Config Generator sync (rc40) and the server app sign-in.
 - `v1.1.0-rc42` (2026-12-18): `bitbucket_keep_latest.sh` finds the newest release by
   `created_at` (up to 500 releases). rc41 skipped the clean-up: `releases?per_page=1` gave
   v0.3.0-rc6. rc39 and rc41 were published after reruns (Gradle/Maven download errors on the
