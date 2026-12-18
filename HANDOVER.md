@@ -93,7 +93,12 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   deletes them (command in the chat: all pre-releases, drafts `v0.3.0-rc6` and `ci-windows-relay`).
   Fix after v1.1.0 (CI only, no app change, no tag yet): `bitbucket_keep_latest.sh` kept
   v1.1.0-rc49 files for tag v1.1.0 ("-v1.1.0-" matched "-v1.1.0-rc49-"). Now the rest after
-  "-<tag>-" must not start with "rc<digit>". Drafts do not count (except the KEEP_TAG draft), so
+  "-<tag>-" must not start with "rc<digit>".
+  2026-12-18 clean-up: the user deleted the GitHub pre-releases and drafts v0.3.0-rc6 and
+  ci-windows-relay. All 55 rc tags are deleted on Bitbucket. GitHub rc tags: this session gets
+  HTTP 403 (git push --delete and API), so the user deletes them. Bitbucket Downloads holds only
+  v1.1.0 (9 files). Kept on purpose: drafts stm32cubeprog-cli and stm32cubeprog-installers
+  (the Flasher build needs them). Drafts do not count (except the KEEP_TAG draft), so
   the stm32cubeprog-* drafts are not "newest releases". Put this in the next pre-release notes.
 - `v1.1.0-rc50` (2026-12-18, user: "parent folder also renamed follow new version"):
   `renamedFolder(name, version)` (package-name regex, '' = keep), `movedPath`, `baseNameOf` in
