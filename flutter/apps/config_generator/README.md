@@ -49,6 +49,8 @@ At each start (saved session) or after Sign In, the app asks the OTA server for 
 version (`GET /api/configs-api/update`, server v2.0.0-rc.20; Tools page). A dialog offers it.
 Update downloads it (SHA-256 checked). Windows, Linux, macOS: the app closes, a script copies
 the new files over the program folder (Config_Files stays) and starts the new version.
+A program folder with the package name (`SnatchPark_Mainboard_Config_Generator-v<old>-<platform>`)
+is renamed to the new version (`renamedFolder` in `app_update_io.dart`).
 Android: the package installer opens the APK. Code: `lib/self_update.dart` (the same file is in
 the Flasher), `snatchpark_core/lib/app_update_io.dart`, `snatchpark_core/lib/src/app_update.dart`.
 

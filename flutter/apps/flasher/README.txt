@@ -101,6 +101,8 @@ Self-update: at each start (with the saved session) or after Sign In, the progra
 asks the OTA server (Tools page) for a newer version of itself. If there is one, a
 dialog offers it. Update downloads it (SHA-256 checked), closes the program, copies
 the new files over the program folder (your files stay) and starts the new version.
+A program folder with the package name gets the new version in its name, for
+example SnatchPark_Mainboard_Flasher-v1.1.0-rc49-Windows becomes ...-v1.1.0-rc50-Windows.
 Android: the Android installer opens (allow "Install unknown apps" for the app once).
 If the program folder cannot be written, download the new version from the Tools
 page of the OTA portal.

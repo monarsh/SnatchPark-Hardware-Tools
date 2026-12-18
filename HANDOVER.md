@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc49` (2026-12-18): Config Generator AppBar actions order: account
+- Latest: `v1.1.0-rc50` (2026-12-18, user: "parent folder also renamed follow new version"):
+  `renamedFolder(name, version)` (package-name regex, '' = keep), `movedPath`, `baseNameOf` in
+  `app_update_io.dart`; `installDesktopUpdate(version:)`; the scripts rename after the copy
+  (Windows `ren`, 10 tries, skip if the new name exists; Linux/macOS `mv`) and start the
+  program from the new path (`RUN`). The script runs with the temp folder as working folder.
+  Config Generator: a saved work folder that is gone falls back to the program folder (rc32
+  logic). Test: a real run of the Linux script. Tests: core 158.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc50".
+- `v1.1.0-rc49` (2026-12-18): Config Generator AppBar actions order: account
   (user name + Sign In/Out), save folder, Server Settings, Export ZIP. Tests: config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc49".
   Published 2026-12-18: 9 files on GitHub and Bitbucket; Bitbucket keeps rc48 + rc49.

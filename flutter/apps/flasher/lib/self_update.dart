@@ -139,7 +139,11 @@ Future<void> selfUpdate(
       progress: (got, total) => progress.value = total > 0 ? got / total : null,
     );
     if (desktop) {
-      await installDesktopUpdate(file, exe: Platform.resolvedExecutable);
+      await installDesktopUpdate(
+        file,
+        exe: Platform.resolvedExecutable,
+        version: update.version,
+      );
     }
   } on AppUpdateError catch (e) {
     error = e.message;

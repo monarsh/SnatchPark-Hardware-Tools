@@ -136,7 +136,15 @@ class _DigestSink implements Sink<Digest> {
 
 /// Desktop: unpack [package] and start the script that installs it when this program ends.
 /// The caller then ends the program (`exit(0)`). [exe]: `Platform.resolvedExecutable`.
-Future<void> installDesktopUpdate(File package, {required String exe}) async {
+///
+/// [version]: the new version (`1.1.0-rc49`). A program folder with the package name
+/// (`SnatchPark_Mainboard_Flasher-v1.1.0-rc48-Windows`) gets the new version in its name
+/// (user 2026-12-18: "parent folder also renamed follow new version").
+Future<void> installDesktopUpdate(
+  File package, {
+  required String exe,
+  String version = '',
+}) async {
   final sep = Platform.pathSeparator;
   final work = Directory(
     '${package.parent.path}${sep}unpacked-${DateTime.now().millisecondsSinceEpoch}',
@@ -156,16 +164,20 @@ Future<void> installDesktopUpdate(File package, {required String exe}) async {
   }
   final source = packageRoot(work);
   final target = installFolder(exe);
+  final newName = renamedFolder(baseNameOf(target), version);
+  // The script runs in the temp folder: a script in the program folder blocks its rename.
+  final cwd = package.parent.path;
   if (Platform.isWindows) {
     final script = File('${package.parent.path}${sep}install-update.cmd');
     await script.writeAsString(
-      windowsScript(pid, source.path, target, exe, work.path),
+      windowsScript(pid, source.path, target, exe, work.path, newName: newName),
     );
     await Process.start(
       'cmd.exe',
       ['/c', script.path],
       mode: ProcessStartMode.detached,
       runInShell: false,
+      workingDirectory: cwd,
     );
   } else {
     final script = File('${package.parent.path}${sep}install-update.sh');
@@ -177,12 +189,23 @@ Future<void> installDesktopUpdate(File package, {required String exe}) async {
               target,
               installedProgram(exe),
               work.path,
+              newName: newName,
             )
-          : linuxScript(pid, source.path, target, exe, work.path),
+          : linuxScript(
+              pid,
+              source.path,
+              target,
+              exe,
+              work.path,
+              newName: newName,
+            ),
     );
-    await Process.start('/bin/sh', [
-      script.path,
-    ], mode: ProcessStartMode.detached);
+    await Process.start(
+      '/bin/sh',
+      [script.path],
+      mode: ProcessStartMode.detached,
+      workingDirectory: cwd,
+    );
   }
 }
 
@@ -199,18 +222,64 @@ Directory packageRoot(Directory unpacked) {
   return unpacked;
 }
 
+/// The last part of a path.
+String baseNameOf(String path) {
+  final parts = path.split(RegExp(r'[\\/]'))..removeWhere((p) => p.isEmpty);
+  return parts.isEmpty ? path : parts.last;
+}
+
+final _packageFolder = RegExp(
+  r'^(SnatchPark_Mainboard_(?:Flasher|Config_Generator))-v\d+\.\d+\.\d+(?:-rc\d+)?(-.+)?$',
+);
+
+/// The new name of a program folder with the package name and an old version, or '' (the
+/// folder keeps its name: another name, the same version, or no version given).
+String renamedFolder(String folder, String version) {
+  final v = version.startsWith('v') ? version.substring(1) : version;
+  final m = _packageFolder.firstMatch(folder);
+  if (m == null || !RegExp(r'^\d+\.\d+\.\d+(-rc\d+)?$').hasMatch(v)) return '';
+  final name = '${m.group(1)}-v$v${m.group(2) ?? ''}';
+  return name == folder ? '' : name;
+}
+
+/// [path] inside [folder] after [folder] got [newName] (same parent).
+String movedPath(String path, String folder, String newName) {
+  if (newName.isEmpty || !path.startsWith(folder)) return path;
+  final parent = folder.substring(0, folder.length - baseNameOf(folder).length);
+  return '$parent$newName${path.substring(folder.length)}';
+}
+
 String _q(String s) => "'${s.replaceAll("'", "'\\''")}'";
 
 /// Windows: wait for the program to end, copy the files (robocopy keeps the user files),
+/// rename the program folder to [newName] (if given; tried 10 times, else the old name stays),
 /// start the new version, delete the unpacked files.
 String windowsScript(
   int pid,
   String source,
   String target,
   String exe,
-  String work,
-) =>
-    '''
+  String work, {
+  String newName = '',
+}) {
+  final rename = newName.isEmpty
+      ? ''
+      : '''
+set N=0
+:rename
+if exist "${movedPath(target, target, newName)}" goto run
+ren "$target" "$newName" 2>nul
+if not errorlevel 1 (
+  set "RUN=${movedPath(exe, target, newName)}"
+  goto run
+)
+set /a N+=1
+if %N% lss 10 (
+  timeout /t 1 /nobreak >nul
+  goto rename
+)
+''';
+  return '''
 @echo off
 :wait
 tasklist /FI "PID eq $pid" 2>nul | find "$pid" >nul
@@ -219,24 +288,38 @@ if not errorlevel 1 (
   goto wait
 )
 robocopy "$source" "$target" /E /R:10 /W:1 /NP /NFL /NDL /NJH /NJS >nul
-start "" "$exe"
+set "RUN=$exe"
+$rename:run
+start "" "%RUN%"
 rmdir /s /q "$work"
 ''';
+}
 
-/// Linux: the same with cp.
+String _renameSh(String target, String newName, String run, String newRun) =>
+    newName.isEmpty
+    ? 'RUN=${_q(run)}\n'
+    : '''
+RUN=${_q(run)}
+if [ ! -e ${_q(movedPath(target, target, newName))} ] && mv ${_q(target)} ${_q(movedPath(target, target, newName))}; then
+  RUN=${_q(newRun)}
+fi
+''';
+
+/// Linux: the same with cp and mv.
 String linuxScript(
   int pid,
   String source,
   String target,
   String exe,
-  String work,
-) =>
+  String work, {
+  String newName = '',
+}) =>
     '''
 #!/bin/sh
 while kill -0 $pid 2>/dev/null; do sleep 1; done
 cp -a ${_q(source)}/. ${_q(target)}/
 rm -rf ${_q(work)}
-nohup ${_q(exe)} >/dev/null 2>&1 &
+${_renameSh(target, newName, exe, movedPath(exe, target, newName))}nohup "\$RUN" >/dev/null 2>&1 &
 ''';
 
 /// macOS: each .app is replaced as a whole (ditto); other files are copied over. The
@@ -246,8 +329,9 @@ String macScript(
   String source,
   String target,
   String app,
-  String work,
-) =>
+  String work, {
+  String newName = '',
+}) =>
     '''
 #!/bin/sh
 while kill -0 $pid 2>/dev/null; do sleep 1; done
@@ -262,5 +346,5 @@ done
 xattr -dr com.apple.quarantine ${_q(target)} 2>/dev/null
 cd /
 rm -rf ${_q(work)}
-open ${_q(app)}
+${_renameSh(target, newName, app, movedPath(app, target, newName))}open "\$RUN"
 ''';
