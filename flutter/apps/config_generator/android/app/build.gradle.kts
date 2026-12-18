@@ -72,3 +72,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // FileProvider for the app self-update (the APK goes to the package installer).
+    implementation("androidx.core:core:1.13.1")
+}

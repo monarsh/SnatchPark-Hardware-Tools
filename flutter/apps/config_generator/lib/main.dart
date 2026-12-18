@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'internal_tab.dart';
 import 'sdcard_tab.dart';
 import 'store.dart';
+import 'self_update.dart';
 import 'server_sync.dart';
 import 'ui_util.dart';
 import 'workspace.dart';
@@ -80,6 +81,20 @@ class _HomePageState extends State<HomePage>
       tableSyncs[t] = sync;
       if (account.signedIn) sync.syncNow();
     }
+    // Self-update: at the start with a saved session, else after Sign In (once a run).
+    account.addListener(_checkUpdate);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  void _checkUpdate() {
+    final session = account.session;
+    if (session == null || updateChecked || !mounted) return;
+    selfUpdate(
+      context,
+      session: session,
+      app: ServerAccount.serverApp,
+      current: appVersion,
+    );
   }
 
   void _signedOutNotice() {
@@ -92,6 +107,7 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     account.removeListener(_signedOutNotice);
+    account.removeListener(_checkUpdate);
     for (final t in [ws.gated, ws.baylock]) {
       tableSyncs.remove(t)?.dispose();
     }

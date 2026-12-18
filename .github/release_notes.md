@@ -1,3 +1,6 @@
+## Self-update (Config Generator and Flasher)
+From this version on, both programs update themselves: at each start (or after Sign In) they ask the OTA server Tools page for a newer version and offer it. Update downloads it, closes the program, installs it and starts the new version (Android: the installer opens). Install this version by hand one time.
+
 ## Config Generator (Flutter)
 Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 

@@ -97,6 +97,13 @@ The Flasher stays signed in until Sign Out or until the server ends the session
 (HTTP 401, for example after 30 minutes with no call; a dialog and the log say
 why: click Sign In again). Closing the Flasher does not sign out: the session token is saved
 in the program settings and the next start is still signed in.
+Self-update: at each start (with the saved session) or after Sign In, the program
+asks the OTA server (Tools page) for a newer version of itself. If there is one, a
+dialog offers it. Update downloads it (SHA-256 checked), closes the program, copies
+the new files over the program folder (your files stay) and starts the new version.
+Android: the Android installer opens (allow "Install unknown apps" for the app once).
+If the program folder cannot be written, download the new version from the Tools
+page of the OTA portal.
 Internal Config shows only the configs of the selected System (Gated/ANPR or
 Baylock). Download Firmwares keeps them in FirmwareFiles/InternalConfigs/gated and
 FirmwareFiles/InternalConfigs/baylock.

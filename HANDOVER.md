@@ -81,7 +81,20 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc47` (2026-12-18, user: "internal config mixed with both systems. must
+- Latest: `v1.1.0-rc48` (2026-12-18, self-update from the OTA Tools page, server v2.0.0-rc.20):
+  core `src/app_update.dart` (`checkAppUpdate`: GET <root>/api/flasher|configs-api/update,
+  null when no newer), `app_update_io.dart` (`downloadUpdate` streamed + SHA-256,
+  `installDesktopUpdate`: unpack with tar/ditto, script waits for the PID, robocopy / cp -a /
+  ditto + xattr, starts the new exe; `packageRoot`). `ServerSession.signedOutBy(error)` (401
+  outside send). Apps: `lib/self_update.dart` (same file in both; `updateChecked` once a run;
+  dev builds skip), Flasher `_checkUpdate` (start + after Sign In, `FlasherState.session`),
+  Config Generator `_checkUpdate` (start + account listener). Android: channel
+  "snatchpark/update" (cacheDir, installApk) in both MainActivity, FileProvider
+  `${applicationId}.update` + res/xml/update_paths.xml, REQUEST_INSTALL_PACKAGES,
+  androidx.core 1.13.1. Not tested on a real PC or phone. Tests: core 157, flasher 13,
+  config_generator 12.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc48".
+- `v1.1.0-rc47` (2026-12-18, user: "internal config mixed with both systems. must
   filtered by system"): `configTypeOf(system)` (flash_map.dart); `downloadConfigs(folderFor:)`
   writes each type to its own FileStore; Flasher `systemConfigDir` = InternalConfigs/<type>,
   `loadConfigs` lists only it, `setSystem` reloads the list (clears a selected downloaded
@@ -95,17 +108,6 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   Note: `signIn()` calls `signOut()` first, so a new sign-in over a session also deletes.
   Tests: flasher 13.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc46".
-- PENDING (user 2026-12-18): self-update of the Config Generator and the Flasher at each start
-  from the OTA server Tools page. Server v2.0.0-rc.20 has the API now (FLASHER_API.md and
-  CONFIGS_API.md section 6): `GET /api/flasher/update?platform=&variant=&current=` and
-  `/api/configs-api/update?...` -> {update_available, latest{id, version, file_name, sha256,
-  download_url}}; file `.../update/<id>/file` (X-Tool-SHA256, X-Tool-Version).
-  Found in the server repo (v2.0.0-rc.15..rc.19): `GET /api/tools` (list: tool configgen|flasher,
-  platform, variant, version, sha256, download_url) and `GET /api/tools/<id>/file`
-  (X-Tool-SHA256). Today a program session (app flasher/configs) gets 403 "This session is for
-  the ..." there (`require_role` in api_server.py allows only its own API path). Plan: check
-  after the session is there; download with SHA-256 check; apply with a helper script after
-  exit (Windows robocopy, Linux cp, macOS ditto + xattr), Android APK via FileProvider intent.
 - `v1.1.0-rc45` (2026-12-18, user chose option B: no automatic list.csv):
   `Store.readListCsv/writeListCsv` removed (io, web, test MemoryStore); `Workspace.load()` reads
   only Config_Files; `generateConfigs` writes only `config-<ID>.txt`; `defaultCsv` and

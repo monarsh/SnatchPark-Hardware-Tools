@@ -110,6 +110,18 @@ class ServerSession implements ApiTransport, HttpTransport {
   /// program not sign out"). null when signed out.
   String? get token => _token;
 
+  /// A 401 answer with this `error` text (also from a call outside [send], for example a
+  /// streamed download): the session is signed out. No automatic sign-in.
+  void signedOutBy(String error) {
+    if (_token == null) return;
+    _token = null;
+    onSignedOut?.call(
+      isSignedInElsewhere(401, error)
+          ? signedInElsewhereText
+          : 'the session ended',
+    );
+  }
+
   /// POST /api/auth/login. Throws [SignInError].
   Future<void> signIn() async {
     _token = null;
@@ -185,15 +197,7 @@ class ServerSession implements ApiTransport, HttpTransport {
   ]) async {
     if (_token == null) throw SignInError('Not signed in. Click Sign In.');
     final a = await _send(method, url, headers, body);
-    if (a.status == 401) {
-      _token =
-          null; // signed out; no automatic sign-in (see the library comment)
-      onSignedOut?.call(
-        isSignedInElsewhere(a.status, _error(a))
-            ? signedInElsewhereText
-            : 'the session ended',
-      );
-    }
+    if (a.status == 401) signedOutBy(_error(a));
     return a;
   }
 

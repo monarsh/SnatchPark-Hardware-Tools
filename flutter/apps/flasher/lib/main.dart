@@ -11,6 +11,7 @@ import 'android_usb.dart';
 import 'flasher_state.dart';
 import 'log_export.dart';
 import 'phone_page.dart';
+import 'self_update.dart';
 
 const appTitle = 'SnatchPark Mainboard Flasher';
 // CI sets the version: flutter build --dart-define=APP_VERSION=1.0.0
@@ -108,6 +109,20 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _exit = AppLifecycleListener(onExitRequested: _onExit);
     s.addListener(_scrollLog);
+    // Self-update: a saved session checks at the start (else after Sign In).
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  Future<void> _checkUpdate() async {
+    final session = s.session;
+    if (session == null || s.busy || !mounted) return;
+    await selfUpdate(
+      context,
+      session: session,
+      app: FlasherState.serverApp,
+      current: appVersion,
+      log: s.log,
+    );
   }
 
   @override
@@ -256,7 +271,11 @@ class _HomePageState extends State<HomePage> {
     }
     await s.setServer(s.serverUrl, user.text, remember ? password.text : null);
     final error = await s.signIn(user.text, password.text);
-    if (error != null && mounted) await _tell('Sign In', error);
+    if (error != null && mounted) {
+      await _tell('Sign In', error);
+    } else {
+      await _checkUpdate();
+    }
   }
 
   /// Server Settings: the server URL. A changed URL signs out.

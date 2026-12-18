@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc48 (2026-12-18)
+- Config Generator and Flasher: self-update at each start (user: "config generator and flasher
+  have self update everytime both run. get new update from OTA Tool page"). OTA server
+  v2.0.0-rc.20 app update API.
+  - With a saved session the check runs at the start, else after Sign In. Once a run.
+  - A dialog offers the newer version. Update downloads it and checks the SHA-256.
+  - Windows, Linux, macOS: the program closes. A script copies the new files over the program
+    folder (Config_Files, Backups and the downloads stay) and starts the new version.
+  - Android: the Android installer opens the APK.
+  - The Flasher log shows the result of the check.
+  - Install rc48 by hand one time. Later versions come by the self-update.
+
 ## v1.1.0-rc47 (2026-12-18)
 - Flasher: the Internal Config list shows only the configs of the selected System (user:
   "internal config mixed with both systems. must filtered by system").

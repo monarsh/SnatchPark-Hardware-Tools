@@ -1,6 +1,7 @@
 /// SnatchPark mainboard logic. Pure Dart: used by the Config Generator and the Flasher apps.
 library;
 
+export 'src/app_update.dart';
 export 'src/configs_api.dart';
 export 'src/crc16.dart';
 export 'src/flasher/cli_args.dart';

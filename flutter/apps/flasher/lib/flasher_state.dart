@@ -157,6 +157,9 @@ class FlasherState extends ChangeNotifier {
   /// session gets 401. cannot download if not login").
   ServerSession? _session;
   bool get signedIn => _session?.signedIn ?? false;
+
+  /// The signed-in session (self-update check), or null.
+  ServerSession? get session => signedIn ? _session : null;
   String get signedInUser => signedIn ? _session!.user.trim() : '';
 
   // Saved session: it stays after a restart, until Sign Out or a 401 answer.

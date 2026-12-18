@@ -44,6 +44,14 @@ monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `
   - Code: `lib/server_sync.dart`,
   `snatchpark_core/lib/src/configs_api.dart`, `snatchpark_core/lib/src/server_session.dart`.
 
+## Self-update
+At each start (saved session) or after Sign In, the app asks the OTA server for a newer
+version (`GET /api/configs-api/update`, server v2.0.0-rc.20; Tools page). A dialog offers it.
+Update downloads it (SHA-256 checked). Windows, Linux, macOS: the app closes, a script copies
+the new files over the program folder (Config_Files stays) and starts the new version.
+Android: the package installer opens the APK. Code: `lib/self_update.dart` (the same file is in
+the Flasher), `snatchpark_core/lib/app_update_io.dart`, `snatchpark_core/lib/src/app_update.dart`.
+
 ## Where the files go
 - Windows, Linux, macOS: work folder (default `Documents/SnatchPark Mainboard Config Generator`).
   Change it with the folder button. It holds `Config_Files/`. A new folder does not change the tables.
