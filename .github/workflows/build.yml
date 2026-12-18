@@ -544,8 +544,8 @@ jobs:
           rm -f "$CFG"
           exit $FAILED
 
-      # Keep only the newest release in Bitbucket Downloads (user 2026-12-18: "delete all
-      # previous bitbucket downloads. keep latest only").
+      # Keep only the 2 newest releases in Bitbucket Downloads (user 2026-12-18: "delete all
+      # previous bitbucket downloads. keep 2 latest versions only").
       - name: Get the clean-up script
         uses: actions/checkout@v4
         with:

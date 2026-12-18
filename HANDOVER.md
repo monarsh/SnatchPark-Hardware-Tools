@@ -81,7 +81,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc42` (2026-12-18): `bitbucket_keep_latest.sh` finds the newest release by
+- Latest: `v1.1.0-rc43` (2026-12-18, user: "keep 2 latest versions only. including rc and
+  production release"): `bitbucket_keep_latest.sh` keeps the `KEEP_COUNT` (default 2) newest
+  releases by `created_at`; build.yml skips the clean-up when its tag is not one of them.
+  rc42 ran the old keep-1 rule. Tag by `tag-release.yml` from commit "Release v1.1.0-rc43".
+- `v1.1.0-rc42` (2026-12-18): `bitbucket_keep_latest.sh` finds the newest release by
   `created_at` (up to 500 releases). rc41 skipped the clean-up: `releases?per_page=1` gave
   v0.3.0-rc6. rc39 and rc41 were published after reruns (Gradle/Maven download errors on the
   Android Flasher job).

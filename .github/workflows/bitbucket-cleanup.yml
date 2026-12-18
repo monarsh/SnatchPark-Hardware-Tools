@@ -1,5 +1,5 @@
 name: Bitbucket Downloads clean-up
-# Keeps only the files of the newest GitHub release in Bitbucket Downloads (rc or production).
+# Keeps only the files of the 2 newest GitHub releases in Bitbucket Downloads (rc or production).
 # build.yml does the same after each upload. Start it by hand: Actions > this workflow > Run.
 
 on:

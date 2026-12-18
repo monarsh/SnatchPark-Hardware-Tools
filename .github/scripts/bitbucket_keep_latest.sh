@@ -1,9 +1,10 @@
 #!/bin/bash
-# Delete every Bitbucket Downloads file that is not of the newest GitHub release (user
-# 2026-12-18: "delete all previous bitbucket downloads. keep latest only. including rc and
-# production release").
-# Env: GH_TOKEN, GH_REPO, BB_USER, BB_TOKEN, BB_REPO. Optional KEEP_TAG (default: the newest
-# GitHub release). A file is kept when its name has "-<tag>-" (so rc4 does not keep rc40).
+# Delete every Bitbucket Downloads file that is not of the 2 newest GitHub releases, rc or
+# production (user 2026-12-18: "delete all previous bitbucket downloads. keep 2 latest versions
+# only. including rc and production release").
+# Env: GH_TOKEN, GH_REPO, BB_USER, BB_TOKEN, BB_REPO. Optional KEEP_TAG: the tag of the build;
+# no clean-up when it is not one of the 2 newest releases. Optional KEEP_COUNT (default 2).
+# A file is kept when its name has "-<tag>-" (so rc4 does not keep rc40).
 set -euo pipefail
 if [ -z "${BB_TOKEN:-}" ]; then
   echo "::warning::Secret BITBUCKET_TOKEN is not set: no Bitbucket clean-up."; exit 0
@@ -16,10 +17,11 @@ for p in 1 2 3 4 5; do
   [ "$(jq length "$RUNNER_TEMP/gh_page.json")" = 0 ] && break
   jq -c '.[] | {tag_name, created_at}' "$RUNNER_TEMP/gh_page.json" >> "$LIST"
 done
-NEWEST=$(jq -rs 'sort_by(.created_at) | last | .tag_name' "$LIST")
-KEEP=${KEEP_TAG:-$NEWEST}
-if [ "$KEEP" != "$NEWEST" ]; then
-  echo "$KEEP is not the newest release ($NEWEST): no clean-up."; exit 0
+COUNT=${KEEP_COUNT:-2}
+mapfile -t KEEP < <(jq -rs --argjson n "$COUNT" 'sort_by(.created_at) | reverse | .[:$n][] | .tag_name' "$LIST")
+if [ ${#KEEP[@]} = 0 ]; then echo "::error::No GitHub releases found."; exit 1; fi
+if [ -n "${KEEP_TAG:-}" ] && [[ " ${KEEP[*]} " != *" $KEEP_TAG "* ]]; then
+  echo "$KEEP_TAG is not one of the $COUNT newest releases (${KEEP[*]}): no clean-up."; exit 0
 fi
 CFG=$RUNNER_TEMP/bbc.curl
 trap 'rm -f "$CFG"' EXIT
@@ -37,11 +39,13 @@ while [ -n "$NEXT" ] && [ "$NEXT" != null ]; do
   jq -r '.values[].name' "$RUNNER_TEMP/bb_list.json" >> "$NAMES"
   NEXT=$(jq -r '.next // empty' "$RUNNER_TEMP/bb_list.json")
 done
-echo "Keep the files of $KEEP. Files on Bitbucket: $(wc -l < "$NAMES")"
+echo "Keep the files of ${KEEP[*]}. Files on Bitbucket: $(wc -l < "$NAMES")"
 KEPT=0; DELETED=0; FAILED=0
 while IFS= read -r n; do
   [ -z "$n" ] && continue
-  if [[ "$n" == *"-$KEEP-"* ]]; then echo "KEEP   $n"; KEPT=$((KEPT+1)); continue; fi
+  keep=0
+  for t in "${KEEP[@]}"; do [[ "$n" == *"-$t-"* ]] && keep=1; done
+  if [ $keep = 1 ]; then echo "KEEP   $n"; KEPT=$((KEPT+1)); continue; fi
   enc=$(jq -rn --arg s "$n" '$s|@uri')
   code=$(curl -sS -K "$CFG" -o "$RUNNER_TEMP/bb_del.out" -w '%{http_code}' -X DELETE "$URL/$enc") || code=000
   if [ "$code" = 204 ] || [ "$code" = 200 ] || [ "$code" = 404 ]; then
