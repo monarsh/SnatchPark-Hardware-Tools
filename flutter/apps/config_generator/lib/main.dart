@@ -79,6 +79,12 @@ class _HomePageState extends State<HomePage>
     super.initState();
     // A 401 answer signs out: show why.
     account.addListener(_signedOutNotice);
+    // Sync with the OTA server: download at sign-in, send each change.
+    for (final t in [ws.gated, ws.baylock]) {
+      final sync = TableSync(t);
+      tableSyncs[t] = sync;
+      if (account.signedIn) sync.syncNow();
+    }
   }
 
   void _signedOutNotice() {
@@ -91,6 +97,9 @@ class _HomePageState extends State<HomePage>
   @override
   void dispose() {
     account.removeListener(_signedOutNotice);
+    for (final t in [ws.gated, ws.baylock]) {
+      tableSyncs.remove(t)?.dispose();
+    }
     tabs.dispose();
     super.dispose();
   }

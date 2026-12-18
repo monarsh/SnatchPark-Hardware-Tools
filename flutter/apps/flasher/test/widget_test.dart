@@ -93,6 +93,7 @@ void main() {
       'server/session': 'old',
       'server/sessionUser': 'flasher1',
       'server/sessionUrl': url,
+      'server/sessionApp': 'flasher',
     });
     final s = FlasherState(await SharedPreferences.getInstance());
     expect(s.signedIn, isTrue);
@@ -107,10 +108,20 @@ void main() {
       'server/session': 'tok',
       'server/sessionUser': 'flasher1',
       'server/sessionUrl': defaultFirmwareUrl,
+      'server/sessionApp': 'flasher',
     });
     final s = FlasherState(await SharedPreferences.getInstance());
     expect(s.signedIn, isTrue);
     expect(s.signedInUser, 'flasher1');
+    // A web page session (rc37/rc38, no app): not used.
+    SharedPreferences.setMockInitialValues({
+      'server/session': 'tok',
+      'server/sessionUrl': defaultFirmwareUrl,
+    });
+    expect(
+      FlasherState(await SharedPreferences.getInstance()).signedIn,
+      isFalse,
+    );
     // Saved for another server URL: not used.
     SharedPreferences.setMockInitialValues({
       'server/session': 'tok',

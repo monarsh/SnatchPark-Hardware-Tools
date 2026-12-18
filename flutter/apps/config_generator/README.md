@@ -13,24 +13,33 @@ Tabs: Gated/ANPR System (SD Card Config, Internal Config) and Baylock System (Ba
 
 ## OTA server (Configs API)
 Gated/ANPR and Baylock configs on the OTA portal (`CONFIGS_API.md` in
-monarsh/Mainboard-OTA-Firmware). Both tabs have Fetch from Server and Push to Server (server type
-`gated` or `baylock`).
+monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `gated` or
+`baylock`). There are no Fetch or Push buttons.
 - Sign-in: OTA portal user account (admin or operator; no API keys since server v2.0.0-rc.11).
-  An admin makes the user (Users > Add user); a new user needs no password change. One user has
-  one session (server v2.0.0-rc.12): a sign-in somewhere else ends this one ("Signed in
-  elsewhere"), so use a user only for the Config Generator.
-- Sign In / Sign Out buttons at the top (`account` in `lib/server_sync.dart`). Fetch and Push
-  work only when signed in. The session stays until Sign Out or a 401 answer; closing the app
+  An admin makes the user (Users > Add user); a new user needs no password change. The sign-in
+  sends `"app": "configs"` (server v2.0.0-rc.13: one session per user and app). The same user can
+  be signed in on the web page and the Flasher. A sign-in on another Config Generator ends this
+  one ("Signed in elsewhere").
+- Sign In / Sign Out buttons at the top (`account` in `lib/server_sync.dart`). The sync works
+  only when signed in. The session stays until Sign Out or a 401 answer; closing the app
   does not sign out (the token is saved in the app settings, `configs/session`). Any 401 answer
   signs out (no automatic sign-in) and a message says why: click Sign In again. The Sign In dialog has
   user name, password and "Remember password on this device" (saved in the app settings, plain
   text).
 - Server Settings (server button at the top): server URL (default
   `https://fware.snatchpark.com/mbfirmware`). A new URL signs out.
-- Fetch from Server: the table gets every config of its type on the server.
-- Push to Server: reads the server, compares, shows the list, then sends. New Mainboard IDs are
-  added (POST). Changed rows send only the changed fields (PUT). A changed Mainboard ID of a fetched
-  row renames the config. Nothing is deleted on the server. Code: `lib/server_sync.dart`,
+- Sync (`TableSync` in `lib/server_sync.dart`, one for each table):
+  - Download: at Sign In (also with the saved session at the start) and at Sync Now, the table
+    gets every config of its type on the server. Changes made while signed out go first.
+  - Send: 2 seconds after each change (edit, Add Row, Duplicate, Remove Selected, Clear All,
+    Load CSV), the sync reads the server and sends the difference. New Mainboard IDs: POST.
+    Changed rows: PUT with only the changed fields. A changed Mainboard ID of a server row renames
+    the config. A removed server row is deleted (DELETE; Remove Selected and Clear All ask first).
+  - Rows with problems (bad value, duplicate ID, ID not 1 to 6 digits) are not sent. The sync
+    line under the toolbar says so; Details lists them.
+  - Load CSV does not delete server configs that are not in the file.
+  - Sync Now: send, then download (only when every row was sent).
+  - Code: `lib/server_sync.dart`,
   `snatchpark_core/lib/src/configs_api.dart`, `snatchpark_core/lib/src/server_session.dart`.
 
 ## Where the files go

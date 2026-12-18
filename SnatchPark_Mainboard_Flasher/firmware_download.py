@@ -98,15 +98,15 @@ def _get(url, key, timeout=120):
         raise DownloadError("the server did not answer in time") from None
 
 
-SIGNED_IN_ELSEWHERE = ("this user signed in somewhere else (browser or another program), so this "
-                       "session ended. Use one OTA portal user for each program")
+SIGNED_IN_ELSEWHERE = ("this user signed in on another copy of the flasher, so this session "
+                       "ended. Use one OTA portal user for each PC that runs the flasher")
 
 
 def sign_in(user, password, base=BASE_URL, timeout=60):
     """POST /api/auth/login. Returns the session token (sp_session cookie)."""
     url = f"{server_base(base)}/api/auth/login"
     req = urllib.request.Request(url, method="POST", data=json.dumps(
-        {"username": user.strip(), "password": password}).encode(), headers={
+        {"username": user.strip(), "password": password, "app": "flasher"}).encode(), headers={
         "Content-Type": "application/json", "X-SP-Request": "1",
         "Accept": "application/json", "User-Agent": USER_AGENT})
     try:

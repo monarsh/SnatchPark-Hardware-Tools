@@ -9,7 +9,7 @@ Files: `SnatchPark_Mainboard_Config_Generator-{TAG}-<platform>`
 | macOS | `-macOS.zip` | Unzip (Apple Silicon and Intel). Run `xattr -dr com.apple.quarantine` on the .app, then double-click it. Not signed by Apple. Not tested on a Mac yet. |
 
 - Windows, Linux and macOS: `list.csv` and `Config_Files` are in the program folder (macOS: next to the .app). Load another CSV with Load CSV. Change the folder with the folder button.
-- OTA server: Fetch from Server gets the configs from the OTA portal (Gated/ANPR System tab: SD Card Config; Baylock System tab: Baylock Config). Edit or add rows, then Push to Server sends the new and changed configs (nothing is deleted on the server). Click Sign In at the top first (OTA portal user account, admin or operator). Fetch and Push work only when signed in.
+- OTA server sync: click Sign In at the top (OTA portal user account, admin or operator). Sign In downloads the configs from the OTA portal (Gated/ANPR System tab: SD Card Config; Baylock System tab: Baylock Config). Each change (edit, add, remove, Load CSV) goes to the server 2 seconds later. A removed row is deleted on the server. Rows with problems are not sent: the sync line under the toolbar shows them. Sync Now sends and downloads again.
 - Tabs: Gated/ANPR System (SD Card Config, Internal Config) and Baylock System (Baylock Config).
 - The first column is "Mainboard ID" (old CSV files with "Pole ID" still load).
 - Baylock Config tab: Baylock mainboard list -> `config-<ID>.txt` with Baylock keys. The list is saved in `baylock_list.csv`.

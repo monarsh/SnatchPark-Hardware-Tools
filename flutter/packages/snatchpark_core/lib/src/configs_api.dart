@@ -5,7 +5,7 @@
 ///   GET  `/<type>`            every config (JSON list)
 ///   POST `/<type>`            add one config (201; 409 if the Mainboard ID has a config)
 ///   PUT  `/<type>/<mb_id>`    change the fields sent (a new `mb_id` changes the ID)
-/// Sign-in: the transport is a [ServerSession] (user account). Nothing is deleted on the server.
+/// Sign-in: the transport is a [ServerSession] (user account, app `configs`).
 ///
 /// The server fields are the CSV columns in snake case; "Mainboard ID" is `mb_id`.
 /// Pure Dart: the app gives the HTTP transport ([ApiTransport]).
@@ -139,11 +139,26 @@ PushPlan planPush(
       problems.add('Mainboard $id: the ID is used more than one time.');
     }
   }
-  if (problems.isNotEmpty) return PushPlan(const [], problems, const []);
-
+  // Rows with problems are not sent (the other rows are). A duplicate ID skips all its rows.
+  final bad = <Pole>{};
+  final count = <String, int>{};
+  for (final p in table) {
+    final id = trimSpace(p.id);
+    count[id] = (count[id] ?? 0) + 1;
+  }
   for (final p in table) {
     final id = trimSpace(p.id);
     if (id.isEmpty) continue;
+    if (count[id]! > 1 ||
+        checkPole(p, schema).isNotEmpty ||
+        !RegExp(r'^[1-9]\d{0,5}$').hasMatch(id)) {
+      bad.add(p);
+    }
+  }
+
+  for (final p in table) {
+    final id = trimSpace(p.id);
+    if (id.isEmpty || bad.contains(p)) continue;
     final mine = poleToServer(p, schema);
     final old = origin[p];
     String? target;
@@ -173,7 +188,7 @@ PushPlan planPush(
     for (final id in server.keys)
       if (!seen.contains(id) && !used.contains(id)) id,
   ];
-  return PushPlan(items, const [], serverOnly);
+  return PushPlan(items, problems, serverOnly);
 }
 
 class ConfigsApi {
@@ -234,6 +249,15 @@ class ConfigsApi {
       out[p.id] = poleToServer(p, schema);
     }
     return out;
+  }
+
+  /// DELETE one config. A config that is not on the server (404) is OK.
+  Future<void> delete(String id) async {
+    try {
+      await _call('DELETE', '/${schema.path}/${Uri.encodeComponent(id)}');
+    } on ConfigsApiError catch (e) {
+      if (e.status != 404) rethrow;
+    }
   }
 
   /// Send one change. Returns the server fields after the change.

@@ -163,10 +163,19 @@ class FlasherState extends ChangeNotifier {
   static const _sessionKey = 'server/session';
   static const _sessionUserKey = 'server/sessionUser';
   static const _sessionUrlKey = 'server/sessionUrl';
+  static const _sessionAppKey = 'server/sessionApp';
+
+  /// The server app of the session (server v2.0.0-rc.13: one session per user and app).
+  static const serverApp = 'flasher';
 
   void _restoreSession() {
     final token = prefs.getString(_sessionKey) ?? '';
-    if (token.isEmpty || prefs.getString(_sessionUrlKey) != serverUrl) return;
+    // A saved session of v1.1.0-rc37/rc38 is a web page session: sign in again.
+    if (token.isEmpty ||
+        prefs.getString(_sessionUrlKey) != serverUrl ||
+        prefs.getString(_sessionAppKey) != serverApp) {
+      return;
+    }
     _attach(
       ServerSession(
         IoHttpTransport(),
@@ -174,6 +183,7 @@ class FlasherState extends ChangeNotifier {
         user: prefs.getString(_sessionUserKey) ?? '',
         password: '',
         userAgent: downloadUserAgent,
+        app: serverApp,
         token: token,
       ),
     );
@@ -200,6 +210,7 @@ class FlasherState extends ChangeNotifier {
     prefs.remove(_sessionKey);
     prefs.remove(_sessionUserKey);
     prefs.remove(_sessionUrlKey);
+    prefs.remove(_sessionAppKey);
   }
 
   /// Sign In. Returns the error text, or null when signed in.
@@ -211,6 +222,7 @@ class FlasherState extends ChangeNotifier {
       user: user,
       password: password,
       userAgent: downloadUserAgent,
+      app: serverApp,
     );
     try {
       await session.signIn();
@@ -228,6 +240,7 @@ class FlasherState extends ChangeNotifier {
     await prefs.setString(_sessionKey, session.token!);
     await prefs.setString(_sessionUserKey, session.user.trim());
     await prefs.setString(_sessionUrlKey, serverUrl);
+    await prefs.setString(_sessionAppKey, serverApp);
     log('Signed in to $serverUrl as ${session.user.trim()}.');
     notifyListeners();
     return null;

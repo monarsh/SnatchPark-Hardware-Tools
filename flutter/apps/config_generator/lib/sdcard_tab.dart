@@ -80,16 +80,26 @@ class _SdCardTabState extends State<SdCardTab> {
     if (await confirm(
       context,
       'Clear All',
-      'Remove all ${t.poles.length} mainboards from the table?',
+      'Remove all ${t.poles.length} mainboards from the table?'
+          '${t.serverOrigin.isEmpty ? '' : '\n\nThe sync also deletes the ${t.serverOrigin.length} server config(s) on the OTA server.'}',
     )) {
       t.clearPoles();
       setState(() => selected = null);
     }
   }
 
-  void _remove() {
+  Future<void> _remove() async {
     final p = selected;
     if (p == null) return;
+    if (t.isFromServer(p) &&
+        !await confirm(
+          context,
+          'Remove Selected',
+          'Remove mainboard ${t.serverOrigin[p]}?\n\nThe sync also deletes it on the OTA server.',
+        )) {
+      return;
+    }
+    if (!mounted || !t.poles.contains(p)) return;
     final i = t.poles.indexOf(p);
     t.removePole(p);
     setState(
@@ -150,14 +160,11 @@ class _SdCardTabState extends State<SdCardTab> {
             t.poles.isEmpty ? null : _saveCsv,
           ),
           ToolAction(
-            Icons.cloud_download_outlined,
-            'Fetch from Server',
-            () => fetchFromServer(context, t),
-          ),
-          ToolAction(
-            Icons.cloud_upload_outlined,
-            'Push to Server',
-            t.poles.isEmpty ? null : () => pushToServer(context, t),
+            Icons.sync,
+            'Sync Now',
+            account.signedIn && tableSyncs[t] != null
+                ? () => tableSyncs[t]!.syncNow()
+                : null,
           ),
           ToolAction(
             Icons.play_arrow,
@@ -173,6 +180,7 @@ class _SdCardTabState extends State<SdCardTab> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               toolbar,
+              if (tableSyncs[t] case final sync?) _SyncLine(sync),
               const SizedBox(height: 12),
               Expanded(
                 child: wide
@@ -222,7 +230,7 @@ class _PoleList extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Text(
-            'No mainboards. Click Add Row, Load CSV or Fetch from Server.',
+            'No mainboards. Click Add Row or Load CSV, or Sign In to download from the server.',
             textAlign: TextAlign.center,
           ),
         ),
@@ -460,4 +468,66 @@ class _CheckedFieldState extends State<_CheckedField> {
       },
     );
   }
+}
+
+/// The sync state of the table (OTA server).
+class _SyncLine extends StatelessWidget {
+  const _SyncLine(this.sync);
+  final TableSync sync;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([sync, account]),
+    builder: (context, _) {
+      final scheme = Theme.of(context).colorScheme;
+      final text = !account.signedIn && sync.state.isEmpty
+          ? 'Not signed in: Sign In to sync with the OTA server'
+          : sync.state;
+      final color = sync.failed || sync.notes.isNotEmpty
+          ? scheme.error
+          : scheme.onSurfaceVariant;
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Row(
+          children: [
+            if (sync.busy)
+              const SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              Icon(
+                sync.failed || sync.notes.isNotEmpty
+                    ? Icons.sync_problem
+                    : account.signedIn
+                    ? Icons.cloud_done_outlined
+                    : Icons.cloud_off_outlined,
+                size: 16,
+                color: color,
+              ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: color),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            if (sync.notes.isNotEmpty)
+              TextButton(
+                onPressed: () => showLines(
+                  context,
+                  'Rows not sent',
+                  'Fix these rows. The sync sends them after the change:',
+                  sync.notes,
+                ),
+                child: const Text('Details'),
+              ),
+          ],
+        ),
+      );
+    },
+  );
 }

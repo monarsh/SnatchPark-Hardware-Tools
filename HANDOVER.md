@@ -81,7 +81,19 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc39` (2026-12-18, user: "for config generator, SD card and internal config
+- Latest: `v1.1.0-rc40` (2026-12-18, user: "no need fetch from server and push to server. use
+  sync. download from server. every save and changes from config generator, sync back to
+  server"): `TableSync` in `config_generator/lib/server_sync.dart` (one for each table, made and
+  disposed by `HomePage`, in `tableSyncs`). `ConfigTable.edits` counts user changes (not
+  downloads); `deletedOnServer` holds removed server IDs. Sync = fetch, DELETE removed IDs,
+  `planPush` (now skips rows with problems and sends the others), POST/PUT. Download at sign-in
+  (send first if changes are pending) and at Sync Now (only when every row was sent). Fetch/Push
+  buttons and dialogs removed. Server v2.0.0-rc.13: `ServerSession(app:)`; Flasher `flasher`,
+  Config Generator `configs`, Python `flasher`; saved session needs `server/sessionApp` /
+  `configs/sessionApp` (rc37/rc38 web sessions are not restored). `ConfigsApi.delete`.
+  Tests: core 153, flasher 12, config_generator 13.
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc40".
+- `v1.1.0-rc39` (2026-12-18, user: "for config generator, SD card and internal config
   for Gated/ANPR System. baylock config for Baylock System"): `HomePage` TabBar = Gated/ANPR
   System + Baylock System. New `GatedSystemTab` (main.dart) with its own TabBar: SD Card Config +
   Internal Config; its listener calls `ws.reloadConfigFiles()` at Internal Config (the old

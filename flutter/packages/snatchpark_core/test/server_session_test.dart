@@ -82,6 +82,19 @@ void main() {
     expect(session.signedIn, isFalse);
   });
 
+  test('sign in with the server app (one session per user and app)', () async {
+    final s = FakeAuthServer();
+    final session = ServerSession(
+      s,
+      root: '',
+      user: 'u',
+      password: 'p',
+      app: 'configs',
+    );
+    await session.signIn();
+    expect(s.calls[0].$4, {'username': 'u', 'password': 'p', 'app': 'configs'});
+  });
+
   test(
     '401: signed out, no new sign-in, a call without a session throws',
     () async {
@@ -140,7 +153,7 @@ void main() {
         isA<ConfigsApiError>().having(
           (e) => e.message,
           'message',
-          contains('signed in somewhere else'),
+          contains('signed in on another copy'),
         ),
       ),
     );

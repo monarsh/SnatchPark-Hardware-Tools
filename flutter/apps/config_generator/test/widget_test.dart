@@ -186,7 +186,9 @@ void main() {
     await tester.tap(find.text('Baylock System'));
     await tester.pumpAndSettle();
     expect(
-      find.text('No mainboards. Click Add Row, Load CSV or Fetch from Server.'),
+      find.text(
+        'No mainboards. Click Add Row or Load CSV, or Sign In to download from the server.',
+      ),
       findsWidgets,
     );
     await tester.tap(find.text('Add Row').last);
@@ -203,7 +205,7 @@ void main() {
     expect(ws.poles.length, 2); // Gated/ANPR table does not change
   });
 
-  testWidgets('Sign In, Fetch from Server and Push to Server', (tester) async {
+  testWidgets('Sign In downloads, each change syncs back', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -216,16 +218,21 @@ void main() {
     final server = FakeServer();
     apiTransportFactory = () => server;
     addTearDown(() => apiTransportFactory = createApiTransport);
-    final ws = Workspace(MemoryStore());
+    final ws = Workspace(MemoryStore()..csv = csv);
     await ws.load();
     await tester.pumpWidget(App(ws));
     await tester.pumpAndSettle();
 
-    // Not signed in: Fetch is off.
-    final fetch = find.text('Fetch from Server').first;
-    await tester.tap(fetch);
+    // Not signed in: no Fetch/Push buttons, Sync Now is off, changes stay here.
+    expect(find.text('Fetch from Server'), findsNothing);
+    expect(find.text('Push to Server'), findsNothing);
+    await tester.tap(find.text('Sync Now').first);
+    await tester.pumpAndSettle();
+    ws.setValue(ws.rowOf('2016')!, 'Language', 'my');
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(server.calls, isEmpty);
+    expect(find.textContaining('after Sign In'), findsOneWidget);
 
     await tester.tap(find.text('Sign In'));
     await tester.pumpAndSettle();
@@ -239,44 +246,67 @@ void main() {
     await tester.pumpAndSettle();
     expect(account.signedIn, isTrue);
     expect(find.text('Sign Out'), findsOneWidget);
-    expect(server.logins.single, {'username': 'configgen', 'password': 'pw'});
+    expect(server.logins.single, {
+      'username': 'configgen',
+      'password': 'pw',
+      'app': 'configs',
+    });
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getString('configs/key'), isNull); // old key removed
     // Restart: the saved session stays (no new sign-in).
     expect(prefs.getString('configs/session'), 'tok');
+    expect(prefs.getString('configs/sessionApp'), 'configs');
     final again = ServerAccount();
     await again.restore();
     expect(again.signedIn, isTrue);
     expect(again.user, 'configgen');
 
-    await tester.tap(fetch);
-    await tester.pumpAndSettle();
+    // Sign In: the change made while signed out goes first, then both tables download.
+    expect(server.configs['2016']!['language'], 'my');
+    expect(server.calls, containsAll(['GET /gated', 'GET /baylock']));
     expect(find.text('Mainboard 2006'), findsOneWidget);
-    expect(find.text('Mainboard 2007'), findsOneWidget);
+    expect(find.text('Mainboard 2016'), findsOneWidget);
+    expect(ws.baylock.poles.single.id, '11');
+    expect(find.textContaining('Synced'), findsOneWidget);
 
+    // A change: sent after 2 seconds.
+    server.calls.clear();
     ws.setValue(ws.rowOf('2006')!, 'Language', 'my');
+    await tester.pump(const Duration(seconds: 1));
+    expect(server.calls, isEmpty);
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Push to Server'));
-    await tester.pumpAndSettle();
-    expect(find.text('Change 2006 (language)'), findsOneWidget);
-    await tester.tap(find.text('Send'));
-    await tester.pumpAndSettle();
-    expect(find.text('1 of 1 change(s) sent.'), findsOneWidget);
+    expect(server.calls.where((c) => c != 'GET /gated'), ['PUT /gated/2006']);
     expect(server.configs['2006']!['language'], 'my');
-    expect(server.calls.where((c) => c.startsWith('PUT')), ['PUT /gated/2006']);
+
+    // A new row, a removed server row, and a row with a problem.
+    final row = ws.gated.addPole();
+    ws.setValue(row, 'Mainboard ID', '2100');
+    ws.removePole(ws.rowOf('2007')!);
+    ws.setValue(ws.gated.addPole(), 'Mainboard ID', '0123');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(server.calls, containsAll(['POST /gated', 'DELETE /gated/2007']));
+    expect(server.configs.keys, containsAll(['2100', '2006']));
+    expect(server.configs.containsKey('2007'), isFalse);
+    expect(server.configs.containsKey('0123'), isFalse);
+    expect(find.text('Details'), findsOneWidget);
+    expect(find.textContaining('Rows not sent'), findsOneWidget);
     expect(server.logins.length, 1); // one session for all calls
     expect(server.tokens.toSet(), {'Bearer tok'});
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
 
     // Baylock tab: its own type on the server.
     await tester.tap(find.text('Baylock System'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Fetch from Server').last);
-    await tester.pumpAndSettle();
-    expect(server.calls, contains('GET /baylock'));
-    expect(ws.baylock.poles.single.id, '11');
     expect(ws.baylock.poles.single['Baylock Log TCP Port'], '5240');
+    ws.baylock.setValue(
+      ws.baylock.poles.single,
+      'Baylock Log TCP Port',
+      '5241',
+    );
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('PUT /baylock/11'));
 
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
@@ -286,7 +316,7 @@ void main() {
     expect(find.text('Sign In'), findsOneWidget);
   });
 
-  testWidgets('401: signed out, Fetch is off again', (tester) async {
+  testWidgets('401: signed out, the sync stops', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -314,15 +344,26 @@ void main() {
     expect(prefs.getString('configs/password'), isNull); // not remembered
 
     server.expired = true;
-    await tester.tap(find.text('Fetch from Server').first);
+    ws.setValue(ws.rowOf('2006')!, 'Language', 'my');
+    await tester.pump(const Duration(seconds: 3));
     await tester.pumpAndSettle();
     expect(account.signedIn, isFalse);
     expect(prefs.getString('configs/session'), isNull);
     expect(find.textContaining('signed out'), findsWidgets);
     expect(server.logins.length, 1); // no automatic sign-in
-    await tester.tap(find.text('OK'));
-    await tester.pumpAndSettle();
     expect(find.text('Sign In'), findsOneWidget);
+  });
+
+  test('a saved web page session (rc37/rc38) is not used', () async {
+    SharedPreferences.setMockInitialValues({
+      'configs/session': 'tok',
+      'configs/sessionUrl': defaultFirmwareUrl,
+    });
+    apiTransportFactory = () => FakeServer();
+    addTearDown(() => apiTransportFactory = createApiTransport);
+    final a = ServerAccount();
+    await a.restore();
+    expect(a.signedIn, isFalse);
   });
 }
 
@@ -364,8 +405,17 @@ class FakeServer implements ApiTransport {
     if (path.endsWith('/api/auth/logout')) return jsonAnswer(200, {});
     if (method == 'GET' && path == '/baylock') return jsonAnswer(200, baylock);
     if (method == 'GET') return jsonAnswer(200, configs.values.toList());
+    if (method == 'DELETE') {
+      final id = path.split('/').last;
+      configs.remove(id);
+      return jsonAnswer(200, {'deleted': id});
+    }
     final data = (jsonDecode(utf8.decode(body!)) as Map)
         .cast<String, Object?>();
+    if (method == 'PUT' && path.startsWith('/baylock/')) {
+      final c = baylock.single..addAll(data.cast<String, String>());
+      return jsonAnswer(200, c);
+    }
     if (method == 'PUT') {
       final c = configs[path.split('/').last]!..addAll(data);
       return jsonAnswer(200, c);

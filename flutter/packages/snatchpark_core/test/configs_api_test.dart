@@ -130,6 +130,26 @@ void main() {
     expect(plan.problems.join('\n'), contains('IP Address'));
   });
 
+  test('plan: rows with problems are skipped, the other rows are sent', () {
+    final good = Pole.defaults()..values['Mainboard ID'] = '2100';
+    final bad = Pole.defaults()..values['Mainboard ID'] = '0123';
+    final plan = planPush([good, bad], {}, {});
+    expect(plan.items.single.summary, 'Add 2100');
+    expect(plan.problems.single, contains('no leading zero'));
+  });
+
+  test('delete: DELETE on the ID, 404 is OK', () async {
+    final http = FakeApi([
+      jsonAnswer(200, {'deleted': '2100'}),
+      jsonAnswer(404, {'error': 'Not found'}),
+    ]);
+    final api = ConfigsApi(http, base: 'http://x', schema: baylockSchema);
+    await api.delete('2100');
+    await api.delete('2101');
+    expect(http.calls.first.$1, 'DELETE');
+    expect(http.calls.first.$2, 'http://x/api/configs-api/baylock/2100');
+  });
+
   test('push: POST for an add, PUT on the old ID for a change', () async {
     final http = FakeApi([
       jsonAnswer(201, serverConfig('2100')),

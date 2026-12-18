@@ -53,8 +53,8 @@ const passwordChangeText =
 
 /// Text for the server error 401 "Signed in elsewhere".
 const signedInElsewhereText =
-    'this user signed in somewhere else (browser or another program), so this session ended. '
-    'A user has one session at a time: use one OTA portal user for each program';
+    'this user signed in on another copy of this program, so this session ended. '
+    'Use one OTA portal user for each PC or phone that runs this program';
 
 /// True for the 401 answer "Signed in elsewhere" (do not sign in again).
 bool isSignedInElsewhere(int status, String error) =>
@@ -84,6 +84,7 @@ class ServerSession implements ApiTransport, HttpTransport {
     required this.user,
     required this.password,
     this.userAgent = 'SnatchPark-Hardware-Tools',
+    this.app = '',
     String? token,
   }) : root = serverRoot(root),
        _token = (token == null || token.isEmpty) ? null : token;
@@ -93,6 +94,10 @@ class ServerSession implements ApiTransport, HttpTransport {
   final String user;
   final String password;
   final String userAgent;
+
+  /// The server app of the session (server v2.0.0-rc.13): `flasher` or `configs`. One session
+  /// per user and app: a sign-in ends only the other session of the same app. '' = web page.
+  final String app;
   String? _token;
 
   /// Called when a 401 answer signs the session out, with the reason.
@@ -120,7 +125,13 @@ class ServerSession implements ApiTransport, HttpTransport {
         'Accept': 'application/json',
         'User-Agent': userAgent,
       },
-      utf8.encode(jsonEncode({'username': user.trim(), 'password': password})),
+      utf8.encode(
+        jsonEncode({
+          'username': user.trim(),
+          'password': password,
+          if (app.isNotEmpty) 'app': app,
+        }),
+      ),
     );
     final detail = _error(a);
     if (a.status != 200) {

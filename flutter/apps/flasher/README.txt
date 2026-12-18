@@ -99,10 +99,11 @@ why: click Sign In again). Closing the Flasher does not sign out: the session to
 in the program settings and the next start is still signed in.
   - An admin makes the user on the OTA portal: Users > Add user, role operator.
     A new user can be used at once (no password change).
-  - One user, one session: when the same user signs in somewhere else (browser,
-    another flasher or the Config Generator), the download stops with "this user
-    signed in somewhere else". So make one user for each flasher PC or phone, and
-    do not use a person's account.
+  - One session per user and app: the Flasher signs in as the "flasher" app. The
+    same user can be signed in on the web page and the Config Generator at the
+    same time. When the same user signs in on another Flasher, the download stops
+    with "this user signed in on another copy of this program". So make one user
+    for each flasher PC or phone, and do not use a person's account.
   - "Remember password on this computer" saves the password in the program
     settings (plain text), so the Sign In dialog has it. A wrong password is
     not saved.

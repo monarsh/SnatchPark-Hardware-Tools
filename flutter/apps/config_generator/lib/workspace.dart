@@ -42,6 +42,19 @@ class ConfigTable extends ChangeNotifier {
   /// A changed Mainboard ID of such a row is a rename on the server.
   final Map<Pole, String> serverOrigin = Map.identity();
 
+  /// Mainboard IDs of server rows that were removed from the table (Remove Selected, Clear
+  /// All). The sync deletes them on the server.
+  final Set<String> deletedOnServer = {};
+
+  /// Counts the user changes (not the server downloads). The sync sends the table when it
+  /// changes.
+  int edits = 0;
+
+  void _edited() {
+    edits++;
+    notifyListeners();
+  }
+
   /// Notes from the last CSV read (ignored columns).
   List<String> loadNotes = [];
 
@@ -54,7 +67,7 @@ class ConfigTable extends ChangeNotifier {
     loadNotes = [
       for (final w in [...list.warnings, ...list.skipped]) w.message,
     ];
-    notifyListeners();
+    _edited();
   }
 
   /// Load a CSV file (Load CSV). The table is replaced.
@@ -63,9 +76,10 @@ class ConfigTable extends ChangeNotifier {
 
   String exportCsv() => poleCsv(poles, schema);
 
-  /// Fetch from Server: the table gets the server configs (in server order).
+  /// Download from the server: the table gets the server configs (in server order).
   void setFromServer(Map<String, Map<String, String>> server) {
     serverOrigin.clear();
+    deletedOnServer.clear();
     poles.clear();
     for (final e in server.entries) {
       final p = poleFromFields(e.value, schema);
@@ -93,32 +107,38 @@ class ConfigTable extends ChangeNotifier {
   Pole addPole() {
     final p = Pole.defaults(schema);
     poles.add(p);
-    notifyListeners();
+    _edited();
     return p;
   }
 
   Pole duplicatePole(Pole src) {
     final p = Pole(Map.of(src.values))..values['Mainboard ID'] = '';
     poles.insert(poles.indexOf(src) + 1, p);
-    notifyListeners();
+    _edited();
     return p;
   }
 
   void removePole(Pole p) {
     poles.remove(p);
-    serverOrigin.remove(p);
-    notifyListeners();
+    final id = serverOrigin.remove(p);
+    if (id != null) deletedOnServer.add(id);
+    _edited();
   }
 
   void clearPoles() {
     poles.clear();
+    deletedOnServer.addAll(serverOrigin.values);
     serverOrigin.clear();
-    notifyListeners();
+    _edited();
   }
 
+  /// The row is from the server (a removal deletes it there).
+  bool isFromServer(Pole p) => serverOrigin.containsKey(p);
+
   void setValue(Pole p, String column, String value) {
+    if (p.values[column] == value) return;
     p.values[column] = value;
-    notifyListeners();
+    _edited();
   }
 
   /// Problems of one row: bad values and a duplicate ID.

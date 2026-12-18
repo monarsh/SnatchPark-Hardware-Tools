@@ -3,6 +3,23 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc40 (2026-12-18)
+- Config Generator: sync with the OTA server, no Fetch from Server and Push to Server buttons
+  (user: "use sync. download from server. every save and changes from config generator, sync
+  back to server").
+  - Sign In downloads both tables (Gated/ANPR and Baylock) from the server. A saved session
+    downloads at the start. Changes made while signed out go first.
+  - Each change (edit, Add Row, Duplicate, Remove Selected, Clear All, Load CSV) goes to the
+    server 2 seconds later. A removed server row is deleted on the server. Remove Selected and
+    Clear All ask first.
+  - Rows with problems are not sent; the other rows are. The sync line under the toolbar shows
+    the state. Details lists the rows not sent.
+  - Sync Now sends the changes, then downloads again.
+- Flasher and Config Generator: the sign-in sends the app (server v2.0.0-rc.13: one session per
+  user and app). The same user can be signed in on the web page, the Flasher and the Config
+  Generator at one time. A saved session of rc37/rc38 is not used: click Sign In again.
+- Python Flasher download (`tools/download_firmware.py`): the sign-in sends `"app": "flasher"`.
+
 ## v1.1.0-rc39 (2026-12-18)
 - Config Generator: tabs by system (user: "SD card and internal config for Gated/ANPR System.
   baylock config for Baylock System").

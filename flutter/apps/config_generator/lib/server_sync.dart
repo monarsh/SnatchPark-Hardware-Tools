@@ -1,14 +1,12 @@
-/// OTA server (Configs API, Gated/ANPR and Baylock configs): Server Settings, Fetch from
-/// Server, Push to Server. See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
+/// OTA server (Configs API, Gated/ANPR and Baylock configs): Server Settings, Sign In, and the
+/// sync of the tables ([TableSync]). See CONFIGS_API.md in monarsh/Mainboard-OTA-Firmware.
 ///
 /// - Sign-in: OTA portal user account (server v2.0.0-rc.11: no API keys). Sign In and Sign Out
 ///   buttons; the session ([account]) stays until Sign Out or a 401 answer, also after a
-///   restart (the token is saved in the app settings). Fetch and Push need a session.
-/// - Fetch: the table gets every config of its type on the server.
-/// - Push: the table is compared with the server. New Mainboard IDs are added, changed values
-///   are sent (only the changed fields). A changed Mainboard ID of a fetched row renames the
-///   config. Nothing is deleted on the server.
+///   restart (the token is saved in the app settings). The sync needs a session.
 library;
+
+import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +42,10 @@ class ServerAccount extends ChangeNotifier {
   static const _sessionKey = 'configs/session';
   static const _sessionUserKey = 'configs/sessionUser';
   static const _sessionUrlKey = 'configs/sessionUrl';
+  static const _sessionAppKey = 'configs/sessionApp';
+
+  /// The server app of the session (server v2.0.0-rc.13: one session per user and app).
+  static const serverApp = 'configs';
 
   /// At the start: the saved session of the last run (if the server URL is the same).
   Future<void> restore() async {
@@ -52,7 +54,12 @@ class ServerAccount extends ChangeNotifier {
     final prefs = await _prefs;
     final token = prefs.getString(_sessionKey) ?? '';
     final root = serverRoot(prefs.getString(_urlKey) ?? '');
-    if (token.isEmpty || prefs.getString(_sessionUrlKey) != root) return;
+    // A saved session of v1.1.0-rc37/rc38 is a web page session: sign in again.
+    if (token.isEmpty ||
+        prefs.getString(_sessionUrlKey) != root ||
+        prefs.getString(_sessionAppKey) != serverApp) {
+      return;
+    }
     _attach(
       ServerSession(
         http,
@@ -60,6 +67,7 @@ class ServerAccount extends ChangeNotifier {
         user: prefs.getString(_sessionUserKey) ?? '',
         password: '',
         userAgent: 'SnatchPark-Mainboard-Config-Generator',
+        app: serverApp,
         token: token,
       ),
     );
@@ -82,6 +90,7 @@ class ServerAccount extends ChangeNotifier {
     await prefs.remove(_sessionKey);
     await prefs.remove(_sessionUserKey);
     await prefs.remove(_sessionUrlKey);
+    await prefs.remove(_sessionAppKey);
   }
 
   /// Returns the error text, or null when signed in.
@@ -98,6 +107,7 @@ class ServerAccount extends ChangeNotifier {
       user: user,
       password: password,
       userAgent: 'SnatchPark-Mainboard-Config-Generator',
+      app: serverApp,
     );
     try {
       await session.signIn();
@@ -111,6 +121,7 @@ class ServerAccount extends ChangeNotifier {
     await prefs.setString(_sessionKey, session.token!);
     await prefs.setString(_sessionUserKey, session.user.trim());
     await prefs.setString(_sessionUrlKey, session.root);
+    await prefs.setString(_sessionAppKey, serverApp);
     notice = '';
     notifyListeners();
     return null;
@@ -263,158 +274,198 @@ Future<void> serverSettings(BuildContext context) async {
   await prefs.setString(_urlKey, root);
 }
 
-/// The API for [table] with the signed-in session, or null (not signed in).
-ConfigsApi? _api(BuildContext context, ConfigTable table) {
-  final session = account.session;
-  if (session == null) {
-    showMessage(context, 'Sign in first (Sign In button at the top).');
-    return null;
+/// Sync of one table with the OTA server (user 2026-12-18: "no need fetch from server and push
+/// to server. use sync. download from server. every save and changes from config generator,
+/// sync back to server").
+///
+/// - Download: at sign-in (also a saved session at the start) and at Sync Now, the table gets
+///   every config of its type on the server.
+/// - Send: [delay] after each change, the changes go to the server: new Mainboard IDs are
+///   added, changed values are sent, a changed Mainboard ID of a server row renames it, and a
+///   removed server row (Remove Selected, Clear All) is deleted.
+/// - Rows with problems (bad value, duplicate ID) are not sent; the other rows are.
+/// - Not signed in: the changes stay in the table and go at the next sign-in.
+class TableSync extends ChangeNotifier {
+  TableSync(this.table, {this.delay = const Duration(seconds: 2)})
+    : _sent = table.edits,
+      _signedIn = account.signedIn {
+    table.addListener(_onTable);
+    account.addListener(_onAccount);
   }
-  return ConfigsApi(session, base: session.root, schema: table.schema);
-}
 
-/// Run [work] with a "please wait" dialog. Errors come back as text.
-Future<(T?, String?)> _busy<T>(
-  BuildContext context,
-  String text,
-  Future<T> Function() work,
-) async {
-  final nav = Navigator.of(context);
-  showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => AlertDialog(
-      content: Row(
-        children: [
-          const SizedBox(
-            width: 24,
-            height: 24,
-            child: CircularProgressIndicator(strokeWidth: 3),
-          ),
-          const SizedBox(width: 16),
-          Expanded(child: Text(text)),
-        ],
-      ),
-    ),
-  );
-  try {
-    return (await work(), null);
-  } on SignInError catch (e) {
-    return (null, e.message);
-  } on ConfigsApiError catch (e) {
-    return (null, e.message);
-  } catch (e) {
-    return (null, '$e');
-  } finally {
-    nav.pop();
-  }
-}
+  final ConfigTable table;
+  final Duration delay;
 
-Future<void> fetchFromServer(BuildContext context, ConfigTable ws) async {
-  final api = _api(context, ws);
-  if (api == null) return;
-  final (server, error) = await _busy(
-    context,
-    'Fetching ${ws.schema.name} configs ...',
-    api.fetch,
-  );
-  if (!context.mounted) return;
-  if (server == null) {
-    await showLines(context, 'Fetch from Server', 'Fetch failed: $error', []);
-    return;
-  }
-  if (ws.poles.isNotEmpty &&
-      !await confirm(
-        context,
-        'Fetch from Server',
-        'Replace the table (${ws.poles.length} mainboards) with the ${server.length} '
-            '${ws.schema.name} configs from the server?\n\nTo keep the table, click Cancel, then Save CSV.',
-      )) {
-    return;
-  }
-  ws.setFromServer(server);
-  if (context.mounted) {
-    showMessage(
-      context,
-      'Fetched ${server.length} ${ws.schema.name} configs from the server.',
-    );
-  }
-}
+  /// Short state text, for example "Synced 10:42".
+  String state = '';
 
-Future<void> pushToServer(BuildContext context, ConfigTable ws) async {
-  final api = _api(context, ws);
-  if (api == null) return;
-  await _push(context, ws, api);
-}
+  /// Rows that were not sent, and other notes of the last sync.
+  List<String> notes = [];
+  bool busy = false;
+  bool failed = false;
 
-Future<void> _push(BuildContext context, ConfigTable ws, ConfigsApi api) async {
-  final (server, error) = await _busy(
-    context,
-    'Reading the server configs ...',
-    api.fetch,
-  );
-  if (!context.mounted) return;
-  if (server == null) {
-    await showLines(context, 'Push to Server', 'Push failed: $error', []);
-    return;
+  int _sent; // table.edits at the last sync
+  bool _signedIn;
+  bool _again = false;
+  Timer? _timer;
+  bool _disposed = false;
+
+  bool get pending => table.edits != _sent;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _timer?.cancel();
+    table.removeListener(_onTable);
+    account.removeListener(_onAccount);
+    super.dispose();
   }
-  final plan = planPush(ws.poles, server, ws.serverOrigin, ws.schema);
-  if (plan.problems.isNotEmpty) {
-    await showLines(
-      context,
-      'Push to Server',
-      'Nothing was sent. Fix these rows first:',
-      plan.problems,
-    );
-    return;
+
+  void _set(String text, {List<String>? notes, bool failed = false}) {
+    if (_disposed) return;
+    state = text;
+    if (notes != null) this.notes = notes;
+    this.failed = failed;
+    notifyListeners();
   }
-  final stay = plan.serverOnly.isEmpty
-      ? ''
-      : '\n\n${plan.serverOnly.length} config(s) are on the server but not in the '
-            'table. They stay on the server (nothing is deleted).';
-  if (plan.items.isEmpty) {
-    await showLines(
-      context,
-      'Push to Server',
-      'Nothing to push: the server has the same values.$stay',
-      [],
-    );
-    return;
-  }
-  final adds = plan.items.where((i) => i.isAdd).length;
-  if (!await confirmLines(
-    context,
-    'Push to Server',
-    'Send ${ws.schema.name} configs to ${api.base}:\n'
-        '$adds new config(s), ${plan.items.length - adds} change(s).$stay',
-    [for (final i in plan.items) i.summary],
-  )) {
-    return;
-  }
-  if (!context.mounted) return;
-  final failed = <String>[];
-  var done = 0;
-  await _busy(context, 'Pushing ${plan.items.length} config(s) ...', () async {
-    for (final item in plan.items) {
-      try {
-        await api.push(item);
-        final row = ws.rowOf(item.id);
-        if (row != null) ws.markPushed(row, item.id);
-        done++;
-      } on SignInError catch (e) {
-        failed.add('FAIL ${item.summary}: ${e.message}');
-        break; // the next ones fail too
-      } on ConfigsApiError catch (e) {
-        failed.add('FAIL ${item.summary}: ${e.message}');
-        if (e.status == 401 || e.status == 403 || e.status == 429) break;
-      }
+
+  void _onTable() {
+    if (!pending || _disposed) return;
+    if (!account.signedIn) {
+      _set('Not signed in: the changes go to the server after Sign In');
+      return;
     }
-  });
-  if (!context.mounted) return;
-  await showLines(
-    context,
-    'Push to Server',
-    '$done of ${plan.items.length} change(s) sent.',
-    failed,
-  );
+    _timer?.cancel();
+    _timer = Timer(delay, () => send());
+  }
+
+  void _onAccount() {
+    final now = account.signedIn;
+    if (now == _signedIn) return;
+    _signedIn = now;
+    if (now) {
+      syncNow();
+    } else {
+      _timer?.cancel();
+      _set(
+        pending
+            ? 'Signed out: the changes go to the server after Sign In'
+            : 'Signed out',
+      );
+    }
+  }
+
+  ConfigsApi? get _api {
+    final session = account.session;
+    if (session == null) return null;
+    return ConfigsApi(session, base: session.root, schema: table.schema);
+  }
+
+  String get _time {
+    final t = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(t.hour)}:${two(t.minute)}';
+  }
+
+  /// Send the changes first (if any), then download (only when every row was sent).
+  Future<void> syncNow() async {
+    if (pending) await send();
+    if (_disposed || failed || pending || account.session == null) return;
+    if (notes.isNotEmpty || table.poles.any((p) => trimSpace(p.id).isEmpty)) {
+      _set(
+        'Synced $_time. Not downloaded: fix the rows that were not sent first',
+      );
+      return;
+    }
+    await download();
+  }
+
+  /// The table gets the server configs.
+  Future<void> download() async {
+    final api = _api;
+    if (api == null || _disposed) return;
+    busy = true;
+    _set('Downloading from the server ...');
+    try {
+      final server = await api.fetch();
+      if (_disposed) return;
+      table.setFromServer(server);
+      _sent = table.edits;
+      busy = false;
+      _set(
+        'Synced $_time: ${server.length} ${table.schema.name} configs',
+        notes: [],
+      );
+    } catch (e) {
+      busy = false;
+      _set('Download failed: ${_text(e)}', failed: true);
+    }
+  }
+
+  /// Send the changes of the table.
+  Future<void> send() async {
+    _timer?.cancel();
+    if (busy) {
+      _again = true;
+      return;
+    }
+    final api = _api;
+    if (api == null || _disposed) return;
+    final target = table.edits;
+    busy = true;
+    _again = false;
+    _set('Syncing ...');
+    try {
+      final server = await api.fetch();
+      // Removed server rows: delete them (not when the ID is in the table again).
+      for (final id in table.deletedOnServer.toList()) {
+        if (table.rowOf(id) == null && server.containsKey(id)) {
+          await api.delete(id);
+          server.remove(id);
+        }
+        table.deletedOnServer.remove(id);
+      }
+      final plan = planPush(
+        table.poles,
+        server,
+        table.serverOrigin,
+        table.schema,
+      );
+      for (final item in plan.items) {
+        await api.push(item);
+        final row = table.rowOf(item.id);
+        if (row != null) table.markPushed(row, item.id);
+      }
+      // Rows with the same values as the server: they are server rows now.
+      for (final p in table.poles) {
+        final id = trimSpace(p.id);
+        if (!table.isFromServer(p) && server.containsKey(id)) {
+          table.markPushed(p, id);
+        }
+      }
+      _sent = target;
+      busy = false;
+      final n = plan.items.length;
+      _set(
+        plan.problems.isEmpty
+            ? 'Synced $_time${n > 0 ? ': $n change(s) sent' : ''}'
+            : 'Synced $_time. Rows not sent: ${plan.problems.length} problem(s)',
+        notes: plan.problems,
+      );
+    } catch (e) {
+      busy = false;
+      _set('Sync failed: ${_text(e)}', failed: true);
+      return;
+    }
+    if (_again || pending) _onTable();
+  }
+
+  String _text(Object e) => switch (e) {
+    SignInError(:final message) => message,
+    ConfigsApiError(:final message) => message,
+    _ => '$e',
+  };
 }
+
+/// The sync of each table, while the page is open (see HomePage).
+final tableSyncs = <ConfigTable, TableSync>{};
