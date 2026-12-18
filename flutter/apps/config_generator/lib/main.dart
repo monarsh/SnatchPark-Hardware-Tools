@@ -224,10 +224,7 @@ class _HomePageState extends State<HomePage>
           Expanded(
             child: TabBarView(
               controller: tabs,
-              children: [
-                GatedSystemTab(ws),
-                SdCardTab(ws, table: ws.baylock),
-              ],
+              children: [GatedSystemTab(ws), BaylockSystemTab(ws)],
             ),
           ),
           ListenableBuilder(
@@ -296,5 +293,22 @@ class _GatedSystemTabState extends State<GatedSystemTab>
         ),
       ),
     ],
+  );
+}
+
+/// Baylock System: SD Card Config (the Baylock table). No Internal Config for Baylock.
+class BaylockSystemTab extends StatelessWidget {
+  const BaylockSystemTab(this.ws, {super.key});
+  final Workspace ws;
+
+  @override
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 1,
+    child: Column(
+      children: [
+        const TabBar(tabs: [Tab(text: 'SD Card Config')]),
+        Expanded(child: SdCardTab(ws, table: ws.baylock)),
+      ],
+    ),
   );
 }

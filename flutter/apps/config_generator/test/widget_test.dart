@@ -153,7 +153,7 @@ void main() {
       await ws.load();
       await tester.pumpWidget(App(ws));
       await tester.pumpAndSettle();
-      // Gated/ANPR System: SD Card Config + Internal Config. Baylock System: Baylock Config.
+      // Gated/ANPR System: SD Card Config + Internal Config. Baylock System: SD Card Config.
       expect(find.text('Gated/ANPR System'), findsOneWidget);
       expect(find.text('Baylock System'), findsOneWidget);
       expect(find.text('SD Card Config'), findsOneWidget);
@@ -172,10 +172,10 @@ void main() {
     });
   }
 
-  testWidgets('Baylock Config tab: own table, own CSV, file as the sample', (
+  testWidgets('Baylock System tab: SD Card Config, own table, own CSV', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.physicalSize = const Size(1400, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final store = MemoryStore()..csv = csv;
@@ -185,13 +185,21 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Baylock System'));
     await tester.pumpAndSettle();
+    // The Baylock table is named SD Card Config too; no Internal Config.
+    expect(find.text('SD Card Config'), findsOneWidget);
+    expect(find.text('Internal Config'), findsNothing);
     expect(
       find.text(
         'No mainboards. Click Add Row or Load CSV, or Sign In to download from the server.',
       ),
       findsWidgets,
     );
-    await tester.tap(find.text('Add Row').last);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(BaylockSystemTab),
+        matching: find.text('Add Row'),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Baylock Log TCP Port'), findsOneWidget);
     expect(find.text('Begate Domain'), findsNothing);

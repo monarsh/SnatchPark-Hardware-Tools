@@ -3,6 +3,11 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc44 (2026-12-18)
+- Config Generator: the Baylock table tab is named SD Card Config too (user: "baylock config use
+  also name SD Card config"). Tabs: Gated/ANPR System > SD Card Config, Internal Config.
+  Baylock System > SD Card Config.
+
 ## v1.1.0-rc43 (2026-12-18)
 - Build: Bitbucket Downloads keeps the 2 newest versions, rc or production (user: "keep 2 latest
   versions only. including rc and production release"). The clean-up deletes all other files.

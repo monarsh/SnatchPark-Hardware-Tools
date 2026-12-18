@@ -167,7 +167,7 @@ class Workspace extends ChangeNotifier {
   /// SD Card Config tab (Gated/ANPR): list.csv. OTA server: Fetch and Push.
   final gated = ConfigTable(gatedSchema, 'list.csv');
 
-  /// Baylock Config tab: baylock_list.csv. No OTA server API yet.
+  /// Baylock System tab, SD Card Config: baylock_list.csv.
   final baylock = ConfigTable(baylockSchema, 'baylock_list.csv');
 
   List<ConfigTable> get tables => [gated, baylock];

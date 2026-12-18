@@ -81,7 +81,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc43` (2026-12-18, user: "keep 2 latest versions only. including rc and
+- Latest: `v1.1.0-rc44` (2026-12-18, user: "baylock config use also name SD Card config"):
+  `BaylockSystemTab` (main.dart): a one-tab TabBar "SD Card Config" over the Baylock
+  `SdCardTab`. Tests: config_generator 13 (the Baylock test window is 1200 px high now).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc44".
+- `v1.1.0-rc43` (2026-12-18, user: "keep 2 latest versions only. including rc and
   production release"): `bitbucket_keep_latest.sh` keeps the `KEEP_COUNT` (default 2) newest
   releases by `created_at`; build.yml skips the clean-up when its tag is not one of them.
   rc42 ran the old keep-1 rule. Tag by `tag-release.yml` from commit "Release v1.1.0-rc43".
