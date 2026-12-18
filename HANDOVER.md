@@ -85,6 +85,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   `BaylockSystemTab` (main.dart): a one-tab TabBar "SD Card Config" over the Baylock
   `SdCardTab`. Tests: config_generator 13 (the Baylock test window is 1200 px high now).
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc44".
+  Published 2026-12-18: 9 files on GitHub and Bitbucket. Clean-up kept rc43 + rc44 (18),
+  deleted the 9 rc42 files.
 - `v1.1.0-rc43` (2026-12-18, user: "keep 2 latest versions only. including rc and
   production release"): `bitbucket_keep_latest.sh` keeps the `KEEP_COUNT` (default 2) newest
   releases by `created_at`; build.yml skips the clean-up when its tag is not one of them.
