@@ -81,7 +81,14 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc50` (2026-12-18, user: "parent folder also renamed follow new version"):
+- Latest: `v1.1.0` production (2026-12-18, user: "Release production version. delete all
+  pre-releases and all draft releases"). Concludes v0.3.0-rc4..rc8 and v1.1.0-rc1..rc50
+  (section "## v1.1.0" in `releases.md`). No code change after rc50.
+  Tag by `tag-release.yml` from commit "Release v1.1.0".
+  After the publish: delete the GitHub pre-releases and drafts (tags stay). Keep the drafts
+  `stm32cubeprog-cli` (build.yml downloads the CLI bundle) and `stm32cubeprog-installers`
+  (cli-bundle.yml input): deleting them breaks the Flasher build.
+- `v1.1.0-rc50` (2026-12-18, user: "parent folder also renamed follow new version"):
   `renamedFolder(name, version)` (package-name regex, '' = keep), `movedPath`, `baseNameOf` in
   `app_update_io.dart`; `installDesktopUpdate(version:)`; the scripts rename after the copy
   (Windows `ren`, 10 tries, skip if the new name exists; Linux/macOS `mv`) and start the

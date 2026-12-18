@@ -3,6 +3,47 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0 (2026-12-18)
+Production release. It concludes the pre-releases v0.3.0-rc4 to v0.3.0-rc8 and v1.1.0-rc1 to
+v1.1.0-rc50 (v0.3.0-rc6 was not published). The notes of each pre-release are below.
+
+### Flasher (Flutter: Windows, Linux, macOS, Android)
+- The Flutter Flasher replaces the PySide6 Flasher (removed in rc20). Real board tests passed on
+  Windows and Linux. macOS packages: `-macOS-AppleSilicon` and `-macOS-Intel` (not tested on a Mac).
+- Android APK: flashing over an ST-LINK/V2 on USB OTG (phases 6a to 7), Read Sector 1, config CRC
+  check, failure recovery when the cable goes out, SWD error names in the log.
+- Desktop: each package has STM32_Programmer_CLI. The progress bar moves during the erase and
+  the flash. Before the erase, the Flasher checks the config CRC in sector 1 and saves a backup.
+- Selections: Board and System (Gated/ANPR or Baylock). The Internal Config list shows only the
+  configs of the selected System.
+- Download Firmwares (OTA server `https://fware.snatchpark.com/mbfirmware`, flasher API v2.0.0):
+  the 5 newest versions of each kind and all internal configs. Files are stored encrypted with a
+  key bound to the PC. Older files are deleted.
+- Copy Log and Save Log buttons. The window opens higher on Windows and Linux.
+- Package files: `SnatchPark_Mainboard_Flasher-<tag>-<platform>`.
+
+### Config Generator (Flutter: Windows, Linux, macOS, Android)
+- The Flutter Config Generator replaces the PySide6 version (removed in rc16).
+- Tabs by system: Gated/ANPR System (SD Card Config, Internal Config) and Baylock System
+  (SD Card Config). The first column is "Mainboard ID".
+- Sync with the OTA server (Configs API): Sign In downloads the tables. Each change goes to the
+  server 2 seconds later. A removed row is deleted on the server. Sync Now sends and downloads.
+- No automatic `list.csv`. Load CSV, Save CSV and Export ZIP stay.
+- The save folder (`Config_Files`) is in the program folder (macOS: next to the .app).
+
+### Both programs
+- Sign In with an OTA portal user account. One session per user and program. The session stays
+  after the program closes. Sign In and Sign Out buttons at the top.
+- HTTP 401 opens a "signed out" dialog with the reason. The Flasher deletes all downloaded files
+  at each sign-out.
+- Self-update at each start (or after Sign In) from the OTA server Tools page. SHA-256 check.
+  Desktop: a script installs the new version and renames the program folder to the new version.
+  Android: the installer opens the APK.
+
+### Build
+- GitHub-hosted runners (public repository). A busy macOS runner does not block the release.
+- After each release, CI copies the 9 files to Bitbucket Downloads and keeps the 2 newest versions.
+
 ## v1.1.0-rc50 (2026-12-18)
 - Config Generator and Flasher self-update: the program folder gets the new version in its name
   (user: "parent folder also renamed follow new version"). For example
