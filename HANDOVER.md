@@ -87,6 +87,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   "Signed out" dialog. Test with a loopback HttpServer (`HttpOverrides.global = null`, because
   flutter_test answers every HTTP request with 400). Tests: flasher 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc38".
+  Published 2026-12-18: 9 files on GitHub, 9 OK on Bitbucket Downloads.
 - `v1.1.0-rc37` (2026-12-18, user: "The session stays open until you click Sign Out or any
   401 from the server. Closing the program not sign out"): `ServerSession(token:)` and `token`
   getter. Flasher prefs `server/session`, `server/sessionUser`, `server/sessionUrl`
