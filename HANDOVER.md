@@ -88,6 +88,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   longer calls `clearPoles` (with the sync it deleted the server configs). `csvName` stays for
   Save CSV and the ZIP. Tests: config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc45".
+  Published 2026-12-18: 9 files on GitHub and Bitbucket; Bitbucket keeps rc44 + rc45.
 - `v1.1.0-rc44` (2026-12-18, user: "baylock config use also name SD Card config"):
   `BaylockSystemTab` (main.dart): a one-tab TabBar "SD Card Config" over the Baylock
   `SdCardTab`. Tests: config_generator 13 (the Baylock test window is 1200 px high now).
