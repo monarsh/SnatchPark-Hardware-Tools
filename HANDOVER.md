@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0-rc40` (2026-12-18, user: "no need fetch from server and push to server. use
+- Latest: `v1.1.0-rc41` (2026-12-18, user: "delete all previous bitbucket downloads. keep
+  latest only. including rc and production release"): `.github/scripts/bitbucket_keep_latest.sh`
+  (lists Bitbucket Downloads, deletes each name without "-<tag>-"; skips when the tag is not the
+  newest GitHub release). build.yml release job: step "Delete the old Bitbucket Downloads files"
+  after the upload (sparse checkout of `.github/scripts`). New `bitbucket-cleanup.yml`
+  (workflow_dispatch, keeps the newest release). A 401/403 on DELETE means the token needs the
+  delete scope (`delete:repository:bitbucket`).
+  Tag by `tag-release.yml` from commit "Release v1.1.0-rc41".
+- `v1.1.0-rc40` (2026-12-18, user: "no need fetch from server and push to server. use
   sync. download from server. every save and changes from config generator, sync back to
   server"): `TableSync` in `config_generator/lib/server_sync.dart` (one for each table, made and
   disposed by `HomePage`, in `tableSyncs`). `ConfigTable.edits` counts user changes (not

@@ -544,6 +544,22 @@ jobs:
           rm -f "$CFG"
           exit $FAILED
 
+      # Keep only the newest release in Bitbucket Downloads (user 2026-12-18: "delete all
+      # previous bitbucket downloads. keep latest only").
+      - name: Get the clean-up script
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Delete the old Bitbucket Downloads files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BB_TOKEN: ${{ secrets.BITBUCKET_TOKEN }}
+          BB_USER: ${{ secrets.BITBUCKET_USER }}
+          BB_REPO: bayzlinkapplication/hardwaretools
+          KEEP_TAG: ${{ github.ref_name }}
+        run: .github/scripts/bitbucket_keep_latest.sh
+
       # macOS excluded: cancel the run, so the queued macOS jobs do not start later.
       # "Re-run failed jobs" builds them and runs this job again (it then adds the macOS files).
       - name: Stop the queued macOS jobs

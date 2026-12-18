@@ -3,6 +3,13 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.1.0-rc41 (2026-12-18)
+- Build: Bitbucket Downloads keeps only the newest release (user: "delete all previous
+  bitbucket downloads. keep latest only. including rc and production release"). After the
+  upload, the release job deletes every file that is not of its tag. It does this only when its
+  tag is the newest GitHub release. The new workflow "Bitbucket Downloads clean-up" does the same
+  by hand (Actions > Run workflow).
+
 ## v1.1.0-rc40 (2026-12-18)
 - Config Generator: sync with the OTA server, no Fetch from Server and Push to Server buttons
   (user: "use sync. download from server. every save and changes from config generator, sync
