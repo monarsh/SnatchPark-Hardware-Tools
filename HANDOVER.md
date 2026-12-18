@@ -84,6 +84,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.1.0-rc49` (2026-12-18): Config Generator AppBar actions order: account
   (user name + Sign In/Out), save folder, Server Settings, Export ZIP. Tests: config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc49".
+  Published 2026-12-18: 9 files on GitHub and Bitbucket; Bitbucket keeps rc48 + rc49.
 - `v1.1.0-rc48` (2026-12-18, self-update from the OTA Tools page, server v2.0.0-rc.20):
   core `src/app_update.dart` (`checkAppUpdate`: GET <root>/api/flasher|configs-api/update,
   null when no newer), `app_update_io.dart` (`downloadUpdate` streamed + SHA-256,
