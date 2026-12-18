@@ -94,6 +94,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   androidx.core 1.13.1. Not tested on a real PC or phone. Tests: core 157, flasher 13,
   config_generator 12.
   Tag by `tag-release.yml` from commit "Release v1.1.0-rc48".
+  Published 2026-12-18: rc46, rc47 and rc48, 9 files each on GitHub and Bitbucket (all
+  builds passed, Android included). Bitbucket keeps rc47 + rc48.
 - `v1.1.0-rc47` (2026-12-18, user: "internal config mixed with both systems. must
   filtered by system"): `configTypeOf(system)` (flash_map.dart); `downloadConfigs(folderFor:)`
   writes each type to its own FileStore; Flasher `systemConfigDir` = InternalConfigs/<type>,
