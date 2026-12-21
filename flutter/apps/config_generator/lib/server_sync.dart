@@ -36,6 +36,7 @@ class ServerAccount extends ChangeNotifier {
   String notice = '';
 
   bool get signedIn => _session?.signedIn ?? false;
+
   /// The display name of the signed-in user (else the email).
   String get user => signedIn ? _session!.name : '';
   ServerSession? get session => signedIn ? _session : null;
@@ -494,6 +495,7 @@ class TableSync extends ChangeNotifier {
         server,
         table.serverOrigin,
         table.schema,
+        table.serverBase,
       );
       for (final item in plan.items) {
         await api.push(item);

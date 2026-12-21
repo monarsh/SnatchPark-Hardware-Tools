@@ -43,6 +43,10 @@ class ConfigTable extends ChangeNotifier {
   /// A changed Mainboard ID of such a row is a rename on the server.
   final Map<Pole, String> serverOrigin = Map.identity();
 
+  /// The server fields of each server row at its last download or send (identity map). The
+  /// sync sends only the fields the user changed since then (see [planPush]).
+  final Map<Pole, Map<String, String>> serverBase = Map.identity();
+
   /// Mainboard IDs of server rows that were removed from the table (Remove Selected, Clear
   /// All). The sync deletes them on the server.
   final Set<String> deletedOnServer = {};
@@ -62,6 +66,7 @@ class ConfigTable extends ChangeNotifier {
   void setCsv(String csv) {
     final list = parsePoleCsv(csv, schema);
     serverOrigin.clear();
+    serverBase.clear();
     poles
       ..clear()
       ..addAll(list.poles);
@@ -80,12 +85,14 @@ class ConfigTable extends ChangeNotifier {
   /// Download from the server: the table gets the server configs (in server order).
   void setFromServer(Map<String, Map<String, String>> server) {
     serverOrigin.clear();
+    serverBase.clear();
     deletedOnServer.clear();
     poles.clear();
     for (final e in server.entries) {
       final p = poleFromFields(e.value, schema);
       poles.add(p);
       serverOrigin[p] = e.key;
+      serverBase[p] = poleToServer(p, schema);
     }
     loadNotes = [];
     notifyListeners();
@@ -110,6 +117,7 @@ class ConfigTable extends ChangeNotifier {
   /// After a push: the row has this Mainboard ID on the server now.
   void markPushed(Pole p, String id) {
     serverOrigin[p] = id;
+    serverBase[p] = poleToServer(p, schema);
     notifyListeners();
   }
 
@@ -138,6 +146,7 @@ class ConfigTable extends ChangeNotifier {
   void removePole(Pole p) {
     poles.remove(p);
     final id = serverOrigin.remove(p);
+    serverBase.remove(p);
     if (id != null) deletedOnServer.add(id);
     _edited();
   }
@@ -146,6 +155,7 @@ class ConfigTable extends ChangeNotifier {
     poles.clear();
     deletedOnServer.addAll(serverOrigin.values);
     serverOrigin.clear();
+    serverBase.clear();
     _edited();
   }
 

@@ -3,6 +3,17 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v2.1.0-rc1 (2026-12-21)
+- Config Generator: the sync sends only the fields you changed (user: "send only changed
+  fields to server").
+  - Each server row keeps its server values from the last download or send. The send compares
+    your row with them, not with the server row.
+  - Example: another user changes the IP on the server, you change the Language. Only the
+    Language is sent. The other user's IP stays.
+  - Both changed the same field: your value is sent (the last change wins).
+  - CSV rows and new rows with a Mainboard ID already on the server still send every field that
+    differs from the server.
+
 ## v2.0.0 (2026-12-21)
 Production release. It concludes v2.0.0-rc1.
 Breaking change (MAJOR): the programs need OTA server v3.0.0 or newer.

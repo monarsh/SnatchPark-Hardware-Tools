@@ -114,11 +114,16 @@ class PushPlan {
 /// [server]: Mainboard ID -> server fields (from [ConfigsApi.fetch]).
 /// [origin]: the Mainboard ID a row had when it came from the server (a changed Pole ID is a
 /// rename on the server, if the new ID is free there).
+/// [base]: the server fields of a row at its last download or send ([poleToServer] form).
+/// For a row with a base, only the fields the user changed since then are sent, so a change
+/// of another user to another field stays (user 2026-12-21: "send only changed fields to
+/// server"). A row without a base (new row, CSV row) sends every field that differs.
 PushPlan planPush(
   List<Pole> table,
   Map<String, Map<String, String>> server,
   Map<Pole, String> origin, [
   ConfigSchema schema = gatedSchema,
+  Map<Pole, Map<String, String>> base = const {},
 ]) {
   final problems = <String>[];
   final items = <PushItem>[];
@@ -176,9 +181,12 @@ PushPlan planPush(
     }
     used.add(target);
     final now = server[target]!;
+    final was = base[p];
     final changed = <String, String>{
       for (final e in mine.entries)
-        if (e.key != 'mb_id' && !_same(e.value, now[e.key] ?? ''))
+        if (e.key != 'mb_id' &&
+            !_same(e.value, now[e.key] ?? '') &&
+            (was == null || !_same(e.value, was[e.key] ?? '')))
           e.key: e.value,
     };
     if (target != id) changed['mb_id'] = id;

@@ -117,6 +117,40 @@ void main() {
     expect(plan.items.single.summary, 'Change 2006 (language)');
   });
 
+  test('plan with a base: only the fields the user changed are sent', () {
+    final server = {'2006': poleToServer(poleFromServer(serverConfig('2006')))};
+    final row = poleFromFields(server['2006']!);
+    final base = {row: poleToServer(row)};
+    // Another user changes the IP on the server; this user changes the language.
+    server['2006']!['ip_address'] = '10.9.9.9';
+    row.values['Language'] = 'my';
+    var plan = planPush([row], server, {row: '2006'}, gatedSchema, base);
+    expect(plan.items.single.fields, {
+      'language': 'my',
+    }); // the IP stays 10.9.9.9
+    // Without a base (old way): the old IP would go back too.
+    plan = planPush([row], server, {row: '2006'});
+    expect(
+      plan.items.single.fields.keys,
+      containsAll(['language', 'ip_address']),
+    );
+    // Both changed the same field: this user's value is sent.
+    row.values['IP Address'] = '10.1.1.1';
+    plan = planPush([row], server, {row: '2006'}, gatedSchema, base);
+    expect(plan.items.single.fields, {
+      'language': 'my',
+      'ip_address': '10.1.1.1',
+    });
+    // No user change: nothing is sent, also when the server differs.
+    final fresh = poleFromFields(
+      poleToServer(poleFromServer(serverConfig('2006'))),
+    );
+    plan = planPush([fresh], server, {fresh: '2006'}, gatedSchema, {
+      fresh: poleToServer(fresh),
+    });
+    expect(plan.items, isEmpty);
+  });
+
   test('plan: bad values and duplicate IDs block the push', () {
     final a = Pole.defaults()..values['Mainboard ID'] = '2006';
     final b = Pole.defaults()..values['Mainboard ID'] = '2006';

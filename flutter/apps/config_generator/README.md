@@ -38,7 +38,9 @@ monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `
     data differs. It skips while your changes wait to be sent or rows were not sent.
   - Send: 2 seconds after each change (edit, Add Row, Duplicate, Remove Selected, Clear All,
     Load CSV), the sync reads the server and sends the difference. New Mainboard IDs: POST.
-    Changed rows: PUT with only the changed fields. A changed Mainboard ID of a server row renames
+    Changed rows: PUT with only the fields you changed since the last download or send
+    (`ConfigTable.serverBase`), so a change of another user to another field stays. CSV rows
+    and new rows with an ID on the server send every field that differs. A changed Mainboard ID of a server row renames
     the config. A removed server row is deleted (DELETE; Remove Selected and Clear All ask first).
   - Rows with problems (bad value, duplicate ID, ID not 1 to 6 digits) are not sent. The sync
     line under the toolbar says so; Details lists them.

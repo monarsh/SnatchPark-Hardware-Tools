@@ -81,7 +81,14 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v2.0.0` production (2026-12-21, user: "Release production version. delete all
+- Latest: `v2.1.0-rc1` (2026-12-21, user: "send only changed fields to server"):
+  `ConfigTable.serverBase` (identity map row -> `poleToServer` fields at the last download or
+  push; set in `setFromServer`/`markPushed`, cleared by `setCsv`/`removePole`/`clearPoles`).
+  `planPush(..., schema, base)`: for a row with a base, a field is sent only when it differs
+  from the server AND from the base. Tests: core 160 (new "plan with a base"), config_generator
+  14 (widget sync test: other user's IP stays).
+  Tag by `tag-release.yml` from commit "Release v2.1.0-rc1".
+- `v2.0.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v2.0.0-rc1. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v2.0.0".
   Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50763056067). Bitbucket tag

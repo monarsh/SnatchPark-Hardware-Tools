@@ -291,6 +291,18 @@ void main() {
     expect(server.calls.where((c) => c != 'GET /gated'), ['PUT /gated/2006']);
     expect(server.configs['2006']!['language'], 'my');
 
+    // Another user changes the IP of 2006 on the server; this user changes the language.
+    // Only the language is sent: the other user's IP stays.
+    server.calls.clear();
+    server.configs['2006']!['ip_address'] = '10.9.9.9';
+    ws.setValue(ws.rowOf('2006')!, 'Language', 'en');
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('PUT /gated/2006'));
+    expect(server.puts.last, {'language': 'en'});
+    expect(server.configs['2006']!['ip_address'], '10.9.9.9');
+    expect(server.configs['2006']!['language'], 'en');
+
     // A new row, a removed server row, and a row with a problem.
     final row = ws.gated.addPole();
     ws.setValue(row, 'Mainboard ID', '2100');
@@ -482,6 +494,7 @@ class FakeServer implements ApiTransport {
     {'mb_id': '11', 'system': 'baylock'},
   ];
   final calls = <String>[];
+  final puts = <Map<String, Object?>>[];
   final tokens = <String>[];
   final logins = <Object?>[];
   bool expired = false;
@@ -523,6 +536,7 @@ class FakeServer implements ApiTransport {
       return jsonAnswer(200, c);
     }
     if (method == 'PUT') {
+      puts.add(data);
       final c = configs[path.split('/').last]!..addAll(data);
       return jsonAnswer(200, c);
     }
