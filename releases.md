@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v2.0.0 (2026-12-21)
+Production release. It concludes v2.0.0-rc1.
+Breaking change (MAJOR): the programs need OTA server v3.0.0 or newer.
+- Flasher and Config Generator: Sign In asks for the email of the OTA portal user, not the
+  user name. An old saved user name is not filled in. The OTA portal user needs an email.
+- The top bar and the Flasher log show the display name of the user. A saved session keeps
+  it after a restart.
+- HTTP 400 (user name sent) and 401 have clear messages.
+- Python `download_firmware.py`: `SNATCHPARK_EMAIL`; `sign_in(email, password)`.
+- Programs older than v2.0.0-rc1 cannot sign in to server v3. A program with a saved session
+  can still update itself; others need one install by hand.
+
 ## v2.0.0-rc1 (2026-12-21)
 Breaking change (MAJOR): the programs need OTA server v3.0.0 or newer (user: "config and
 flasher api have been updated", server v3.0.0-rc.1).

@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v2.0.0-rc1` (2026-12-21, server v3.0.0-rc.1 e099e0f: programs sign in with email;
+- Latest: `v2.0.0` production (2026-12-21, user: "Release production version. delete all
+  pre-releases"). Concludes v2.0.0-rc1. No code change after rc1.
+  Tag by `tag-release.yml` from commit "Release v2.0.0".
+- `v2.0.0-rc1` (2026-12-21, server v3.0.0-rc.1 e099e0f: programs sign in with email;
   program APIs show the display name). Core `ServerSession`: `user` is the email, login body
   `email`, new `displayName` (from `user.display_name`, else `username`) and `name` getter;
   400/401 texts; `looksLikeEmail()`. Apps: Sign In field "Email" (old saved user name not
