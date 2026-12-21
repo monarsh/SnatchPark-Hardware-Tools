@@ -86,7 +86,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   Tag by `tag-release.yml` from commit "Release v2.0.0".
   Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50763056067). Bitbucket tag
   v2.0.0-rc1 deleted. GitHub v2.0.0-rc1 release and tag: the user deletes them (403 here),
-  then run "Bitbucket Downloads clean-up" -> Downloads keep v2.0.0 + v1.2.0.
+  then run "Bitbucket Downloads clean-up" -> only v2.0.0 (the v2.0.0 build deleted v1.2.0).
 - `v2.0.0-rc1` (2026-12-21, server v3.0.0-rc.1 e099e0f: programs sign in with email;
   program APIs show the display name). Core `ServerSession`: `user` is the email, login body
   `email`, new `displayName` (from `user.display_name`, else `username`) and `name` getter;
