@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v2.1.0-rc1` (2026-12-21, user: "send only changed fields to server"):
+- Latest: `v2.2.0-rc1` (2026-12-21, user: "delete local configs not on server and auto
+  download at sign in"): core `downloadConfigs(existing:)` deletes `InternalConfig-<ID>.hex`
+  of a type whose ID is not in the server list (not when stopped); `DownloadCount.deleted`;
+  `EncryptedDirectoryStore.names()` (raw names without `.spf`; `baseName` strips `.spf`).
+  Flasher: passes `existing`, log shows the deleted count, `loadConfigs` drops a deleted
+  selected config (selects nothing), `_signIn` runs `_checkUpdate` then `_download`.
+  Tests: core 160, flasher 13. Python `download_configs` is unchanged (flat, no delete).
+  Tag by `tag-release.yml` from commit "Release v2.2.0-rc1".
+- `v2.1.0-rc1` (2026-12-21, user: "send only changed fields to server"):
   `ConfigTable.serverBase` (identity map row -> `poleToServer` fields at the last download or
   push; set in `setFromServer`/`markPushed`, cleared by `setCsv`/`removePole`/`clearPoles`).
   `planPush(..., schema, base)`: for a row with a base, a field is sent only when it differs

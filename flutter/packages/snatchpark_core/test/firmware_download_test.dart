@@ -413,6 +413,45 @@ void main() {
       );
       expect(byType['gated']!.files.keys, ['InternalConfig-2016.hex']);
       expect(byType['baylock']!.files.keys, ['InternalConfig-11.hex']);
+      // Configs no longer on the server are deleted (user 2026-12-21). 2017 is on the
+      // server (its download failed): it stays. Other files stay.
+      byType['gated']!.files
+        ..['InternalConfig-2099.hex'] = Uint8List(1)
+        ..['InternalConfig-2017.hex'] = Uint8List(1)
+        ..['notes.txt'] = Uint8List(1);
+      byType['baylock']!.files['InternalConfig-12.hex'] = Uint8List(1);
+      final r3 = await downloadConfigs(
+        s,
+        store,
+        base: base,
+        log: log.add,
+        folderFor: (t) => byType[t]!,
+        existing: (t) async => byType[t]!.files.keys.toList(),
+      );
+      expect(r3.deleted, 2);
+      expect(byType['gated']!.files.keys.toSet(), {
+        'InternalConfig-2016.hex',
+        'InternalConfig-2017.hex',
+        'notes.txt',
+      });
+      expect(byType['baylock']!.files.keys, ['InternalConfig-11.hex']);
+      expect(
+        log,
+        contains('DELETE InternalConfig-2099.hex (gated: not on the server)'),
+      );
+      // Stopped: nothing is deleted.
+      byType['gated']!.files['InternalConfig-2099.hex'] = Uint8List(1);
+      final r4 = await downloadConfigs(
+        s,
+        store,
+        base: base,
+        log: log.add,
+        folderFor: (t) => byType[t]!,
+        existing: (t) async => byType[t]!.files.keys.toList(),
+        shouldStop: () => true,
+      );
+      expect(r4.deleted, 0);
+      expect(byType['gated']!.files, contains('InternalConfig-2099.hex'));
       expect(configTypeOf('Baylock'), 'baylock');
       expect(configTypeOf('Gated/ANPR'), 'gated');
     },

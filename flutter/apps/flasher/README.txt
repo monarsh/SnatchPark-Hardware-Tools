@@ -94,6 +94,9 @@ Sign In / Sign Out (buttons at the top right): the Flasher signs in with an OTA
 portal user account (no API keys since the server v2.0.0-rc.11). Enter the email
 of the user, not the user name (server v3.0.0-rc.1). The display name of the user
 shows next to the Sign Out button. "Download Firmwares" works only when signed in.
+Sign In also starts "Download Firmwares" by itself, so the store has the server state.
+A downloaded internal config whose Mainboard ID is no longer on the server is deleted
+at each download (and it is no longer selected).
 The Flasher stays signed in until Sign Out or until the server ends the session
 (HTTP 401, for example after 30 minutes with no call; a dialog and the log say
 why: click Sign In again). Closing the Flasher does not sign out: the session token is saved

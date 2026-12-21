@@ -86,10 +86,18 @@ typedef Log = void Function(String line);
 typedef Progress = void Function(int done, int total);
 
 class DownloadCount {
-  const DownloadCount(this.downloaded, this.same, this.failed);
+  const DownloadCount(
+    this.downloaded,
+    this.same,
+    this.failed, {
+    this.deleted = 0,
+  });
   final int downloaded;
   final int same;
   final int failed;
+
+  /// Local files deleted because the server no longer has them (internal configs).
+  final int deleted;
 }
 
 String _strip(String base) => base.replaceFirst(RegExp(r'/+$'), '');
@@ -350,6 +358,9 @@ Future<DownloadCount> downloadAll(
 /// Only HEX files (no `config-<ID>.txt).` A file with the same bytes is not written again.
 /// [folderFor]: one folder for each type (the Flasher keeps `InternalConfigs/gated` and
 /// `InternalConfigs/baylock`, so the list shows only the configs of the selected system).
+/// [existing]: the file names now in the folder of a type. With it, a local
+/// `InternalConfig-<ID>.hex` whose Mainboard ID the server no longer has is deleted (user
+/// 2026-12-21: "delete local configs not on server"). Not when the download was stopped.
 Future<DownloadCount> downloadConfigs(
   HttpTransport http,
   FileStore folder, {
@@ -358,17 +369,26 @@ Future<DownloadCount> downloadConfigs(
   Progress? progress,
   bool Function()? shouldStop,
   FileStore Function(String type)? folderFor,
+  Future<List<String>> Function(String type)? existing,
 }) async {
   final items = <(String, Object?)>[];
+  final onServer = <String, Set<String>>{};
   for (final type in configTypes) {
     final list = await listConfigs(http, base: base, type: type);
     items.addAll([for (final c in list) (type, c)]);
+    onServer[type] = {
+      for (final c in list)
+        if (c is Map && (c['mb_id'] ?? c['pole_id']) != null)
+          '${c['mb_id'] ?? c['pole_id']}'.trim(),
+    };
     log('Server has ${list.length} $type internal config(s).');
   }
+  var stopped = false;
   var downloaded = 0, same = 0, failed = 0;
   for (var n = 1; n <= items.length; n++) {
     if (shouldStop != null && shouldStop()) {
       log('Stopped.');
+      stopped = true;
       break;
     }
     progress?.call(n - 1, items.length);
@@ -412,8 +432,26 @@ Future<DownloadCount> downloadConfigs(
       log('FAIL  $name: $e');
     }
   }
+  var deleted = 0;
+  if (existing != null && !stopped) {
+    final pattern = RegExp(r'^InternalConfig-(.+)\.hex$');
+    for (final type in configTypes) {
+      final store = folderFor == null ? folder : folderFor(type);
+      for (final name in await existing(type)) {
+        final m = pattern.firstMatch(name);
+        if (m == null || onServer[type]!.contains(m.group(1))) continue;
+        try {
+          await store.delete(name);
+          deleted++;
+          log('DELETE $name ($type: not on the server)');
+        } on Object catch (e) {
+          log('FAIL  delete $name: $e');
+        }
+      }
+    }
+  }
   progress?.call(items.length, items.length);
-  return DownloadCount(downloaded, same, failed);
+  return DownloadCount(downloaded, same, failed, deleted: deleted);
 }
 
 /// A [FileStore] read or write failed (Python: OSError).

@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v2.2.0-rc1 (2026-12-21)
+- Flasher: Sign In starts "Download Firmwares" by itself (user: "auto download at sign in").
+  The self-update check runs first.
+- Flasher: each download deletes the local internal configs that are no longer on the server
+  (user: "delete local configs not on server").
+  - Per system folder (gated, baylock). The log has a `DELETE` line for each file and the
+    count.
+  - A config whose download failed but is still on the server stays.
+  - A stopped download deletes nothing.
+  - A selected config that was deleted is no longer selected (no other config is selected by
+    itself).
+
 ## v2.1.0-rc1 (2026-12-21)
 - Config Generator: the sync sends only the fields you changed (user: "send only changed
   fields to server").

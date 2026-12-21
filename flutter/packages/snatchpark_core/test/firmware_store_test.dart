@@ -91,6 +91,9 @@ void main() {
     await s.write('V1.0_Bootloader_X.hex', [1, 2, 3]);
     expect(await s.read('V1.0_Bootloader_X.hex'), [1, 2, 3]);
     expect(await s.read('missing.hex'), isNull);
+    File('${dir.path}/other.txt').writeAsStringSync('x');
+    expect(await s.names(), ['V1.0_Bootloader_X.hex']); // only .spf files, no .spf
+    expect(await EncryptedDirectoryStore('${dir.path}/none').names(), isEmpty);
     final f = '${dir.path}/V1.0_Bootloader_X.hex.spf';
     expect(File(f).existsSync(), isTrue);
     expect(File(f).readAsBytesSync().length, 4 + 12 + 3 + 16);

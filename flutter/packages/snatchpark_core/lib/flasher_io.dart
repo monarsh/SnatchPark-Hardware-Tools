@@ -478,4 +478,18 @@ class EncryptedDirectoryStore implements FileStore {
 
   @override
   Future<void> delete(String name) => _dir.delete('$name$storeExt');
+
+  /// The names of the files in the folder (without `.spf`).
+  Future<List<String>> names() async {
+    final d = Directory(_dir.path);
+    if (!d.existsSync()) return [];
+    final out = <String>[];
+    for (final f in d.listSync().whereType<File>()) {
+      final n = f.uri.pathSegments.last; // baseName() would remove .spf
+      if (n.endsWith(storeExt)) {
+        out.add(n.substring(0, n.length - storeExt.length));
+      }
+    }
+    return out;
+  }
 }

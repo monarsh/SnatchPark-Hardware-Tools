@@ -280,6 +280,9 @@ class _HomePageState extends State<HomePage> {
       await _tell('Sign In', error);
     } else {
       await _checkUpdate();
+      // Sign In downloads the firmwares and configs (user 2026-12-21: "auto download at
+      // sign in"), so the store has the server state.
+      if (mounted && s.signedIn && !s.busy) await _download();
     }
   }
 

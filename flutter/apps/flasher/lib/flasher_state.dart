@@ -160,6 +160,7 @@ class FlasherState extends ChangeNotifier {
 
   /// The signed-in session (self-update check), or null.
   ServerSession? get session => signedIn ? _session : null;
+
   /// The display name of the signed-in user (else the email).
   String get signedInUser => signedIn ? _session!.name : '';
 
@@ -556,6 +557,10 @@ class FlasherState extends ChangeNotifier {
             ))
         : <String>[];
     // A file from Browse... stays in the list and stays selected.
+    // A downloaded config that the download deleted (not on the server) is not selected.
+    if (configPath.startsWith(configDir) && !File(configPath).existsSync()) {
+      configPath = ''; // never another mainboard's config by itself
+    }
     if (configPath.isNotEmpty && !files.contains(configPath)) {
       files.insert(0, configPath);
     }
@@ -779,17 +784,21 @@ class FlasherState extends ChangeNotifier {
           f.deleteSync();
         }
       }
+      EncryptedDirectoryStore typeStore(String type) =>
+          EncryptedDirectoryStore('$configDir${Platform.pathSeparator}$type');
       final c = await downloadConfigs(
         http,
         EncryptedDirectoryStore(configDir),
-        folderFor: (type) =>
-            EncryptedDirectoryStore('$configDir${Platform.pathSeparator}$type'),
+        folderFor: typeStore,
+        existing: (type) =>
+            typeStore(type).names(), // delete configs not on the server
         base: serverUrl,
         log: log,
         progress: step,
       );
       log(
-        'Internal configs: ${c.downloaded} new or changed, ${c.same} same, ${c.failed} failed.',
+        'Internal configs: ${c.downloaded} new or changed, ${c.same} same, '
+        '${c.deleted} deleted (not on the server), ${c.failed} failed.',
       );
       final failed = r.failed + c.failed;
       if (failed > 0) error = '$failed file(s) failed';
