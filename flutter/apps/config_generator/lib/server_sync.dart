@@ -36,7 +36,8 @@ class ServerAccount extends ChangeNotifier {
   String notice = '';
 
   bool get signedIn => _session?.signedIn ?? false;
-  String get user => signedIn ? _session!.user.trim() : '';
+  /// The display name of the signed-in user (else the email).
+  String get user => signedIn ? _session!.name : '';
   ServerSession? get session => signedIn ? _session : null;
 
   static const _sessionKey = 'configs/session';
@@ -64,7 +65,8 @@ class ServerAccount extends ChangeNotifier {
       ServerSession(
         http,
         root: root,
-        user: prefs.getString(_sessionUserKey) ?? '',
+        user: prefs.getString(_userKey) ?? '',
+        displayName: prefs.getString(_sessionUserKey) ?? '',
         password: '',
         userAgent: 'SnatchPark-Mainboard-Config-Generator',
         app: serverApp,
@@ -119,7 +121,7 @@ class ServerAccount extends ChangeNotifier {
     _attach(session);
     final prefs = await _prefs;
     await prefs.setString(_sessionKey, session.token!);
-    await prefs.setString(_sessionUserKey, session.user.trim());
+    await prefs.setString(_sessionUserKey, session.name);
     await prefs.setString(_sessionUrlKey, session.root);
     await prefs.setString(_sessionAppKey, serverApp);
     notice = '';
@@ -153,7 +155,9 @@ Future<void> signInDialog(BuildContext context) async {
   }
   final prefs = await _prefs;
   final root = serverRoot(prefs.getString(_urlKey) ?? '');
-  final user = TextEditingController(text: prefs.getString(_userKey) ?? '');
+  // Server v3.0.0-rc.1: sign in with the email. An old saved user name is not shown.
+  final saved = prefs.getString(_userKey) ?? '';
+  final user = TextEditingController(text: looksLikeEmail(saved) ? saved : '');
   final password = TextEditingController(
     text: prefs.getString(_passwordKey) ?? '',
   );
@@ -174,9 +178,12 @@ Future<void> signInDialog(BuildContext context) async {
               TextField(
                 controller: user,
                 autofocus: user.text.isEmpty,
+                keyboardType: TextInputType.emailAddress,
                 decoration: const InputDecoration(
-                  labelText: 'User name',
-                  helperText: 'OTA portal user (admin or operator)',
+                  labelText: 'Email',
+                  helperText:
+                      'Email of the OTA portal user (admin or operator), '
+                      'not the user name',
                 ),
               ),
               TextField(
@@ -212,7 +219,7 @@ Future<void> signInDialog(BuildContext context) async {
   if (ok != true) return;
   if (user.text.trim().isEmpty || password.text.isEmpty) {
     if (context.mounted) {
-      showMessage(context, 'Enter the user name and the password.');
+      showMessage(context, 'Enter the email and the password.');
     }
     return;
   }

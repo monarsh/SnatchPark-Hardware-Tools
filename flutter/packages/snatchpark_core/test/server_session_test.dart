@@ -32,7 +32,10 @@ class FakeAuthServer implements ApiTransport {
         200,
         {'set-cookie': 'sp_session=tok$logins; Path=/; HttpOnly; Secure'},
         Uint8List.fromList(
-          utf8.encode('{"user": {"username": "u"}, "idle_minutes": 30}'),
+          utf8.encode(
+            '{"user": {"username": "u", "display_name": "Bench PC 1"}, '
+            '"idle_minutes": 30}',
+          ),
         ),
       );
     }
@@ -73,8 +76,10 @@ void main() {
     expect(s.calls[0].$1, 'POST');
     expect(s.calls[0].$2, '/mbfirmware/api/auth/login');
     expect(s.calls[0].$3['X-SP-Request'], '1');
-    expect(s.calls[0].$4, {'username': 'u', 'password': 'p'});
+    expect(s.calls[0].$4, {'email': 'u', 'password': 'p'});
     expect(s.calls[1].$3['Authorization'], 'Bearer tok1');
+    expect(session.displayName, 'Bench PC 1'); // server v3.0.0-rc.1
+    expect(session.name, 'Bench PC 1');
     await session.signOut();
     expect(s.calls.last.$1, 'POST');
     expect(s.calls.last.$2, '/mbfirmware/api/auth/logout');
@@ -92,8 +97,44 @@ void main() {
       app: 'configs',
     );
     await session.signIn();
-    expect(s.calls[0].$4, {'username': 'u', 'password': 'p', 'app': 'configs'});
+    expect(s.calls[0].$4, {'email': 'u', 'password': 'p', 'app': 'configs'});
   });
+
+  test(
+    'email sign-in: 400 for a user name, name falls back to the email',
+    () async {
+      final s = FakeAuthServer()
+        ..loginAnswer = jsonAnswer(400, {
+          'error': 'The flasher and the config generator sign in with email, not user name',
+        });
+      final session = ServerSession(
+        s,
+        root: '',
+        user: 'flasher1',
+        password: 'p',
+      );
+      await expectLater(
+        session.signIn(),
+        throwsA(
+          isA<SignInError>().having(
+            (e) => e.message,
+            'message',
+            contains('sign in with the email of the OTA portal user'),
+          ),
+        ),
+      );
+      final saved = ServerSession(
+        s,
+        root: '',
+        user: 'a@b.com',
+        password: '',
+        token: 't',
+      );
+      expect(saved.name, 'a@b.com');
+      expect(looksLikeEmail(' a@b.com '), isTrue);
+      expect(looksLikeEmail('flasher1'), isFalse);
+    },
+  );
 
   test(
     '401: signed out, no new sign-in, a call without a session throws',
@@ -178,7 +219,7 @@ void main() {
 
     expect(
       (await err(jsonAnswer(401, {'error': 'Invalid credentials'}))).message,
-      contains('user name or password is wrong'),
+      contains('email or password is wrong'),
     );
     expect(
       (await err(jsonAnswer(403, {'error': 'Password change required'})))
@@ -203,7 +244,7 @@ void main() {
     );
     expect(
       (await err(jsonAnswer(200, {}), password: '')).message,
-      contains('no user name or password'),
+      contains('no email or password'),
     );
   });
 

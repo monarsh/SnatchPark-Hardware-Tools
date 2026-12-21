@@ -218,7 +218,7 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(account.signOut);
     SharedPreferences.setMockInitialValues({
-      'configs/user': 'configgen',
+      'configs/user': 'configgen@company.com',
       'configs/password': 'pw',
       'configs/key': 'spc_old',
     });
@@ -254,8 +254,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(account.signedIn, isTrue);
     expect(find.text('Sign Out'), findsOneWidget);
+    expect(
+      find.text('Config PC'),
+      findsOneWidget,
+    ); // display name, not the email
     expect(server.logins.single, {
-      'username': 'configgen',
+      'email': 'configgen@company.com',
       'password': 'pw',
       'app': 'configs',
     });
@@ -267,7 +271,7 @@ void main() {
     final again = ServerAccount();
     await again.restore();
     expect(again.signedIn, isTrue);
-    expect(again.user, 'configgen');
+    expect(again.user, 'Config PC'); // display name (server v3.0.0-rc.1)
 
     // Sign In: the change made while signed out goes first, then both tables download.
     expect(server.configs['2016']!['language'], 'my');
@@ -324,6 +328,26 @@ void main() {
     expect(find.text('Sign In'), findsOneWidget);
   });
 
+  testWidgets('Sign In asks for the email; an old user name is not shown', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'configs/user': 'configgen'});
+    apiTransportFactory = () => FakeServer();
+    addTearDown(() => apiTransportFactory = createApiTransport);
+    final ws = Workspace(MemoryStore());
+    await ws.load();
+    await tester.pumpWidget(App(ws));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    final email = tester.widget<TextField>(
+      find.widgetWithText(TextField, 'Email'),
+    );
+    expect(email.controller!.text, '');
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('401: signed out, the sync stops', (tester) async {
     downloadEvery = const Duration(
       hours: 1,
@@ -333,7 +357,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     addTearDown(account.signOut);
-    SharedPreferences.setMockInitialValues({'configs/user': 'configgen'});
+    SharedPreferences.setMockInitialValues({
+      'configs/user': 'configgen@company.com',
+    });
     final server = FakeServer();
     apiTransportFactory = () => server;
     addTearDown(() => apiTransportFactory = createApiTransport);
@@ -372,7 +398,7 @@ void main() {
     addTearDown(tester.view.reset);
     addTearDown(account.signOut);
     SharedPreferences.setMockInitialValues({
-      'configs/user': 'configgen',
+      'configs/user': 'configgen@company.com',
       'configs/password': 'pw',
     });
     final server = FakeServer();
@@ -472,9 +498,13 @@ class FakeServer implements ApiTransport {
     if (path.endsWith('/api/auth/login')) {
       expect(headers['X-SP-Request'], '1');
       logins.add(jsonDecode(utf8.decode(body!)));
-      return HttpAnswer(200, {
-        'set-cookie': 'sp_session=tok; Path=/; HttpOnly',
-      }, Uint8List.fromList(utf8.encode('{"user": {}}')));
+      return HttpAnswer(
+        200,
+        {'set-cookie': 'sp_session=tok; Path=/; HttpOnly'},
+        Uint8List.fromList(
+          utf8.encode('{"user": {"display_name": "Config PC"}}'),
+        ),
+      );
     }
     tokens.add(headers['Authorization'] ?? '');
     if (expired) return jsonAnswer(401, {'error': 'Not authenticated'});

@@ -81,7 +81,16 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.2.0` production (2026-12-21, user: "Release production version. delete all
+- Latest: `v2.0.0-rc1` (2026-12-21, server v3.0.0-rc.1 e099e0f: programs sign in with email;
+  program APIs show the display name). Core `ServerSession`: `user` is the email, login body
+  `email`, new `displayName` (from `user.display_name`, else `username`) and `name` getter;
+  400/401 texts; `looksLikeEmail()`. Apps: Sign In field "Email" (old saved user name not
+  filled in), top bar/log show `session.name`, saved `*/sessionUser` = display name, restore
+  passes the saved email + display name. Python `sign_in(email, ...)`, `SNATCHPARK_EMAIL`.
+  `updated_by` (display name now) is not used by the apps. Tests: core 159, config_generator
+  14, flasher 13. Not tested with the real server v3.
+  Tag by `tag-release.yml` from commit "Release v2.0.0-rc1".
+- `v1.2.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v1.2.0-rc1 and the tag-release.yml fix. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v1.2.0".
   Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50749720238). The fixed

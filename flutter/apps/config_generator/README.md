@@ -26,7 +26,8 @@ monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `
   only when signed in. The session stays until Sign Out or a 401 answer; closing the app
   does not sign out (the token is saved in the app settings, `configs/session`). Any 401 answer
   signs out (no automatic sign-in) and a message says why: click Sign In again. The Sign In dialog has
-  user name, password and "Remember password on this device" (saved in the app settings, plain
+  email (not the user name, server v3.0.0-rc.1), password and "Remember password on this
+  device"; the display name of the user shows at the top (saved in the app settings, plain
   text).
 - Server Settings (server button at the top): server URL (default
   `https://fware.snatchpark.com/mbfirmware`). A new URL signs out.

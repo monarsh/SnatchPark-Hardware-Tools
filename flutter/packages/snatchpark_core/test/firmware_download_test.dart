@@ -458,7 +458,7 @@ void main() {
       expect([r.downloaded, r.failed], [1, 0]);
       expect(store.files.keys, ['InternalConfig-11.hex']);
       expect(seen, [
-        'POST /api/auth/login  X-SP {"username":"u","password":"p"}',
+        'POST /api/auth/login  X-SP {"email":"u","password":"p"}',
         'GET /api/flasher/configs/gated Bearer T1 ',
         'GET /api/flasher/configs/baylock Bearer T1 ',
         'GET /api/flasher/configs/baylock/11/hex Bearer T1 ',

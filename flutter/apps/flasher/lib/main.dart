@@ -210,7 +210,10 @@ class _HomePageState extends State<HomePage> {
 
   /// Sign In dialog: user account of the OTA portal (FLASHER_API.md section 1).
   Future<void> _signIn() async {
-    final user = TextEditingController(text: s.serverUser);
+    // Server v3.0.0-rc.1: sign in with the email. An old saved user name is not shown.
+    final user = TextEditingController(
+      text: looksLikeEmail(s.serverUser) ? s.serverUser : '',
+    );
     final password = TextEditingController(text: s.serverPassword);
     var remember = s.serverPassword.isNotEmpty;
     final ok = await showDialog<bool>(
@@ -228,11 +231,13 @@ class _HomePageState extends State<HomePage> {
                 TextField(
                   controller: user,
                   autofocus: user.text.isEmpty,
+                  keyboardType: TextInputType.emailAddress,
                   decoration: const InputDecoration(
-                    labelText: 'User name',
+                    labelText: 'Email',
                     helperText:
-                        'OTA portal user (admin or operator). '
-                        'One user for each flasher PC or phone.',
+                        'Email of the OTA portal user (admin, operator or '
+                        'vendor), not the user name. One user for each '
+                        'flasher PC or phone.',
                   ),
                 ),
                 TextField(
@@ -267,7 +272,7 @@ class _HomePageState extends State<HomePage> {
     );
     if (ok != true) return;
     if (user.text.trim().isEmpty || password.text.isEmpty) {
-      return _tell('Sign In', 'Enter the user name and the password.');
+      return _tell('Sign In', 'Enter the email and the password.');
     }
     await s.setServer(s.serverUrl, user.text, remember ? password.text : null);
     final error = await s.signIn(user.text, password.text);

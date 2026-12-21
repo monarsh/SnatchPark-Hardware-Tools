@@ -14,7 +14,7 @@ SnatchPark_Mainboard_Flasher/
 ├── SnatchPark_Mainboard_Flasher.spec  PyInstaller spec (onefile, windowed)
 ├── icon.ico, icon.png                 same as the Config Generator
 ├── firmware_download.py               download all firmware from the OTA server (flasher API)
-├── tools/download_firmware.py         same download from the command line (SNATCHPARK_USER, SNATCHPARK_PASSWORD)
+├── tools/download_firmware.py         same download from the command line (SNATCHPARK_EMAIL, SNATCHPARK_PASSWORD)
 ├── tools/make_cli_bundle.sh           makes the STM32_Programmer_CLI bundle zip
 ├── tools/CLI_VERSION                  CLI version for both OS (2.24.0)
 ├── README.txt                         user guide, goes in the package

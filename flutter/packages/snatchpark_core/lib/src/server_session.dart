@@ -2,7 +2,8 @@
 /// v2.0.0-rc.11). See FLASHER_API.md and CONFIGS_API.md section 1 in
 /// monarsh/Mainboard-OTA-Firmware.
 ///
-///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON user name and password)
+///   POST `<root>/api/auth/login` (header `X-SP-Request: 1`, JSON email and password; server
+///     v3.0.0-rc.1: the programs sign in with the email, never with the user name)
 ///     -> token in the `Set-Cookie: sp_session=<token>` header
 ///   The apps save the token, so the session stays after a restart; it ends only with Sign Out
 ///   or a 401 answer (user 2026-12-18).
@@ -71,6 +72,10 @@ String _error(HttpAnswer a) {
   return '';
 }
 
+/// True for a text that looks like an email (an old saved user name is not one).
+bool looksLikeEmail(String s) =>
+    RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(s.trim());
+
 /// Text for a 401 answer: the session is signed out.
 const signedOutText = 'signed out: the session ended. Click Sign In';
 
@@ -85,13 +90,24 @@ class ServerSession implements ApiTransport, HttpTransport {
     required this.password,
     this.userAgent = 'SnatchPark-Hardware-Tools',
     this.app = '',
+    this.displayName = '',
     String? token,
   }) : root = serverRoot(root),
        _token = (token == null || token.isEmpty) ? null : token;
 
   final ApiTransport http;
   final String root;
+
+  /// The email of the account (the sign-in name, server v3.0.0-rc.1).
   final String user;
+
+  /// `user.display_name` of the sign-in answer (server v3.0.0-rc.1), shown as the signed-in
+  /// name. A saved session gives it back at the start.
+  String displayName;
+
+  /// The name to show: the display name, else the email.
+  String get name =>
+      displayName.trim().isNotEmpty ? displayName.trim() : user.trim();
   final String password;
   final String userAgent;
 
@@ -126,7 +142,7 @@ class ServerSession implements ApiTransport, HttpTransport {
   Future<void> signIn() async {
     _token = null;
     if (user.trim().isEmpty || password.isEmpty) {
-      throw SignInError('no user name or password (Server Settings)');
+      throw SignInError('no email or password');
     }
     final a = await http.send(
       'POST',
@@ -139,7 +155,7 @@ class ServerSession implements ApiTransport, HttpTransport {
       },
       utf8.encode(
         jsonEncode({
-          'username': user.trim(),
+          'email': user.trim(),
           'password': password,
           if (app.isNotEmpty) 'app': app,
         }),
@@ -148,7 +164,11 @@ class ServerSession implements ApiTransport, HttpTransport {
     final detail = _error(a);
     if (a.status != 200) {
       final msg = switch (a.status) {
-        401 => 'user name or password is wrong, or the user is not active',
+        400 when detail.toLowerCase().contains('email') =>
+          'sign in with the email of the OTA portal user, not the user name',
+        401 =>
+          'email or password is wrong, or the user is not active. '
+              'The OTA portal user needs an email (Users page)',
         403 when detail.toLowerCase().contains('password change') =>
           passwordChangeText,
         429 => 'too many failed sign-ins. Wait 15 minutes',
@@ -162,10 +182,12 @@ class ServerSession implements ApiTransport, HttpTransport {
     }
     try {
       final j = jsonDecode(utf8.decode(a.body, allowMalformed: true));
-      if (j is Map &&
-          j['user'] is Map &&
-          j['user']['must_change_password'] == true) {
-        throw SignInError('Sign-in failed: $passwordChangeText', 403);
+      if (j is Map && j['user'] is Map) {
+        if (j['user']['must_change_password'] == true) {
+          throw SignInError('Sign-in failed: $passwordChangeText', 403);
+        }
+        final n = j['user']['display_name'] ?? j['user']['username'];
+        if (n is String && n.trim().isNotEmpty) displayName = n.trim();
       }
     } on FormatException {
       // The token is in the cookie. The body is not needed.

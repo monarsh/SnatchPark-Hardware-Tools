@@ -2,9 +2,10 @@
 """Download all firmware files and internal config HEX files from the OTA server into the store.
 
 Usage:
-  SNATCHPARK_USER=flasher1 python3 tools/download_firmware.py [FOLDER]
+  SNATCHPARK_EMAIL=flasher1@company.com python3 tools/download_firmware.py [FOLDER]
   The password: SNATCHPARK_PASSWORD, else the script asks for it.
-  OTA portal user account (admin or operator), as FLASHER_API.md section 1.
+  The email of an OTA portal user account (admin, operator or vendor), as FLASHER_API.md
+  section 1 (server v3.0.0-rc.1: email, not the user name).
   FOLDER default: the encrypted firmware store of this PC (firmware_store.py), as the Flasher.
   Files are saved encrypted (<name>.spf) in any FOLDER.
   SNATCHPARK_FIRMWARE_URL changes the server (default https://fware.snatchpark.com/mbfirmware).
@@ -23,9 +24,9 @@ import firmware_store as store  # noqa: E402
 
 
 def main():
-    user = os.environ.get("SNATCHPARK_USER", "").strip()
-    if not user:
-        print("Set SNATCHPARK_USER=<OTA portal user name> first.")
+    user = (os.environ.get("SNATCHPARK_EMAIL") or os.environ.get("SNATCHPARK_USER", "")).strip()
+    if "@" not in user:
+        print("Set SNATCHPARK_EMAIL=<email of the OTA portal user> first.")
         return 2
     password = os.environ.get("SNATCHPARK_PASSWORD") or getpass.getpass(f"Password for {user}: ")
     folder = Path(sys.argv[1]) if len(sys.argv) > 1 else store.store_dir()

@@ -91,7 +91,8 @@ Download Firmwares: downloads the firmware files from the SnatchPark server
 (InternalConfig-<ID>.hex only, no .txt; Gated/ANPR and Baylock) into the firmware store.
 Each config is checked with its CRC16.
 Sign In / Sign Out (buttons at the top right): the Flasher signs in with an OTA
-portal user account (no API keys since the server v2.0.0-rc.11). The user name
+portal user account (no API keys since the server v2.0.0-rc.11). Enter the email
+of the user, not the user name (server v3.0.0-rc.1). The display name of the user
 shows next to the Sign Out button. "Download Firmwares" works only when signed in.
 The Flasher stays signed in until Sign Out or until the server ends the session
 (HTTP 401, for example after 30 minutes with no call; a dialog and the log say

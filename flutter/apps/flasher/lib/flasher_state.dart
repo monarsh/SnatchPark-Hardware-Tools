@@ -160,7 +160,8 @@ class FlasherState extends ChangeNotifier {
 
   /// The signed-in session (self-update check), or null.
   ServerSession? get session => signedIn ? _session : null;
-  String get signedInUser => signedIn ? _session!.user.trim() : '';
+  /// The display name of the signed-in user (else the email).
+  String get signedInUser => signedIn ? _session!.name : '';
 
   // Saved session: it stays after a restart, until Sign Out or a 401 answer.
   static const _sessionKey = 'server/session';
@@ -183,7 +184,8 @@ class FlasherState extends ChangeNotifier {
       ServerSession(
         IoHttpTransport(),
         root: serverUrl,
-        user: prefs.getString(_sessionUserKey) ?? '',
+        user: serverUser,
+        displayName: prefs.getString(_sessionUserKey) ?? '',
         password: '',
         userAgent: downloadUserAgent,
         app: serverApp,
@@ -247,10 +249,10 @@ class FlasherState extends ChangeNotifier {
     }
     _attach(session);
     await prefs.setString(_sessionKey, session.token!);
-    await prefs.setString(_sessionUserKey, session.user.trim());
+    await prefs.setString(_sessionUserKey, session.name);
     await prefs.setString(_sessionUrlKey, serverUrl);
     await prefs.setString(_sessionAppKey, serverApp);
-    log('Signed in to $serverUrl as ${session.user.trim()}.');
+    log('Signed in to $serverUrl as ${session.name}.');
     notifyListeners();
     return null;
   }

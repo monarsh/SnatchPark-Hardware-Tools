@@ -3,7 +3,8 @@
 API (see monarsh/Mainboard-OTA-Firmware docs/FLASHER_API.md):
   GET <base>/api/flasher/firmwares            list of all files, newest first
   GET <base>/api/flasher/firmwares/<id>/file  one file (X-Firmware-SHA256 header)
-Sign-in (server v2.0.0-rc.11, no API keys): sign_in(user, password) -> session token
+Sign-in (server v2.0.0-rc.11, no API keys): sign_in(email, password) -> session token
+(server v3.0.0-rc.1: the programs sign in with the email of the user, not the user name)
 (POST <base>/api/auth/login, token in the sp_session cookie). Every request sends
 "Authorization: Bearer <token>" (the "key" argument below). sign_out(token) at the end.
 
@@ -102,11 +103,11 @@ SIGNED_IN_ELSEWHERE = ("this user signed in on another copy of the flasher, so t
                        "ended. Use one OTA portal user for each PC that runs the flasher")
 
 
-def sign_in(user, password, base=BASE_URL, timeout=60):
+def sign_in(email, password, base=BASE_URL, timeout=60):
     """POST /api/auth/login. Returns the session token (sp_session cookie)."""
     url = f"{server_base(base)}/api/auth/login"
     req = urllib.request.Request(url, method="POST", data=json.dumps(
-        {"username": user.strip(), "password": password, "app": "flasher"}).encode(), headers={
+        {"email": email.strip(), "password": password, "app": "flasher"}).encode(), headers={
         "Content-Type": "application/json", "X-SP-Request": "1",
         "Accept": "application/json", "User-Agent": USER_AGENT})
     try:
@@ -118,7 +119,9 @@ def sign_in(user, password, base=BASE_URL, timeout=60):
             detail = json.loads(e.read().decode(errors="replace")).get("error", "")
         except Exception:
             detail = ""
-        msg = {401: "user name or password is wrong, or the user is not active",
+        msg = {400: "sign in with the email of the OTA portal user, not the user name",
+               401: "email or password is wrong, or the user is not active "
+                    "(the user needs an email on the OTA portal Users page)",
                403: "the user must set a new password first (sign in once on the OTA portal)",
                429: "too many failed sign-ins. Wait 15 minutes"}.get(e.code, "server error")
         raise DownloadError(f"Sign-in failed: HTTP {e.code}: {msg}" + (f" ({detail})" if detail else ""),
