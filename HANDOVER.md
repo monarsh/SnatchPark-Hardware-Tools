@@ -84,6 +84,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 - Latest: `v1.2.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v1.2.0-rc1 and the tag-release.yml fix. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v1.2.0".
+  Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50749720238). The fixed
+  tag-release.yml made only the v1.2.0 tag. Bitbucket: tag v1.2.0-rc1 deleted; Downloads keep
+  v1.2.0 + v1.2.0-rc1 until the GitHub rc1 release is deleted (user; this session gets 403),
+  then run "Bitbucket Downloads clean-up" -> v1.2.0 + v1.1.0.
 - `v1.2.0-rc1` (2026-12-21, user: "add download every 5 seconds"): `TableSync` in
   config_generator `server_sync.dart` has a periodic timer (`downloadEvery`, 5 s, started at
   sign-in, stopped at sign-out/dispose). `poll()`: skips when busy, pending changes (retries a
