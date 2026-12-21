@@ -88,6 +88,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   tag-release.yml made only the v1.2.0 tag. Bitbucket: tag v1.2.0-rc1 deleted; Downloads keep
   v1.2.0 + v1.2.0-rc1 until the GitHub rc1 release is deleted (user; this session gets 403),
   then run "Bitbucket Downloads clean-up" -> v1.2.0 + v1.1.0.
+  2026-12-21: the user deleted the GitHub v1.2.0-rc1 release and tag. Clean-up run: Bitbucket
+  Downloads hold only v1.2.0 (9 files; the v1.1.0 files were deleted by the v1.2.0 build).
+  Tags on GitHub and Bitbucket: stm32cubeprog-cli, v1.0.0, v1.1.0, v1.2.0.
 - `v1.2.0-rc1` (2026-12-21, user: "add download every 5 seconds"): `TableSync` in
   config_generator `server_sync.dart` has a periodic timer (`downloadEvery`, 5 s, started at
   sign-in, stopped at sign-out/dispose). `poll()`: skips when busy, pending changes (retries a
