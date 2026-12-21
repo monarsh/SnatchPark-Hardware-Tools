@@ -89,6 +89,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   selected config (selects nothing), `_signIn` runs `_checkUpdate` then `_download`.
   Tests: core 160, flasher 13. Python `download_configs` is unchanged (flat, no delete).
   Tag by `tag-release.yml` from commit "Release v2.2.0-rc1".
+  Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50787947924).
 - `v2.1.0-rc1` (2026-12-21, user: "send only changed fields to server"):
   `ConfigTable.serverBase` (identity map row -> `poleToServer` fields at the last download or
   push; set in `setFromServer`/`markPushed`, cleared by `setCsv`/`removePole`/`clearPoles`).
