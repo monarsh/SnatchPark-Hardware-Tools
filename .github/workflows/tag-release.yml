@@ -6,8 +6,9 @@ name: Tag release commit
 # It also cancels the plain main build of the release commit (the tag build replaces it).
 #
 # Checks: the version is a "v1.2.3" or "v1.2.3-rcN" text, releases.md has "## vX (",
-# and the tag does not exist yet. The last 20 commits are checked, so a missed release
-# commit gets its tag at the next push to main.
+# and the tag does not exist yet. Only the commits of this push are checked (manual run: the
+# newest commit), so a deleted old rc tag is not made again (2026-12-21: the old "last 20
+# commits" check re-made the deleted tags v1.1.0-rc46..rc50).
 
 on:
   push:
@@ -29,11 +30,18 @@ jobs:
       - name: Tag release commits
         env:
           GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch --tags --force -q origin
-          git log -20 --format='%H %s' | while read -r SHA SUBJECT; do
+          RANGE=HEAD~1..HEAD
+          if [ -n "${BEFORE:-}" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] \
+             && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            RANGE="$BEFORE..HEAD"
+          fi
+          echo "Commits checked: $RANGE"
+          git log --reverse --format='%H %s' "$RANGE" | while read -r SHA SUBJECT; do
             case "$SUBJECT" in "Release v"*) ;; *) continue ;; esac
             V=${SUBJECT#Release }
             if ! [[ "$V" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then

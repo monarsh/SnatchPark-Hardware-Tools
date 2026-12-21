@@ -89,6 +89,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   `downloadEvery` to 1 h; new test "download every 5 seconds". Tests: config_generator 13.
   Also in this rc: the Bitbucket clean-up fix (see v1.1.0 below).
   Tag by `tag-release.yml` from commit "Release v1.2.0-rc1".
+  Incident 2026-12-21: `tag-release.yml` checked the last 20 commits, so it re-made the deleted
+  tags v1.1.0-rc46..rc50 and started their builds. The builds were cancelled at once (nothing
+  published). Their tags and empty draft releases are back on GitHub; this session cannot
+  delete them (HTTP 403), the user deletes them. Fix (CI only, after rc1, put it in the next
+  rc notes): only the commits of the push (`github.event.before..HEAD`; manual run: HEAD).
 - `v1.1.0` production (2026-12-18, user: "Release production version. delete all
   pre-releases and all draft releases"). Concludes v0.3.0-rc4..rc8 and v1.1.0-rc1..rc50
   (section "## v1.1.0" in `releases.md`). No code change after rc50.
