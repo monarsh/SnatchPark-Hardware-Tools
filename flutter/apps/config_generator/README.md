@@ -33,6 +33,8 @@ monarsh/Mainboard-OTA-Firmware). Both tables sync with the server (server type `
 - Sync (`TableSync` in `lib/server_sync.dart`, one for each table):
   - Download: at Sign In (also with the saved session at the start) and at Sync Now, the table
     gets every config of its type on the server. Changes made while signed out go first.
+  - Timed download: every 5 seconds while signed in. The table changes only when the server
+    data differs. It skips while your changes wait to be sent or rows were not sent.
   - Send: 2 seconds after each change (edit, Add Row, Duplicate, Remove Selected, Clear All,
     Load CSV), the sync reads the server and sends the difference. New Mainboard IDs: POST.
     Changed rows: PUT with only the changed fields. A changed Mainboard ID of a server row renames

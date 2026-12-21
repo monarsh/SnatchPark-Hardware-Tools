@@ -278,8 +278,10 @@ Future<void> serverSettings(BuildContext context) async {
 /// to server. use sync. download from server. every save and changes from config generator,
 /// sync back to server").
 ///
-/// - Download: at sign-in (also a saved session at the start) and at Sync Now, the table gets
-///   every config of its type on the server.
+/// - Download: at sign-in (also a saved session at the start), at Sync Now and every
+///   [downloadEvery] (5 s, user 2026-12-21: "add download every 5 seconds"), the table gets
+///   every config of its type on the server. The timed download skips while changes wait to
+///   be sent or rows were not sent, and it changes the table only when the server data differs.
 /// - Send: [delay] after each change, the changes go to the server: new Mainboard IDs are
 ///   added, changed values are sent, a changed Mainboard ID of a server row renames it, and a
 ///   removed server row (Remove Selected, Clear All) is deleted.
@@ -291,6 +293,7 @@ class TableSync extends ChangeNotifier {
       _signedIn = account.signedIn {
     table.addListener(_onTable);
     account.addListener(_onAccount);
+    if (_signedIn) _startPoll();
   }
 
   final ConfigTable table;
@@ -308,7 +311,13 @@ class TableSync extends ChangeNotifier {
   bool _signedIn;
   bool _again = false;
   Timer? _timer;
+  Timer? _poll;
   bool _disposed = false;
+
+  void _startPoll() {
+    _poll?.cancel();
+    _poll = Timer.periodic(downloadEvery, (_) => poll());
+  }
 
   bool get pending => table.edits != _sent;
 
@@ -316,6 +325,7 @@ class TableSync extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _timer?.cancel();
+    _poll?.cancel();
     table.removeListener(_onTable);
     account.removeListener(_onAccount);
     super.dispose();
@@ -344,9 +354,11 @@ class TableSync extends ChangeNotifier {
     if (now == _signedIn) return;
     _signedIn = now;
     if (now) {
+      _startPoll();
       syncNow();
     } else {
       _timer?.cancel();
+      _poll?.cancel();
       _set(
         pending
             ? 'Signed out: the changes go to the server after Sign In'
@@ -399,6 +411,51 @@ class TableSync extends ChangeNotifier {
     } catch (e) {
       busy = false;
       _set('Download failed: ${_text(e)}', failed: true);
+    }
+  }
+
+  /// The timed download ([downloadEvery]). A failed send is tried again here.
+  Future<void> poll() async {
+    if (busy || _disposed) return;
+    final api = _api;
+    if (api == null) return;
+    if (pending) {
+      if (failed) await send();
+      return;
+    }
+    // Rows that were not sent would be lost by a download.
+    if (notes.isNotEmpty || table.poles.any((p) => trimSpace(p.id).isEmpty)) {
+      return;
+    }
+    final start = table.edits;
+    busy = true;
+    try {
+      final server = await api.fetch();
+      busy = false;
+      if (_disposed || table.edits != start) {
+        if (!_disposed && pending) _onTable();
+        return;
+      }
+      if (!table.sameAsServer(server)) {
+        table.setFromServer(server);
+        _sent = table.edits;
+        _set(
+          'Synced $_time: ${server.length} ${table.schema.name} configs (server change)',
+          notes: [],
+        );
+      } else if (failed) {
+        _set('Synced $_time: ${server.length} ${table.schema.name} configs');
+      }
+    } catch (e) {
+      busy = false;
+      _set(
+        'Download failed: ${_text(e)} (next try in ${downloadEvery.inSeconds} s)',
+        failed: true,
+      );
+    }
+    if (_again && !_disposed) {
+      _again = false;
+      _onTable();
     }
   }
 
@@ -466,6 +523,9 @@ class TableSync extends ChangeNotifier {
     _ => '$e',
   };
 }
+
+/// The time between two timed downloads (user 2026-12-21: "add download every 5 seconds").
+Duration downloadEvery = const Duration(seconds: 5);
 
 /// The sync of each table, while the page is open (see HomePage).
 final tableSyncs = <ConfigTable, TableSync>{};

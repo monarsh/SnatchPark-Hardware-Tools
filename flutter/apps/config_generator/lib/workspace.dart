@@ -91,6 +91,22 @@ class ConfigTable extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// True when the table has the same rows, in the same order, as [server] (all rows from
+  /// the server, same IDs, same values).
+  bool sameAsServer(Map<String, Map<String, String>> server) {
+    if (poles.length != server.length) return false;
+    var i = 0;
+    for (final e in server.entries) {
+      final p = poles[i++];
+      if (serverOrigin[p] != e.key) return false;
+      final s = poleFromFields(e.value, schema);
+      for (final k in schema.headers) {
+        if ((p.values[k] ?? '') != (s.values[k] ?? '')) return false;
+      }
+    }
+    return true;
+  }
+
   /// After a push: the row has this Mainboard ID on the server now.
   void markPushed(Pole p, String id) {
     serverOrigin[p] = id;

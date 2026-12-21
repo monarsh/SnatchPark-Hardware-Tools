@@ -209,6 +209,10 @@ void main() {
   });
 
   testWidgets('Sign In downloads, each change syncs back', (tester) async {
+    downloadEvery = const Duration(
+      hours: 1,
+    ); // the timed download has its own test
+    addTearDown(() => downloadEvery = const Duration(seconds: 5));
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -321,6 +325,10 @@ void main() {
   });
 
   testWidgets('401: signed out, the sync stops', (tester) async {
+    downloadEvery = const Duration(
+      hours: 1,
+    ); // the timed download has its own test
+    addTearDown(() => downloadEvery = const Duration(seconds: 5));
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -356,6 +364,70 @@ void main() {
     expect(find.textContaining('signed out'), findsWidgets);
     expect(server.logins.length, 1); // no automatic sign-in
     expect(find.text('Sign In'), findsOneWidget);
+  });
+
+  testWidgets('download every 5 seconds, local changes first', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    addTearDown(account.signOut);
+    SharedPreferences.setMockInitialValues({
+      'configs/user': 'configgen',
+      'configs/password': 'pw',
+    });
+    final server = FakeServer();
+    apiTransportFactory = () => server;
+    addTearDown(() => apiTransportFactory = createApiTransport);
+    final ws = Workspace(MemoryStore());
+    await ws.load();
+    await tester.pumpWidget(App(ws));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(FilledButton, 'Sign In'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(ws.gated.poles.map((p) => p.id), ['2006', '2007']);
+
+    // No server change: the table stays (same rows, no user edit counted).
+    final edits = ws.gated.edits;
+    server.calls.clear();
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(server.calls, containsAll(['GET /gated', 'GET /baylock']));
+    expect(ws.gated.poles.map((p) => p.id), ['2006', '2007']);
+    expect(ws.gated.edits, edits);
+
+    // A change on the server (another user): in the table within 5 seconds.
+    server.configs['2008'] = {...server.configs['2006']!, 'mb_id': '2008'};
+    server.configs['2006']!['language'] = 'my';
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    expect(ws.gated.poles.map((p) => p.id), ['2006', '2007', '2008']);
+    expect(ws.rowOf('2006')!['Language'], 'my');
+    expect(find.textContaining('server change'), findsOneWidget);
+
+    // A local change waits to be sent: the timed download does not overwrite it.
+    server.calls.clear();
+    ws.setValue(ws.rowOf('2007')!, 'Language', 'my');
+    await tester.pump(const Duration(seconds: 1));
+    expect(server.calls.where((c) => c.startsWith('GET')), isEmpty);
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('PUT /gated/2007'));
+    expect(server.configs['2007']!['language'], 'my');
+    expect(ws.rowOf('2007')!['Language'], 'my');
+
+    // Signed out: no more timed downloads.
+    await tester.tap(find.text('Sign Out'));
+    await tester.pumpAndSettle();
+    server.calls.clear();
+    await tester.pump(const Duration(seconds: 10));
+    expect(server.calls, isEmpty);
   });
 
   test('a saved web page session (rc37/rc38) is not used', () async {

@@ -3,6 +3,18 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v1.2.0-rc1 (2026-12-21)
+- Config Generator: the tables download from the OTA server every 5 seconds while signed in
+  (user: "add download every 5 seconds"). Changes from other users and the OTA portal show
+  without Sync Now.
+  - The table changes only when the server data differs (no change, no redraw).
+  - It skips while your changes wait to be sent (2 seconds after a change) or rows were not
+    sent, so a download never overwrites your changes.
+  - After a failed send, the next timed download tries the send again.
+  - Sign Out stops it.
+- Build (Bitbucket clean-up): for a production tag, the files of the rc with the same version
+  were kept ("-v1.1.0-" matched "-v1.1.0-rc49-"). Fixed. Drafts do not count as newest releases.
+
 ## v1.1.0 (2026-12-18)
 Production release. It concludes the pre-releases v0.3.0-rc4 to v0.3.0-rc8 and v1.1.0-rc1 to
 v1.1.0-rc50 (v0.3.0-rc6 was not published). The notes of each pre-release are below.

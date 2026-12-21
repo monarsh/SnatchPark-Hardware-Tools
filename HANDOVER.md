@@ -81,7 +81,15 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.1.0` production (2026-12-18, user: "Release production version. delete all
+- Latest: `v1.2.0-rc1` (2026-12-21, user: "add download every 5 seconds"): `TableSync` in
+  config_generator `server_sync.dart` has a periodic timer (`downloadEvery`, 5 s, started at
+  sign-in, stopped at sign-out/dispose). `poll()`: skips when busy, pending changes (retries a
+  failed send), unsent rows or empty IDs; fetch; drops the answer when the table changed during
+  the fetch; `ConfigTable.sameAsServer` avoids a redraw when nothing changed. Old sync tests set
+  `downloadEvery` to 1 h; new test "download every 5 seconds". Tests: config_generator 13.
+  Also in this rc: the Bitbucket clean-up fix (see v1.1.0 below).
+  Tag by `tag-release.yml` from commit "Release v1.2.0-rc1".
+- `v1.1.0` production (2026-12-18, user: "Release production version. delete all
   pre-releases and all draft releases"). Concludes v0.3.0-rc4..rc8 and v1.1.0-rc1..rc50
   (section "## v1.1.0" in `releases.md`). No code change after rc50.
   Tag by `tag-release.yml` from commit "Release v1.1.0".
