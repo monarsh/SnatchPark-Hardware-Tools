@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v1.2.0-rc1` (2026-12-21, user: "add download every 5 seconds"): `TableSync` in
+- Latest: `v1.2.0` production (2026-12-21, user: "Release production version. delete all
+  pre-releases"). Concludes v1.2.0-rc1 and the tag-release.yml fix. No code change after rc1.
+  Tag by `tag-release.yml` from commit "Release v1.2.0".
+- `v1.2.0-rc1` (2026-12-21, user: "add download every 5 seconds"): `TableSync` in
   config_generator `server_sync.dart` has a periodic timer (`downloadEvery`, 5 s, started at
   sign-in, stopped at sign-out/dispose). `poll()`: skips when busy, pending changes (retries a
   failed send), unsent rows or empty IDs; fetch; drops the answer when the table changed during
