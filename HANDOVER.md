@@ -95,6 +95,8 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   published). Their tags and empty draft releases are back on GitHub; this session cannot
   delete them (HTTP 403), the user deletes them. Fix (CI only, after rc1, put it in the next
   rc notes): only the commits of the push (`github.event.before..HEAD`; manual run: HEAD).
+  2026-12-21: the user deleted the re-made rc46..rc50 tags and drafts. GitHub tags now:
+  stm32cubeprog-cli, v1.0.0, v1.1.0, v1.2.0-rc1. Bitbucket tags: the same.
 - `v1.1.0` production (2026-12-18, user: "Release production version. delete all
   pre-releases and all draft releases"). Concludes v0.3.0-rc4..rc8 and v1.1.0-rc1..rc50
   (section "## v1.1.0" in `releases.md`). No code change after rc50.
