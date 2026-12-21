@@ -81,7 +81,10 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v2.2.0-rc1` (2026-12-21, user: "delete local configs not on server and auto
+- Latest: `v2.2.0` production (2026-12-21, user: "Release production version. delete all
+  pre-releases"). Concludes v2.1.0-rc1 and v2.2.0-rc1. No code change after rc1.
+  Tag by `tag-release.yml` from commit "Release v2.2.0".
+- `v2.2.0-rc1` (2026-12-21, user: "delete local configs not on server and auto
   download at sign in"): core `downloadConfigs(existing:)` deletes `InternalConfig-<ID>.hex`
   of a type whose ID is not in the server list (not when stopped); `DownloadCount.deleted`;
   `EncryptedDirectoryStore.names()` (raw names without `.spf`; `baseName` strips `.spf`).
