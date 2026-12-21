@@ -88,6 +88,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   from the server AND from the base. Tests: core 160 (new "plan with a base"), config_generator
   14 (widget sync test: other user's IP stays).
   Tag by `tag-release.yml` from commit "Release v2.1.0-rc1".
+  Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50782531365).
 - `v2.0.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v2.0.0-rc1. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v2.0.0".
