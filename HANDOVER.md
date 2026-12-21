@@ -90,6 +90,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   `updated_by` (display name now) is not used by the apps. Tests: core 159, config_generator
   14, flasher 13. Not tested with the real server v3.
   Tag by `tag-release.yml` from commit "Release v2.0.0-rc1".
+  Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50760327539).
 - `v1.2.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v1.2.0-rc1 and the tag-release.yml fix. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v1.2.0".
