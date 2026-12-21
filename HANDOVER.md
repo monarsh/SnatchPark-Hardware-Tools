@@ -89,6 +89,7 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   `downloadEvery` to 1 h; new test "download every 5 seconds". Tests: config_generator 13.
   Also in this rc: the Bitbucket clean-up fix (see v1.1.0 below).
   Tag by `tag-release.yml` from commit "Release v1.2.0-rc1".
+  Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50744757165).
   Incident 2026-12-21: `tag-release.yml` checked the last 20 commits, so it re-made the deleted
   tags v1.1.0-rc46..rc50 and started their builds. The builds were cancelled at once (nothing
   published). Their tags and empty draft releases are back on GitHub; this session cannot
