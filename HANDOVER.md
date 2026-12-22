@@ -90,6 +90,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   v2.2.1 + v2.2.0 + v2.2.1-rc1 (25 files); v2.0.0 deleted. Bitbucket tag v2.2.1-rc1 deleted.
   GitHub v2.2.1-rc1 release and tag: the user deletes them (403 here), then run "Bitbucket
   Downloads clean-up" -> v2.2.1 + v2.2.0 (no rc left).
+  2026-12-22: the user deleted the GitHub v2.2.1-rc1 release and tag. Clean-up run: Bitbucket
+  Downloads hold v2.2.1 + v2.2.0 (18 files). Tags on GitHub and Bitbucket: stm32cubeprog-cli,
+  v1.0.0, v1.1.0, v1.2.0, v2.0.0, v2.2.0, v2.2.1.
 - `v2.2.1-rc1` (2026-12-22, user: "keep 3 latest versions. 2 from production and 1
   from rc"): `bitbucket_keep_latest.sh` keeps `KEEP_PRODUCTION` (2) newest tags without "-"
   plus `KEEP_RC` (1) newest tag with "-" (by created_at, drafts only KEEP_TAG). `RESTORE=1`
