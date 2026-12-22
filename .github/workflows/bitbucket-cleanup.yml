@@ -1,5 +1,5 @@
 name: Bitbucket Downloads clean-up
-# Keeps only the files of the 2 newest GitHub releases in Bitbucket Downloads (rc or production).
+# Keeps only the files of the 2 newest production releases and the newest rc in Bitbucket Downloads.
 # build.yml does the same after each upload. Start it by hand: Actions > this workflow > Run.
 
 on:
@@ -20,4 +20,5 @@ jobs:
           BB_TOKEN: ${{ secrets.BITBUCKET_TOKEN }}
           BB_USER: ${{ secrets.BITBUCKET_USER }}
           BB_REPO: bayzlinkapplication/hardwaretools
+          RESTORE: 1 # upload missing files of kept releases again
         run: .github/scripts/bitbucket_keep_latest.sh

@@ -81,7 +81,13 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
 
 ## Releases
 - History and notes: `releases.md`. Install notes for all versions: `.github/release_notes.md`.
-- Latest: `v2.2.0` production (2026-12-21, user: "Release production version. delete all
+- Latest: `v2.2.1-rc1` (2026-12-22, user: "keep 3 latest versions. 2 from production and 1
+  from rc"): `bitbucket_keep_latest.sh` keeps `KEEP_PRODUCTION` (2) newest tags without "-"
+  plus `KEEP_RC` (1) newest tag with "-" (by created_at, drafts only KEEP_TAG). `RESTORE=1`
+  (build.yml and bitbucket-cleanup.yml): missing assets of kept releases (not KEEP_TAG) are
+  downloaded with `gh release download -p` and uploaded again. `KEEP_COUNT` is gone.
+  Tag by `tag-release.yml` from commit "Release v2.2.1-rc1".
+- `v2.2.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v2.1.0-rc1 and v2.2.0-rc1. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v2.2.0".
   Published 2026-12-21: 9 files on GitHub and Bitbucket (run 50799186998). Bitbucket tags

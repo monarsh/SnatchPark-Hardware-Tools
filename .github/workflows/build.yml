@@ -541,8 +541,8 @@ jobs:
           rm -f "$CFG"
           exit $FAILED
 
-      # Keep only the 2 newest releases in Bitbucket Downloads (user 2026-12-18: "delete all
-      # previous bitbucket downloads. keep 2 latest versions only").
+      # Keep only the 2 newest production releases and the newest rc in Bitbucket Downloads
+      # (user 2026-12-22: "keep 3 latest versions. 2 from production and 1 from rc").
       - name: Get the clean-up script
         uses: actions/checkout@v4
         with:
@@ -555,6 +555,7 @@ jobs:
           BB_USER: ${{ secrets.BITBUCKET_USER }}
           BB_REPO: bayzlinkapplication/hardwaretools
           KEEP_TAG: ${{ github.ref_name }}
+          RESTORE: 1 # upload missing files of the other kept releases again
         run: .github/scripts/bitbucket_keep_latest.sh
 
       # macOS excluded: cancel the run, so the queued macOS jobs do not start later.

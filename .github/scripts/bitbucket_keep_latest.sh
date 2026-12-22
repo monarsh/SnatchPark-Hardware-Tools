@@ -1,9 +1,11 @@
 #!/bin/bash
-# Delete every Bitbucket Downloads file that is not of the 2 newest GitHub releases, rc or
-# production (user 2026-12-18: "delete all previous bitbucket downloads. keep 2 latest versions
-# only. including rc and production release").
+# Delete every Bitbucket Downloads file that is not of the kept GitHub releases: the 2 newest
+# production releases and the newest rc (user 2026-12-22: "keep 3 latest versions. 2 from
+# production and 1 from rc"). A tag with "-" is an rc.
 # Env: GH_TOKEN, GH_REPO, BB_USER, BB_TOKEN, BB_REPO. Optional KEEP_TAG: the tag of the build;
-# no clean-up when it is not one of the 2 newest releases. Optional KEEP_COUNT (default 2).
+# no clean-up when it is not kept. Optional KEEP_PRODUCTION (default 2), KEEP_RC (default 1).
+# Optional RESTORE=1: files of a kept release that are missing on Bitbucket are uploaded again
+# from its GitHub release (for example an older production deleted by the 2-version rule).
 # A file is kept when its name is <package>-<tag>-<platform>: "-<tag>-" and the rest does not
 # start with "rc<digit>" (so rc4 does not keep rc40, and v1.1.0 does not keep v1.1.0-rc49).
 # Drafts do not count (the stm32cubeprog-* drafts), except the draft of KEEP_TAG.
@@ -20,11 +22,15 @@ for p in 1 2 3 4 5; do
   jq -c --arg k "${KEEP_TAG:-}" '.[] | select((.tag_name | startswith("v")) and ((.draft | not) or .tag_name == $k))
     | {tag_name, created_at}' "$RUNNER_TEMP/gh_page.json" >> "$LIST"
 done
-COUNT=${KEEP_COUNT:-2}
-mapfile -t KEEP < <(jq -rs --argjson n "$COUNT" 'sort_by(.created_at) | reverse | .[:$n][] | .tag_name' "$LIST")
+PROD=${KEEP_PRODUCTION:-2}
+RC=${KEEP_RC:-1}
+mapfile -t KEEP < <(jq -rs --argjson p "$PROD" --argjson r "$RC" '
+  sort_by(.created_at) | reverse
+  | ([.[] | select(.tag_name | contains("-") | not)][:$p] + [.[] | select(.tag_name | contains("-"))][:$r])
+  | .[].tag_name' "$LIST")
 if [ ${#KEEP[@]} = 0 ]; then echo "::error::No GitHub releases found."; exit 1; fi
 if [ -n "${KEEP_TAG:-}" ] && [[ " ${KEEP[*]} " != *" $KEEP_TAG "* ]]; then
-  echo "$KEEP_TAG is not one of the $COUNT newest releases (${KEEP[*]}): no clean-up."; exit 0
+  echo "$KEEP_TAG is not kept ($PROD production + $RC rc: ${KEEP[*]}): no clean-up."; exit 0
 fi
 CFG=$RUNNER_TEMP/bbc.curl
 trap 'rm -f "$CFG"' EXIT
@@ -64,4 +70,27 @@ while IFS= read -r n; do
   fi
 done < "$NAMES"
 echo "Kept $KEPT, deleted $DELETED."
+if [ "${RESTORE:-}" = 1 ]; then
+  RESTORED=0
+  D=$RUNNER_TEMP/bb_restore; mkdir -p "$D"
+  for t in "${KEEP[@]}"; do
+    [ -n "${KEEP_TAG:-}" ] && [ "$t" = "$KEEP_TAG" ] && continue # uploaded by the build
+    while IFS= read -r a; do
+      [ -z "$a" ] && continue
+      grep -qxF "$a" "$NAMES" && continue
+      rm -f "$D"/*
+      if ! gh release download "$t" --repo "$GH_REPO" -p "$a" -D "$D"; then
+        echo "::error::Restore $a: GitHub download failed"; FAILED=1; continue
+      fi
+      code=$(curl -sS -K "$CFG" -o "$RUNNER_TEMP/bb_up.out" -w '%{http_code}' -X POST \
+        -F "files=@$D/$a" "$URL") || code=000
+      if [ "$code" = 201 ] || [ "$code" = 200 ]; then
+        echo "UPLOAD $a ($t was missing on Bitbucket)"; RESTORED=$((RESTORED+1))
+      else
+        echo "::error::Restore $a: HTTP $code $(head -c 300 "$RUNNER_TEMP/bb_up.out")"; FAILED=1
+      fi
+    done < <(gh api "repos/$GH_REPO/releases/tags/$t" --jq '.assets[].name')
+  done
+  echo "Restored $RESTORED."
+fi
 exit $FAILED

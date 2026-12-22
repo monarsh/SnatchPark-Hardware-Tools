@@ -3,6 +3,15 @@
 Versions follow semantic versioning. A tag with "-" (for example `v0.3.0-rc7`) is a pre-release.
 CI copies the section of the tag into the GitHub release notes. A tag without a section fails the build.
 
+## v2.2.1-rc1 (2026-12-22)
+- Build (Bitbucket Downloads): keeps 3 versions: the 2 newest production releases and the
+  newest rc (user: "keep 3 latest versions. 2 from production and 1 from rc"). Was: the 2
+  newest releases, rc or production.
+- Build: files of a kept release that are missing on Bitbucket are uploaded again from its
+  GitHub release (also in the manual "Bitbucket Downloads clean-up" workflow). This brings
+  back the v2.0.0 files.
+- No app change.
+
 ## v2.2.0 (2026-12-21)
 Production release. It concludes v2.1.0-rc1 and v2.2.0-rc1.
 - Config Generator: the sync sends only the fields you changed since the last download or
