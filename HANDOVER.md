@@ -88,6 +88,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   v2.1.0-rc1 and v2.2.0-rc1 deleted. GitHub v2.1.0-rc1 and v2.2.0-rc1 releases and tags: the
   user deletes them (403 here), then run "Bitbucket Downloads clean-up" -> only v2.2.0
   (the v2.0.0 files were already deleted by the rc builds).
+  2026-12-22: the user deleted the GitHub v2.1.0-rc1 and v2.2.0-rc1 releases and tags.
+  Clean-up run: Bitbucket Downloads hold only v2.2.0 (9 files). Tags on GitHub and
+  Bitbucket: stm32cubeprog-cli, v1.0.0, v1.1.0, v1.2.0, v2.0.0, v2.2.0.
 - `v2.2.0-rc1` (2026-12-21, user: "delete local configs not on server and auto
   download at sign in"): core `downloadConfigs(existing:)` deletes `InternalConfig-<ID>.hex`
   of a type whose ID is not in the server list (not when stopped); `DownloadCount.deleted`;
