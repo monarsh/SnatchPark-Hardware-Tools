@@ -85,6 +85,11 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   pre-releases"). Concludes v2.2.1-rc1. No code change after rc1. The macOS rerun of rc1
   (attempt 2) again had no free macOS runner: rc1 stays at 7 files.
   Tag by `tag-release.yml` from commit "Release v2.2.1".
+  Published 2026-12-22 (run 51001037708): attempt 1 had 8 files (no macOS Intel runner);
+  rerun attempt 2 built Flasher-macOS-Intel: 9 files on GitHub and Bitbucket. Bitbucket keeps
+  v2.2.1 + v2.2.0 + v2.2.1-rc1 (25 files); v2.0.0 deleted. Bitbucket tag v2.2.1-rc1 deleted.
+  GitHub v2.2.1-rc1 release and tag: the user deletes them (403 here), then run "Bitbucket
+  Downloads clean-up" -> v2.2.1 + v2.2.0 (no rc left).
 - `v2.2.1-rc1` (2026-12-22, user: "keep 3 latest versions. 2 from production and 1
   from rc"): `bitbucket_keep_latest.sh` keeps `KEEP_PRODUCTION` (2) newest tags without "-"
   plus `KEEP_RC` (1) newest tag with "-" (by created_at, drafts only KEEP_TAG). `RESTORE=1`
