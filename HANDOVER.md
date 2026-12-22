@@ -87,6 +87,9 @@ Date: 2026-12-14. Read this first in a new session. Then read `PLAN_Flutter.md` 
   (build.yml and bitbucket-cleanup.yml): missing assets of kept releases (not KEEP_TAG) are
   downloaded with `gh release download -p` and uploaded again. `KEEP_COUNT` is gone.
   Tag by `tag-release.yml` from commit "Release v2.2.1-rc1".
+  Published 2026-12-22 (run 50993877760): 7 files; no macOS runner was free, so
+  Config_Generator-macOS and Flasher-macOS-Intel are missing (run cancelled by design after the
+  publish). Bitbucket: keep v2.2.0 + v2.0.0 + v2.2.1-rc1; restore uploaded the 9 v2.0.0 files.
 - `v2.2.0` production (2026-12-21, user: "Release production version. delete all
   pre-releases"). Concludes v2.1.0-rc1 and v2.2.0-rc1. No code change after rc1.
   Tag by `tag-release.yml` from commit "Release v2.2.0".
